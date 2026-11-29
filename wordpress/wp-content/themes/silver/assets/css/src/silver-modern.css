@@ -899,7 +899,7 @@ label:has(> input[type="radio"]) > input {
    --sv-price-default: heading colour, the accent with Vivid UI. */
 .off-canvas-cart,
 .nav-dropdown {
-	--sv-cart-pad: 24px;
+	--sv-cart-pad: 16px;
 	--sv-cart-price: var(--sv-price, var(--sv-price-default, var(--sv-heading)));
 }
 
@@ -974,42 +974,55 @@ label:has(> input[type="radio"]) > input {
 	margin-bottom: 12px;
 }
 
-/* Each item is a separate card: thumbnail on the left, name and attribute
-   chips on the right, and a bottom line (quantity left, price + remove
-   right) pushed to the bottom of the card (flex column + margin-top: auto),
-   so it lines up with the thumbnail whatever the name length. */
+/* Each item is a soft tile (light background, no border): thumbnail on the
+   left, name (remove button in the top right corner) and attribute chips on
+   the right, and a bottom line (quantity left, price right) pushed to the
+   bottom of the tile (flex column + margin-top: auto), so it lines up with
+   the thumbnail whatever the name length. Things inside the tile that had a
+   muted background (thumbnail, chips, stepper) are white, so they stand out
+   from the tile. */
+:is(.off-canvas-cart, .nav-dropdown) {
+	--sv-cart-item-bg: #f4f6f9;
+	--sv-cart-item-bg-hover: #eef1f5;
+}
+
+.dark :is(.off-canvas-cart, .nav-dropdown),
+:is(.off-canvas-cart, .nav-dropdown).dark {
+	--sv-cart-item-bg: rgba(255, 255, 255, 0.06);
+	--sv-cart-item-bg-hover: rgba(255, 255, 255, 0.1);
+}
+
 :is(.off-canvas-cart, .nav-dropdown) ul.product_list_widget li {
-	--sv-cart-thumb: 64px;
+	--sv-cart-thumb: 80px;
 	--sv-cart-card-pad: 10px;
-	background-color: var(--sv-surface);
-	border: 1px solid var(--sv-border);
+	background-color: var(--sv-cart-item-bg);
+	border: 0;
 	border-radius: var(--sv-radius);
 	display: flex;
 	flex-direction: column;
 	margin: 0; /* never the content-list indent (.col-inner ul li) */
-	min-height: calc(var(--sv-cart-thumb) + var(--sv-cart-card-pad) * 2 + 2px);
+	min-height: calc(var(--sv-cart-thumb) + var(--sv-cart-card-pad) * 2);
 	padding: var(--sv-cart-card-pad) var(--sv-cart-card-pad) var(--sv-cart-card-pad)
 		calc(var(--sv-cart-thumb) + var(--sv-cart-card-pad) * 2);
-	transition: border-color var(--sv-dur) var(--sv-ease), box-shadow var(--sv-dur) var(--sv-ease);
+	transition: background-color var(--sv-dur) var(--sv-ease);
+}
+
+.nav-dropdown ul.product_list_widget li {
+	--sv-cart-thumb: 72px;
 }
 
 :is(.off-canvas-cart, .nav-dropdown) ul.product_list_widget li:hover {
-	border-color: var(--sv-border-strong);
-	box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.18);
+	background-color: var(--sv-cart-item-bg-hover);
 }
 
-/* Gap between cards (margin-top: the theme zeroes first/last li margins). */
+/* Gap between tiles (margin-top: the theme zeroes first/last li margins). */
 :is(.off-canvas-cart, .nav-dropdown) ul.product_list_widget li + li {
-	border-top: 1px solid var(--sv-border);
+	border-top: 0;
 	margin-top: 8px !important;
 }
 
-:is(.off-canvas-cart, .nav-dropdown) ul.product_list_widget li + li:hover {
-	border-top-color: var(--sv-border-strong);
-}
-
 :is(.off-canvas-cart, .nav-dropdown) ul.product_list_widget li img {
-	background-color: var(--sv-surface-muted);
+	background-color: var(--sv-surface);
 	border: 0;
 	border-radius: var(--sv-radius-sm);
 	height: var(--sv-cart-thumb);
@@ -1052,12 +1065,13 @@ label:has(> input[type="radio"]) > input {
 	-webkit-box-orient: vertical;
 	color: var(--sv-heading);
 	display: -webkit-box;
-	font-size: 0.9375rem;
-	font-weight: 600;
+	font-size: 0.90625rem;
+	font-weight: 500;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
-	line-height: 1.35;
-	margin-bottom: 4px;
+	line-height: 1.4;
+	margin-bottom: 6px;
+	margin-right: 28px; /* room for the remove button (top right) */
 	min-height: 0;
 	transition: color var(--sv-dur) var(--sv-ease);
 }
@@ -1087,13 +1101,14 @@ label:has(> input[type="radio"]) > input {
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart-item dl.variation dd {
-	background-color: var(--sv-surface-muted);
-	border: 1px solid var(--sv-border);
+	background-color: var(--sv-surface);
+	border: 0;
 	border-radius: 6px;
-	color: var(--sv-heading);
+	/* ~#3a4252 on white (about 10:1), light grey in dark panels. */
+	color: color-mix(in srgb, var(--sv-heading) 82%, var(--sv-surface));
 	float: none;
 	font-size: 0.75rem;
-	font-weight: 600;
+	font-weight: 500;
 	margin: 0;
 	max-width: 100%;
 	overflow: hidden;
@@ -1107,50 +1122,105 @@ label:has(> input[type="radio"]) > input {
 	margin: 0;
 }
 
-/* Bottom line of the card, with or without the stepper: quantity on the
-   left, price on the right, room for the remove button after the price. */
+/* Bottom line of the tile, with or without the stepper: quantity on the
+   left, price on the right (wraps under the stepper on a narrow panel). */
 :is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart-item .ux-mini-cart-qty {
 	align-items: center;
-	gap: 8px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 8px;
 	justify-content: space-between;
 	margin-right: 0;
 	margin-top: auto;
 	min-height: 28px;
-	padding-right: 36px;
+	padding-right: 0;
 }
 
-/* Header > Cart > "Quantity in mini cart": compact stepper + line subtotal. */
+/* Header > Cart > "Show quantity input": a compact white pill stepper
+   (30px, round − / + buttons drawn as icons, no native number spinner). */
 :is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added {
-	border: 1px solid var(--sv-border-strong);
-	border-radius: var(--sv-radius-sm);
+	--sv-qty-h: 28px;
+	align-items: center;
+	background-color: var(--sv-surface);
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius-pill, 999px);
+	display: inline-flex;
+	flex-wrap: nowrap;
+	height: calc(var(--sv-qty-h) + 2px);
+	margin: 0;
 	opacity: 1;
 	overflow: hidden;
+	padding: 0;
+	transition: border-color var(--sv-dur) var(--sv-ease);
+}
+
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added:focus-within {
+	border-color: var(--sv-border-strong);
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added input {
 	border: 0;
 	box-shadow: none;
-	height: 32px;
-	line-height: 32px;
-	min-height: 32px;
+	height: var(--sv-qty-h);
+	line-height: var(--sv-qty-h);
+	margin: 0;
+	min-height: var(--sv-qty-h);
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button {
 	background: transparent;
-	color: var(--sv-heading);
-	min-width: 32px;
+	border-radius: 50%;
+	color: transparent; /* the "-" / "+" text is replaced by the icon below */
+	cursor: pointer;
+	flex: 0 0 var(--sv-qty-h);
+	font-size: 0;
+	min-width: var(--sv-qty-h);
 	padding: 0;
-	width: 32px;
+	position: relative;
+	transition: background-color var(--sv-dur) var(--sv-ease);
+	width: var(--sv-qty-h);
 }
 
-:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button:hover {
-	background: var(--sv-surface-muted);
+/* <input type="button"> cannot have ::before: the icon is a mask on the
+   button background, in the heading colour. */
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button--minus,
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button--plus {
+	background-color: var(--sv-text-muted);
+	-webkit-mask: var(--sv-qty-icon) center / 12px 12px no-repeat;
+	mask: var(--sv-qty-icon) center / 12px 12px no-repeat;
+}
+
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button--minus {
+	--sv-qty-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button--plus {
+	--sv-qty-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8M6 2v8' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button:hover,
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added .ux-quantity__button:focus-visible {
+	background-color: var(--sv-primary, var(--sv-heading));
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added input[type="number"] {
+	-moz-appearance: textfield;
+	appearance: textfield;
+	background: transparent;
+	color: var(--sv-heading);
 	font-size: 0.875rem;
 	font-variant-numeric: tabular-nums;
-	width: 2.25em;
+	font-weight: 400;
+	max-width: none;
+	padding: 0;
+	text-align: center;
+	width: 1.75em;
+}
+
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added input[type="number"]::-webkit-inner-spin-button,
+:is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .quantity.buttons_added input[type="number"]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .ux-mini-cart-qty .product-subtotal {
@@ -1180,24 +1250,24 @@ label:has(> input[type="radio"]) > input {
 	font-weight: 700;
 }
 
-/* Remove: trash icon at the end of the bottom line, 32px target, quiet
-   until hovered, red on hover. */
+/* Remove: trash icon in the top right corner, on the name line (away from
+   the price and the stepper), 30px target, quiet until hovered, red on hover. */
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart ul.product_list_widget li a.remove {
 	align-items: center;
 	border: 0;
 	border-radius: var(--sv-radius-sm);
-	bottom: calc(var(--sv-cart-card-pad) - 2px); /* centred on the 28px bottom line */
+	bottom: auto;
 	color: var(--sv-text-muted);
 	display: flex;
 	font-size: 22px;
 	font-weight: 400;
-	height: 32px;
+	height: 30px;
 	justify-content: center;
 	line-height: 1;
 	right: calc(var(--sv-cart-card-pad) - 6px);
-	top: auto;
+	top: calc(var(--sv-cart-card-pad) - 6px);
 	transition: background-color var(--sv-dur) var(--sv-ease), color var(--sv-dur) var(--sv-ease);
-	width: 32px;
+	width: 30px;
 }
 
 /* silver.css forces the × glyph to 15px (!important): hide it and draw an
@@ -1267,56 +1337,51 @@ label:has(> input[type="radio"]) > input {
 	margin: 0;
 }
 
+/* Height, radius, font and hover come from the theme button tokens
+   (--sv-btn-*); only the layout (full width, icon + label) is set here. */
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart .woocommerce-mini-cart__buttons .button {
-	--sv-btn-height: 48px;
-	--sv-btn-line-height: 46px;
 	align-items: center;
-	border-radius: var(--sv-radius);
 	display: flex;
-	font-size: 1rem;
-	gap: 10px;
+	gap: 8px;
 	justify-content: center;
 	margin: 0;
-	min-height: 48px;
 	text-transform: none;
 }
 
-/* Checkout first: filled, raised, lock before and arrow after the label.
-   The colours win over the dropdown link colours (.nav-dropdown a). */
+/* Checkout first, in the theme's Default Button colours (Style > Default
+   Button, same fallbacks as :where(.button).default in silver.css). It beats
+   the secondary colour silver.css gives .button.checkout and the dropdown
+   link colours (.nav-dropdown a). Lock before and arrow after the label. */
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart .woocommerce-mini-cart__buttons .button.checkout {
-	--sv-btn-accent: var(--sv-primary);
-	--sv-btn-height: 48px;
-	--sv-btn-line-height: 46px;
-	background: linear-gradient(180deg, color-mix(in srgb, var(--sv-primary) 88%, #fff), var(--sv-primary));
-	border-color: var(--sv-primary);
-	box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--sv-primary) 70%, transparent),
-		inset 0 1px 0 rgba(255, 255, 255, 0.18);
-	color: #fff !important;
-	font-weight: 700;
-	min-height: 48px;
+	--sv-btn-accent: var(--fs-button-default-bg, var(--fs-color-primary));
+	--sv-btn-hover-shadow: inset 0 0 0 100px var(--fs-button-default-hover-tint, rgba(0, 0, 0, 0.2));
+	background-color: var(--fs-button-default-bg, var(--fs-color-primary));
+	border-color: var(--fs-button-default-border, rgba(0, 0, 0, 0.05));
+	color: var(--fs-button-default-color, #fff) !important;
 	order: -1;
-	transition: transform 0.2s var(--sv-ease), box-shadow 0.2s var(--sv-ease), filter 0.2s var(--sv-ease);
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart .woocommerce-mini-cart__buttons .button.checkout:hover {
-	box-shadow: 0 12px 24px -8px color-mix(in srgb, var(--sv-primary) 80%, transparent),
-		inset 0 1px 0 rgba(255, 255, 255, 0.18);
-	filter: brightness(1.06);
-	transform: translateY(-1px);
-}
-
-:is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart .woocommerce-mini-cart__buttons .button.checkout:active {
-	transform: translateY(0);
+	background-color: var(--fs-button-default-bg-hover, var(--fs-button-default-bg, var(--fs-color-primary)));
+	border-color: var(--fs-button-default-border-hover, var(--fs-button-default-border, rgba(0, 0, 0, 0.05)));
+	color: var(--fs-button-default-color-hover, var(--fs-button-default-color, #fff)) !important;
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart__buttons .button.checkout::before,
-:is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart__buttons .button.checkout::after {
+:is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart__buttons .button.checkout::after,
+:is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart__buttons .button:not(.checkout)::before {
 	background-color: currentColor;
 	content: "";
 	flex: none;
-	height: 18px;
+	height: 16px;
 	position: static;
-	width: 18px;
+	width: 16px;
+}
+
+/* View cart: shopping bag icon before the label. */
+:is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart__buttons .button:not(.checkout)::before {
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7h12l1 14H5L6 7z'/%3E%3Cpath d='M9 10V6a3 3 0 0 1 6 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7h12l1 14H5L6 7z'/%3E%3Cpath d='M9 10V6a3 3 0 0 1 6 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .woocommerce-mini-cart__buttons .button.checkout::before {
@@ -1469,16 +1534,6 @@ label:has(> input[type="radio"]) > input {
 	padding-top: 16px;
 }
 
-.nav-dropdown .widget_shopping_cart .woocommerce-mini-cart__buttons .button:not(.checkout) {
-	--sv-btn-height: 44px;
-	--sv-btn-line-height: 42px;
-	font-size: 0.9375rem;
-	min-height: 44px;
-}
-
-.nav-dropdown ul.product_list_widget li {
-	--sv-cart-thumb: 64px;
-}
 
 .nav-dropdown .ux-mini-cart-empty {
 	gap: 8px;
@@ -6826,6 +6881,2357 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .cart-collaterals .cart_totals,
 .woocommerce-checkout-review-order {
 	border-color: var(--sv-border);
+}
+
+/* ------------------------------------------------- Cart & checkout pages */
+/* Both flows (Cart & Checkout > Two steps / One page) and every checkout
+   layout. Groups sit on white cards over the page background: the cart
+   items, the totals / order summary (right column) and the customer
+   details. Thin 1px rules instead of the 2–3px table borders, the order
+   total and the main action stand out. Buttons keep the theme's Default
+   Button style (classes "button default" in the templates). */
+.woocommerce-cart,
+.woocommerce-checkout {
+	--sv-co-card-pad: 20px;
+	--sv-co-gap: 16px;
+	/* Same price colour as the mini cart: Style > Colors > Sale Price, then the Vivid UI accent. */
+	--sv-cart-price: var(--sv-price, var(--sv-price-default, var(--sv-heading)));
+	/* Item tiles (cart, one page cart, order summary): the mini cart tile colours. */
+	--sv-ci-bg: #f4f6f9;
+	--sv-ci-bg-hover: #eef1f5;
+}
+
+.dark :is(.woocommerce-cart-form, .silver-onepage-cart, .woocommerce-checkout-review-order-table),
+:is(.woocommerce-cart, .woocommerce-checkout) .dark {
+	--sv-ci-bg: rgba(255, 255, 255, 0.06);
+	--sv-ci-bg-hover: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 549px) {
+	.woocommerce-cart,
+	.woocommerce-checkout {
+		--sv-co-card-pad: 14px;
+		--sv-co-gap: 12px;
+	}
+}
+
+/* Cards */
+.woocommerce-cart .woocommerce-cart-form,
+.woocommerce-cart .cart-sidebar,
+.woocommerce-checkout #customer_details,
+.woocommerce-checkout .silver-onepage-cart,
+.woocommerce-checkout .checkout-items,
+.woocommerce-checkout .checkout-card--payment,
+.woocommerce-checkout .checkout-sidebar .checkout-card {
+	background-color: var(--sv-surface);
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius-lg);
+	box-shadow: var(--sv-shadow-sm);
+	padding: var(--sv-co-card-pad);
+}
+
+/* Checkout right column: two cards (form-checkout.php), "Your order" and
+   "Payment method". The column itself loses its old frame: blue border
+   (Default layout) or grey well (Simple). */
+.woocommerce-checkout .col-inner:has(> .checkout-sidebar) {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	padding: 0;
+}
+
+.woocommerce-checkout .checkout-card--payment #payment {
+	margin: 0;
+	padding: 0;
+}
+
+.woocommerce-checkout .checkout-card--payment #payment ul.wc_payment_methods {
+	margin: 0;
+}
+
+/* Place order block in the "Order summary" card (silver_checkout_place_order()):
+   20px under the coupon, terms then the button. */
+.woocommerce-checkout .checkout-card--review .place-order {
+	display: flex;
+	flex-direction: column;
+	margin: 20px 0 0;
+	padding: 0;
+	row-gap: 12px;
+}
+
+.woocommerce-checkout .checkout-card--review .place-order .woocommerce-terms-and-conditions-wrapper {
+	margin: 0;
+}
+
+/* While WooCommerce recalculates the order (silver-checkout-updating.js): the
+   coupon and the place order block fade with the totals table (0.5, as its
+   blockUI state in silver-shop.css) and cannot be used on stale totals. */
+.woocommerce-checkout .checkout-card--review :is(.checkout-coupon, .place-order, .woocommerce-privacy-policy-text) {
+	transition: opacity var(--sv-dur) var(--sv-ease);
+}
+
+.woocommerce-checkout .checkout-card--review.is-updating :is(.checkout-coupon, .place-order, .woocommerce-privacy-policy-text) {
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+/* The cart row loses its column divider. */
+
+.woocommerce-cart .row-divided > .col + .col:not(.xlarge-12) {
+	border-left: 0;
+	border-right: 0;
+}
+
+/* Spacing between the blocks: row-gap, no margins on the blocks.
+   - The two columns (stacked on phones and portrait tablets).
+   - The blocks of a column: checkout left column (Your order / one page
+     cart, customer details), checkout sidebar (Order summary, Payment),
+     cart left column (notices, cart form). */
+.woocommerce-cart .woocommerce.row,
+.woocommerce-checkout form.checkout > .row {
+	row-gap: var(--sv-co-gap);
+}
+
+.woocommerce-cart .woocommerce.row > .col,
+.woocommerce-checkout form.checkout > .row > .col {
+	padding-bottom: 0;
+}
+
+.woocommerce-cart .woocommerce.row > .col:first-child,
+.woocommerce-checkout form.checkout > .row > .col:first-child,
+.woocommerce-checkout .checkout-sidebar {
+	display: flex;
+	flex-direction: column;
+	row-gap: var(--sv-co-gap);
+}
+
+/* Empty blocks would take a gap. */
+.woocommerce-cart .woocommerce.row > .col:first-child > .woocommerce-notices-wrapper:empty,
+.woocommerce-checkout form.checkout > .row > .col:first-child > :empty {
+	display: none;
+}
+
+.woocommerce-cart .woocommerce-cart-form {
+	margin-bottom: 0; /* 1.3em from the generic form rule */
+}
+
+/* Section titles: sentence case, one size for every card. */
+.woocommerce-checkout #customer_details h3,
+.woocommerce-checkout #order_review_heading,
+.woocommerce-checkout .checkout-card__title,
+.woocommerce-checkout .silver-onepage-cart__title,
+.woocommerce-checkout .checkout-items__title,
+.woocommerce-cart .cart_totals thead th,
+.woocommerce-cart .ux-cart-coupon .widget-title {
+	color: var(--sv-heading);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	letter-spacing: 0;
+	line-height: 1.3;
+	margin: 0 0 12px;
+	padding: 0;
+	text-transform: none;
+}
+
+.woocommerce-checkout #customer_details .woocommerce-additional-fields h3 {
+	border-top: 1px solid var(--sv-border);
+	margin-top: 8px;
+	padding-top: 20px;
+}
+
+/* "Ship to a different address?": a tinted panel instead of a rule above
+   it; once ticked, the shipping fields open inside the same panel. Only
+   when WooCommerce prints the checkbox (:has), the wrapper is otherwise
+   empty ("Force shipping to the billing address"). */
+.woocommerce-checkout #customer_details .woocommerce-shipping-fields:has(#ship-to-different-address) {
+	background-color: var(--sv-ci-bg); /* as the Total band of the order summary */
+	border-radius: var(--sv-radius);
+	margin-top: 4px;
+	padding: 14px 16px;
+}
+
+.woocommerce-checkout #customer_details .woocommerce-shipping-fields h3#ship-to-different-address {
+	border: 0;
+	font-size: 0.9375rem;
+	margin: 0;
+	padding: 0;
+}
+
+.woocommerce-checkout #customer_details #ship-to-different-address label {
+	align-items: center;
+	cursor: pointer;
+	display: inline-flex;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+}
+
+/* static: the theme's checkbox labels place the box absolutely over a left padding. */
+.woocommerce-checkout #customer_details #ship-to-different-address input[type="checkbox"] {
+	flex: none;
+	margin: 0;
+	position: static;
+}
+
+.woocommerce-checkout #customer_details .woocommerce-shipping-fields .shipping_address {
+	padding-top: 16px;
+}
+
+/* The last field row keeps no extra space at the bottom of the panel. */
+.woocommerce-checkout #customer_details .woocommerce-shipping-fields__field-wrapper > .form-row:last-child {
+	margin-bottom: 0;
+}
+
+/* Tables: 1px rules, muted small headers. */
+:is(.woocommerce-cart, .woocommerce-checkout) .shop_table thead th {
+	border-bottom: 1px solid var(--sv-border);
+	color: var(--sv-text-muted);
+	padding-bottom: 10px;
+	padding-top: 0;
+}
+
+:is(.woocommerce-cart, .woocommerce-checkout) .shop_table :is(td, th) {
+	border-bottom-width: 1px;
+	border-top-width: 0;
+}
+
+:is(.woocommerce-cart, .woocommerce-checkout) .shop_table tfoot :is(td, th),
+:is(.woocommerce-cart, .woocommerce-checkout) .shop_table tbody tr:last-child :is(td, th) {
+	border-bottom-width: 1px;
+}
+
+/* Product list (cart page + one page cart): one compact row per item, no
+   column headers. The table row becomes a grid:
+     desktop  [img] [name + attribute chips] [qty] [line total] [x]
+              [img] [unit price            ] [qty] [line total] [x]
+     phones   [img] [name + chips ] [x]
+              [img] [unit price        ]
+              [img] [qty] [line total  ]
+   Name and unit price meet in the middle of the thumbnail height. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table {
+	border: 0;
+	margin: 0;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table thead {
+	display: none;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table :is(tbody, tr) {
+	display: block;
+	width: 100%;
+}
+
+/* Each item is a soft tile, as in the mini cart: light background, no
+   border, 8px apart. Things that had a muted background inside (thumbnail,
+   attribute chips) are white on the tile. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table tr.cart_item {
+	--sv-ci-thumb: 72px;
+	align-items: center;
+	background-color: var(--sv-ci-bg);
+	border: 0;
+	border-radius: var(--sv-radius);
+	column-gap: 16px;
+	display: grid;
+	grid-template-areas:
+		"thumb name  qty total remove"
+		"thumb price qty total remove";
+	grid-template-columns: var(--sv-ci-thumb) minmax(0, 1fr) auto minmax(96px, auto) 30px;
+	padding: 12px;
+	transition: background-color var(--sv-dur) var(--sv-ease);
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table tr.cart_item:hover {
+	background-color: var(--sv-ci-bg-hover);
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table tr.cart_item + tr.cart_item {
+	margin-top: 8px;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table tr.cart_item > td {
+	border: 0;
+	display: block;
+	padding: 0;
+	text-align: left;
+	width: auto;
+}
+
+/* No "Price:" / "Quantity:" labels of the responsive table. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table tr.cart_item > td::before {
+	display: none;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-thumbnail {
+	align-self: start;
+	grid-area: thumb;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-thumbnail img {
+	aspect-ratio: 1;
+	background-color: var(--sv-surface);
+	border-radius: var(--sv-radius-sm);
+	display: block;
+	height: auto;
+	max-width: none;
+	object-fit: cover;
+	width: var(--sv-ci-thumb);
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-name {
+	align-self: end;
+	grid-area: name;
+	line-height: 1.4;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-name > a {
+	-webkit-box-orient: vertical;
+	color: var(--sv-heading);
+	display: -webkit-box;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-name > a:hover {
+	color: var(--sv-primary);
+}
+
+/* The theme's "2 × price" line for phones: the unit price has its own cell. */
+.woocommerce-cart-form tr.cart_item .mobile-product-price {
+	display: none !important;
+}
+
+/* Attributes (RAM, CPU, ...) as chips, as in the mini cart. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item dl.variation {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	line-height: 1.4;
+	margin: 6px 0 0;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item dl.variation dt {
+	clip-path: inset(50%);
+	height: 1px;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+/* Same chip as the mini cart (".woocommerce-mini-cart-item dl.variation dd"):
+   white on the item tile. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item dl.variation dd {
+	background-color: var(--sv-surface);
+	border: 0;
+	border-radius: 6px;
+	color: color-mix(in srgb, var(--sv-heading) 82%, var(--sv-surface));
+	float: none;
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.4;
+	margin: 0;
+	max-width: 100%;
+	overflow: hidden;
+	padding: 2px 8px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item dl.variation dd p {
+	display: inline;
+	margin: 0;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-price {
+	align-self: start;
+	color: var(--sv-cart-price);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 500;
+	grid-area: price;
+	margin-top: 6px;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-price .amount {
+	color: inherit;
+	font-weight: 500;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-quantity {
+	grid-area: qty;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-subtotal,
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-subtotal .amount {
+	color: var(--sv-cart-price);
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	grid-area: total;
+	text-align: right;
+	white-space: nowrap;
+}
+
+/* Remove: a quiet 30px target at the end of the row, red on hover. */
+/* silver-shop.css puts the link absolute in a 0px wide cell: back in the flow. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-remove {
+	grid-area: remove;
+	justify-self: end;
+	position: static;
+	width: 30px;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-remove a.remove {
+	position: static;
+	align-items: center;
+	border: 0;
+	border-radius: 50%;
+	color: var(--sv-text-muted) !important;
+	display: inline-flex;
+	font-size: 20px;
+	font-weight: 400;
+	height: 28px;
+	justify-content: center;
+	line-height: 1;
+	margin: 0;
+	transition: background-color var(--sv-dur) var(--sv-ease), color var(--sv-dur) var(--sv-ease);
+	width: 28px;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-remove a.remove:is(:hover, :focus-visible) {
+	background-color: #fef2f2;
+	color: #dc2626 !important;
+}
+
+/* Trash icon, as in the mini cart: the × glyph (forced to 18px !important by
+   silver-shop.css) is hidden, the icon follows the link colour. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-remove a.remove {
+	border-radius: var(--sv-radius-sm);
+	height: 30px;
+	overflow: hidden;
+	position: relative;
+	text-indent: -999px;
+	width: 30px;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-remove a.remove::before {
+	background-color: currentColor;
+	content: "";
+	height: 16px;
+	left: 50%;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6'/%3E%3C/svg%3E") center / contain no-repeat;
+	position: absolute;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: 16px;
+}
+
+/* Compact rows when the card is narrow, whatever the screen: phones, and the
+   left column of the two column layout on landscape tablets (850–1199px,
+   large-7). A container query, as the card width is what matters. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) {
+	container: sv-cart-items / inline-size;
+}
+
+@container sv-cart-items (max-width: 600px) {
+	:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table tr.cart_item {
+		--sv-ci-thumb: 64px;
+		column-gap: 12px;
+		grid-template-areas:
+			"thumb name  name  remove"
+			"thumb price price price"
+			"thumb qty   total total";
+		grid-template-columns: var(--sv-ci-thumb) auto minmax(0, 1fr) 30px;
+		row-gap: 0;
+	}
+
+	:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-name {
+		align-self: start;
+	}
+
+	:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-remove {
+		align-self: start;
+	}
+
+	:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-quantity {
+		margin-top: 10px;
+	}
+
+	:is(.woocommerce-cart-form, .silver-onepage-cart) tr.cart_item > .product-subtotal {
+		align-self: center;
+		margin-top: 10px;
+	}
+}
+
+/* Quantity: the same pill stepper as the mini cart, a little taller. */
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added {
+	--sv-qty-h: 32px;
+	align-items: center;
+	background-color: var(--sv-surface);
+	border: 1px solid var(--sv-border-strong);
+	border-radius: var(--sv-radius-pill, 999px);
+	display: inline-flex;
+	flex-wrap: nowrap;
+	height: calc(var(--sv-qty-h) + 2px);
+	margin: 0;
+	opacity: 1;
+	overflow: hidden;
+	padding: 0;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added:focus-within {
+	border-color: var(--sv-control-border-hover);
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added input {
+	border: 0;
+	box-shadow: none;
+	height: var(--sv-qty-h);
+	line-height: var(--sv-qty-h);
+	margin: 0;
+	min-height: var(--sv-qty-h);
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added .ux-quantity__button {
+	background-color: var(--sv-text-muted);
+	border: 0;
+	color: transparent;
+	cursor: pointer;
+	flex: 0 0 var(--sv-qty-h);
+	font-size: 0;
+	min-width: var(--sv-qty-h);
+	padding: 0;
+	width: var(--sv-qty-h);
+	-webkit-mask: var(--sv-qty-icon) center / 12px 12px no-repeat;
+	mask: var(--sv-qty-icon) center / 12px 12px no-repeat;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added .ux-quantity__button--minus {
+	--sv-qty-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added .ux-quantity__button--plus {
+	--sv-qty-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8M6 2v8' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added .ux-quantity__button:is(:hover, :focus-visible) {
+	background-color: var(--sv-primary);
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added input[type="number"] {
+	-moz-appearance: textfield;
+	appearance: textfield;
+	background: transparent;
+	color: var(--sv-heading);
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 400;
+	max-width: none;
+	padding: 0;
+	text-align: center;
+	width: 2em;
+}
+
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added input[type="number"]::-webkit-inner-spin-button,
+:is(.woocommerce-cart-form, .silver-onepage-cart) .quantity.buttons_added input[type="number"]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+/* Cart actions: Continue shopping left, Update cart right. */
+.woocommerce-cart .woocommerce-cart-form td.actions {
+	align-items: center;
+	border: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	justify-content: space-between;
+	padding: 16px 0 0;
+}
+
+/* ::before: responsive table label; ::after: clearfix of .clear. As flex items they took a gap and pushed "Update cart" off the right edge. */
+.woocommerce-cart .woocommerce-cart-form td.actions::before,
+.woocommerce-cart .woocommerce-cart-form td.actions::after {
+	display: none;
+}
+
+.woocommerce-cart .woocommerce-cart-form td.actions :is(.continue-shopping, .coupon) {
+	float: none;
+	margin: 0;
+}
+
+.woocommerce-cart .woocommerce-cart-form td.actions .coupon {
+	flex: 1 0 100%;
+	order: -1;
+}
+
+/* !important: .pull-left (silver.css) zeroes margin-left with !important. */
+.woocommerce-cart .woocommerce-cart-form td.actions button[name="update_cart"] {
+	float: none;
+	margin: 0 0 0 auto !important;
+}
+
+.woocommerce-cart .woocommerce-cart-form td.actions .button {
+	margin-bottom: 0;
+}
+
+/* Totals (cart sidebar, checkout summary). */
+.woocommerce-cart .cart_totals > table:first-child {
+	margin-bottom: 0;
+}
+
+/* Cart totals rows without rules, as the checkout "Order summary": compact
+   Subtotal / shipping / fee rows, then the Total on a soft band rounded at
+   both ends (separate: radius on the cells). */
+.woocommerce-cart .cart_totals .shop_table {
+	border: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	margin-bottom: 16px;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table :is(th, td) {
+	border: 0;
+	padding-bottom: 4px;
+	padding-top: 4px;
+	vertical-align: middle;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table tr:not(.order-total) td {
+	font-weight: 600;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table tr:has(+ tr.order-total) :is(th, td) {
+	padding-bottom: 12px;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table tr.order-total :is(th, td) {
+	background-color: var(--sv-ci-bg);
+	padding: 14px 16px;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table tr.order-total th {
+	border-radius: var(--sv-radius) 0 0 var(--sv-radius);
+	font-size: 1rem;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table tr.order-total td {
+	border-radius: 0 var(--sv-radius) var(--sv-radius) 0;
+}
+
+.woocommerce-cart .cart-sidebar .cart_totals .shop_table tr.order-total .amount {
+	font-size: 1.5rem;
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+}
+
+.woocommerce-cart .cart_totals thead th {
+	border-bottom: 0;
+	padding-bottom: 6px; /* th: the title margin does not apply */
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout-review-order-table) :is(th, td) {
+	color: var(--sv-heading);
+	font-size: 0.9375rem;
+	letter-spacing: 0;
+	padding-bottom: 10px;
+	padding-top: 10px;
+	text-transform: none;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout-review-order-table) :is(tbody, tfoot) tr:not(.order-total) th {
+	color: var(--sv-text-muted);
+	font-weight: 400;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout-review-order-table) tr.order-total :is(th, td) {
+	border-bottom: 0;
+	font-size: 1.0625rem;
+	font-weight: 700;
+	padding-bottom: 0;
+	padding-top: 14px;
+	vertical-align: middle;
+}
+
+/* Every amount of the totals in the price colour (Style > Colors > Sale Price). */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout-review-order-table) td .amount {
+	color: var(--sv-cart-price);
+	font-variant-numeric: tabular-nums;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout-review-order-table) tr.order-total .amount {
+	color: var(--sv-cart-price);
+	font-size: 1.375rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 800;
+}
+
+/* "Order summary" card (right column): totals and coupon only, in both
+   flows. The items are in the left column (two steps: the read-only
+   "Your order" card, one page: the editable cart), so the product rows of
+   WooCommerce's review table are hidden; the table stays for its AJAX
+   refresh of the totals. */
+/* Direct children only: the shipping row holds a table of its own
+   (cart/cart-shipping.php), its tbody must stay. */
+.woocommerce-checkout .woocommerce-checkout-review-order-table > :is(thead, tbody) {
+	display: none;
+}
+
+/* separate: the Total band has rounded ends (border-radius on its cells). */
+.woocommerce-checkout .woocommerce-checkout-review-order-table {
+	border: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	margin: 0;
+}
+
+/* Price summary under the items: a divider, then compact rows (Subtotal,
+   discount, shipping, fees, tax: muted label, amount on the right, no rules
+   between them), then the Total row on its own rule, label and amount on
+   one line. */
+#order_review .woocommerce-checkout-review-order-table tfoot :is(th, td) {
+	border: 0;
+	font-size: 0.9375rem;
+	padding-bottom: 4px;
+	padding-top: 4px;
+	vertical-align: middle;
+}
+
+#order_review .woocommerce-checkout-review-order-table tfoot tr:first-child :is(th, td) {
+	border-top: 0;
+	padding-top: 0;
+}
+
+#order_review .woocommerce-checkout-review-order-table tfoot tr:not(.order-total) td {
+	font-weight: 600;
+}
+
+/* Total: a soft band (the item tile colour) instead of a rule, rounded at
+   both ends; the label left, the amount right. */
+#order_review .woocommerce-checkout-review-order-table tfoot tr.order-total :is(th, td) {
+	background-color: var(--sv-ci-bg);
+	border: 0;
+	padding: 14px 16px;
+}
+
+#order_review .woocommerce-checkout-review-order-table tfoot tr.order-total th {
+	border-radius: var(--sv-radius) 0 0 var(--sv-radius);
+}
+
+#order_review .woocommerce-checkout-review-order-table tfoot tr.order-total td {
+	border-radius: 0 var(--sv-radius) var(--sv-radius) 0;
+}
+
+/* Room above the Total band: the row just before it. */
+#order_review .woocommerce-checkout-review-order-table tfoot tr:has(+ tr.order-total) :is(th, td) {
+	padding-bottom: 12px;
+}
+
+#order_review .woocommerce-checkout-review-order-table tfoot tr.order-total th {
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+#order_review .woocommerce-checkout-review-order-table tfoot tr.order-total .amount {
+	font-size: 1.5rem;
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+}
+
+/* VAT note under the total ("includes ... VAT"). */
+#order_review .woocommerce-checkout-review-order-table tfoot tr.order-total .includes_tax {
+	color: var(--sv-text-muted);
+	display: block;
+	font-size: 0.75rem;
+	font-weight: 400;
+}
+
+/* Coupon rows (cart totals, order summary): "Coupon" and the code chip with
+   its remove button on the left (silver_cart_totals_coupon_label()), the
+   discount in the success colour on the right. */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.cart-discount :is(th, td) {
+	border: 0;
+	vertical-align: middle;
+}
+
+/* The cell's data-title is the label HTML (cart-totals.php): no
+   responsive-table label from it, the label is in the th. */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.cart-discount td::before {
+	display: none;
+}
+
+/* The label may wrap (narrow sidebar, landscape tablets): "Coupon" and the
+   chip are a wrapping flex row, the chip goes under the label instead of
+   pushing the amount out of the card. */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.cart-discount th {
+	padding-left: 0;
+	white-space: normal;
+}
+
+.coupon-row {
+	align-items: center;
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	vertical-align: middle;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.cart-discount td,
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.cart-discount td .amount {
+	color: var(--fs-color-success, #16a34a);
+}
+
+/* 5px right padding from the base styles: the amount lines up with the others. */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.cart-discount td {
+	padding-left: 8px;
+	padding-right: 0;
+	white-space: nowrap;
+}
+
+.coupon-chip {
+	align-items: center;
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-radius: 6px;
+	color: var(--sv-heading);
+	display: inline-flex;
+	font-size: 0.75rem;
+	font-weight: 600;
+	gap: 2px;
+	letter-spacing: 0.02em;
+	line-height: 1.4;
+	margin: 0;
+	max-width: 160px;
+	padding: 2px 2px 2px 8px;
+	text-transform: uppercase;
+	vertical-align: middle;
+}
+
+.coupon-chip__code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.coupon-chip .coupon-chip__remove {
+	align-items: center;
+	border-radius: 50%;
+	color: var(--sv-text-muted);
+	display: inline-flex;
+	flex: none;
+	font-size: 15px;
+	font-weight: 400;
+	height: 20px;
+	justify-content: center;
+	line-height: 1;
+	margin: 0;
+	text-decoration: none;
+	transition: background-color var(--sv-dur) var(--sv-ease), color var(--sv-dur) var(--sv-ease);
+	width: 20px;
+}
+
+.coupon-chip .coupon-chip__remove:is(:hover, :focus-visible) {
+	background-color: #fef2f2;
+	color: #dc2626;
+}
+
+/* Shipping row (cart/cart-shipping.php: a table of its own in a colspan
+   cell), cart totals and checkout order summary alike. One method: a row as
+   Subtotal, the package name left, "Method: amount" right (method muted,
+   amount in the price colour). Several methods: the name, then one
+   selectable tile per method (radio, label, price right), as the payment
+   methods. Cart only: destination note and "Calculate shipping", small. */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.woocommerce-shipping-totals > td.shipping__inner {
+	padding: 4px 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.woocommerce-shipping-totals:has(+ tr.order-total) > td.shipping__inner {
+	padding-bottom: 12px;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table {
+	border: 0;
+	border-collapse: collapse;
+	margin: 0;
+	width: 100%;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) tr.woocommerce-shipping-totals .shipping__table > tbody > tr > :is(th, td) {
+	background: none;
+	border: 0;
+	font-size: 0.9375rem;
+	font-weight: 400;
+	letter-spacing: 0;
+	padding: 0;
+	text-transform: none;
+	vertical-align: baseline;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table th {
+	color: var(--sv-text-muted);
+	padding-right: 12px;
+	text-align: left;
+	white-space: nowrap;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table td {
+	text-align: right;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table td::before {
+	display: none; /* data-title label of the responsive table */
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__list_item {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__list_label {
+	color: var(--sv-text-muted);
+	display: inline;
+	font-size: 0.8125rem;
+	font-weight: 400;
+	line-height: 1.5;
+	margin: 0;
+	opacity: 1; /* .8 in silver-shop.css: the amount looked faded */
+	padding: 0; /* 6.5px from the theme radio / checkbox labels */
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__list_label .amount {
+	color: var(--sv-cart-price);
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	margin-left: 2px;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .woocommerce-shipping-destination {
+	color: var(--sv-text-muted);
+	font-size: 0.8125rem;
+	font-weight: 400;
+	line-height: 1.4;
+	margin: 4px 0 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .woocommerce-shipping-destination strong {
+	color: var(--sv-heading);
+	font-weight: 600;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .woocommerce-shipping-calculator {
+	margin: 2px 0 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping-calculator-button {
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+/* One method with a cost: the amount only ("Flat rate:" hidden; a method
+   without a cost, "Free shipping", keeps its name). */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table:not(.shipping__table--multiple) .shipping__list_label:has(.amount) {
+	font-size: 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table:not(.shipping__table--multiple) .shipping__list_label:has(.amount) .amount {
+	font-size: 0.9375rem;
+	margin-left: 0;
+}
+
+/* Several methods: name on top, then the tiles, full width. */
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple tr {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple :is(th, td) {
+	display: block;
+	text-align: left;
+	width: 100%;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple .shipping__list {
+	display: grid;
+	gap: 8px;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple .shipping__list_item {
+	align-items: center;
+	background-color: var(--sv-surface);
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius-sm);
+	display: flex;
+	gap: 10px;
+	padding: 10px 12px;
+	transition: border-color var(--sv-dur) var(--sv-ease), background-color var(--sv-dur) var(--sv-ease);
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple .shipping__list_item:has(> input:checked) {
+	background-color: color-mix(in srgb, var(--sv-primary) 5%, var(--sv-surface));
+	border-color: var(--sv-primary);
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple .shipping__list_item > input {
+	flex: none;
+	margin: 0;
+}
+
+:is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping__table--multiple .shipping__list_label {
+	align-items: baseline;
+	color: var(--sv-heading);
+	cursor: pointer;
+	display: flex;
+	flex: 1;
+	font-size: 0.875rem;
+	gap: 8px;
+	justify-content: space-between;
+}
+
+/* Coupon field, under the totals of the "Order summary" card. */
+.woocommerce-checkout .checkout-coupon {
+	border: 0;
+	margin-top: 20px;
+	padding-top: 0;
+	position: relative;
+}
+
+.woocommerce-checkout .checkout-coupon__label {
+	color: var(--sv-heading);
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 600;
+	margin: 0 0 8px;
+}
+
+.woocommerce-checkout .checkout-coupon__row {
+	display: flex;
+	gap: 8px;
+}
+
+.woocommerce-checkout .checkout-coupon__row .input-text {
+	flex: 1 1 auto;
+	margin: 0;
+	min-width: 0;
+}
+
+.woocommerce-checkout .checkout-coupon__row .button {
+	flex: none;
+	margin: 0;
+	white-space: nowrap;
+}
+
+.woocommerce-checkout .checkout-coupon .coupon-error-notice,
+.woocommerce-checkout .checkout-coupon__message {
+	display: block;
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	margin: 6px 0 0;
+}
+
+.woocommerce-checkout .checkout-coupon .coupon-error-notice {
+	color: var(--fs-color-alert, #b20000);
+}
+
+.woocommerce-checkout .checkout-coupon__message {
+	color: var(--fs-color-success, #16a34a);
+}
+
+.woocommerce-checkout .checkout-coupon #coupon_code.has-error {
+	border-color: var(--fs-color-alert, #b20000);
+}
+
+/* "Your order" card, left column of the two steps checkout (read-only,
+   silver_checkout_order_items() in structure-wc-checkout.php): one soft
+   tile per item, as the cart and the mini cart; the back to cart button in
+   the head. */
+.checkout-items__head {
+	align-items: center;
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 12px;
+	justify-content: space-between;
+	margin-bottom: 12px;
+}
+
+.woocommerce-checkout .checkout-items .checkout-items__title {
+	flex: 1 1 auto;
+	margin: 0;
+	min-width: 0;
+	width: auto;
+}
+
+.checkout-items__count {
+	color: var(--sv-text-muted);
+	font-weight: 500;
+}
+
+/* Back to the cart: Default button, link style, with an edit (pencil) icon
+   (a span: ::before is the hover background of .button.is-link). */
+.woocommerce-checkout .checkout-items__head .checkout-items__back {
+	align-items: center;
+	display: inline-flex;
+	flex: none;
+	gap: 6px;
+	margin: 0 0 0 auto;
+	padding-left: 0;
+	padding-right: 0;
+	width: auto;
+}
+
+.woocommerce-checkout .checkout-items__back-icon {
+	background-color: currentColor;
+	display: block;
+	flex: none;
+	height: 15px;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+	position: static;
+	width: 15px;
+}
+
+.checkout-items__list {
+	display: grid;
+	gap: 8px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.checkout-items__list > li {
+	background-color: var(--sv-ci-bg);
+	border-radius: var(--sv-radius);
+	list-style: none;
+	margin: 0;
+	padding: 10px 12px;
+	transition: background-color var(--sv-dur) var(--sv-ease);
+}
+
+.checkout-items__list > li:hover {
+	background-color: var(--sv-ci-bg-hover);
+}
+
+.checkout-items .review-item {
+	align-items: center;
+	display: flex;
+	gap: 12px;
+	min-width: 0;
+}
+
+.checkout-items .review-item__thumb {
+	flex: none;
+	position: relative;
+}
+
+.checkout-items .review-item__thumb img {
+	aspect-ratio: 1;
+	background-color: var(--sv-surface);
+	border: 0;
+	border-radius: var(--sv-radius-sm);
+	display: block;
+	height: auto;
+	margin: 0;
+	object-fit: cover;
+	width: 56px;
+}
+
+/* Quantity on the thumbnail corner; the "× 3" text stays for screen readers. */
+.checkout-items .review-item__qty {
+	align-items: center;
+	background-color: var(--sv-text-muted);
+	border: 2px solid var(--sv-ci-bg);
+	border-radius: var(--sv-radius-pill, 999px);
+	color: #fff;
+	display: flex;
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	height: 22px;
+	justify-content: center;
+	line-height: 1;
+	min-width: 22px;
+	padding: 0 5px;
+	position: absolute;
+	right: -8px;
+	top: -8px;
+}
+
+.checkout-items .review-item .product-quantity {
+	clip-path: inset(50%);
+	height: 1px;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+.checkout-items .review-item__info {
+	min-width: 0;
+}
+
+.checkout-items .review-item__name {
+	-webkit-box-orient: vertical;
+	color: var(--sv-heading);
+	display: -webkit-box;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	line-height: 1.4;
+	overflow: hidden;
+}
+
+/* Attribute chips, as in the cart and the mini cart. */
+.checkout-items .review-item dl.variation {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	line-height: 1.4;
+	margin: 6px 0 0;
+}
+
+.checkout-items .review-item dl.variation dt {
+	clip-path: inset(50%);
+	height: 1px;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+.checkout-items .review-item dl.variation dd {
+	background-color: var(--sv-surface); /* white on the tile, as in the mini cart */
+	border-radius: 6px;
+	color: color-mix(in srgb, var(--sv-heading) 82%, var(--sv-surface));
+	float: none;
+	font-size: 0.75rem;
+	font-weight: 500;
+	margin: 0;
+	max-width: 100%;
+	overflow: hidden;
+	padding: 2px 8px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.checkout-items .review-item dl.variation dd p {
+	display: inline;
+	margin: 0;
+}
+
+.checkout-items .review-item__total {
+	color: var(--sv-cart-price);
+	flex: none;
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	margin-left: auto;
+	padding-left: 12px;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.checkout-items .review-item__total .amount {
+	color: inherit;
+}
+
+.checkout-items .review-item__unit {
+	color: var(--sv-cart-price); /* Style > Colors > Sale Price, as the cart unit price */
+	display: block;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 500;
+	margin-top: 4px;
+}
+
+.checkout-items .review-item__unit .amount {
+	color: inherit;
+	font-weight: 500;
+}
+
+/* Main actions: full width, 48px. */
+.woocommerce-cart .wc-proceed-to-checkout {
+	display: flex;
+	flex-direction: column;
+	margin: 0; /* 24px from the base styles: the card padding is the end */
+	padding: 0;
+	row-gap: 16px; /* coupon, then the button */
+}
+
+.woocommerce-cart .wc-proceed-to-checkout .checkout-button,
+.woocommerce-checkout #place_order {
+	align-items: center;
+	display: flex;
+	font-size: 1rem;
+	justify-content: center;
+	margin: 0;
+	min-height: 48px;
+	width: 100%;
+}
+
+/* Coupon (cart sidebar, silver_cart_sidebar_coupon()): between the totals
+   and "Proceed to checkout", field and button on one line, title as the
+   checkout coupon label. */
+.woocommerce-cart .ux-cart-coupon {
+	border: 0;
+	margin: 0;
+	padding-top: 0;
+}
+
+.woocommerce-cart .ux-cart-coupon .coupon {
+	align-items: center;
+	display: grid;
+	gap: 8px;
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.woocommerce-cart .ux-cart-coupon .coupon > :not(input, button) {
+	grid-column: 1 / -1;
+}
+
+.woocommerce-cart .ux-cart-coupon .widget-title {
+	align-items: center;
+	border: 0;
+	color: var(--sv-heading);
+	display: flex;
+	font-size: 0.875rem;
+	font-weight: 600;
+	gap: 8px;
+	letter-spacing: 0;
+	margin: 0;
+	padding: 0;
+	text-transform: none;
+}
+
+.woocommerce-cart .ux-cart-coupon .widget-title::after {
+	display: none;
+}
+
+.woocommerce-cart .ux-cart-coupon :is(input, .button) {
+	margin: 0;
+	min-width: 0;
+	width: auto;
+}
+
+.woocommerce-cart .ux-cart-coupon .button {
+	padding-left: var(--sv-btn-padding-x, 1.25em);
+	padding-right: var(--sv-btn-padding-x, 1.25em);
+	white-space: nowrap;
+}
+
+/* Payment methods: one selectable tile per method. */
+.woocommerce-checkout #payment {
+	background: transparent;
+}
+
+.woocommerce-checkout #payment ul.wc_payment_methods {
+	border: 0;
+	display: grid;
+	gap: 8px;
+	margin: 4px 0 16px;
+	padding: 0;
+}
+
+.woocommerce-checkout #payment li.wc_payment_method {
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius);
+	margin: 0;
+	padding: 12px 14px;
+	transition: border-color var(--sv-dur) var(--sv-ease), background-color var(--sv-dur) var(--sv-ease);
+}
+
+.woocommerce-checkout #payment li.wc_payment_method:has(> input:checked) {
+	background-color: color-mix(in srgb, var(--sv-primary) 5%, var(--sv-surface));
+	border-color: var(--sv-primary);
+}
+
+.woocommerce-checkout #payment li.wc_payment_method > label {
+	color: var(--sv-heading);
+	cursor: pointer;
+	font-weight: 600;
+	margin: 0;
+}
+
+.woocommerce-checkout #payment li.wc_payment_method .payment_box {
+	background: transparent;
+	color: var(--sv-text-muted);
+	font-size: 0.875rem;
+	line-height: 1.5;
+	margin: 8px 0 0;
+	padding: 0 0 0 26px;
+}
+
+.woocommerce-checkout #payment li.wc_payment_method .payment_box::before {
+	display: none;
+}
+
+.woocommerce-checkout .woocommerce-privacy-policy-text,
+.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper {
+	color: var(--sv-text-muted);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+
+/* Checkbox labels (terms, ship to a different address, create account): the
+   text flows in an indent (the "*" stays with it when it wraps) and the box
+   sits on the middle of the first line, not on the text baseline. */
+.woocommerce-checkout label.woocommerce-form__label-for-checkbox {
+	display: block;
+	line-height: 1.5;
+	margin: 0;
+	padding-left: 26px;
+	position: relative;
+}
+
+.woocommerce-checkout label.woocommerce-form__label-for-checkbox > input[type="checkbox"] {
+	font-size: inherit; /* 1.5em below = the label line height */
+	height: 16px;
+	left: 0;
+	margin: 0;
+	position: absolute;
+	top: calc((1.5em - 16px) / 2);
+	width: 16px;
+}
+
+.woocommerce-checkout .woocommerce-terms-and-conditions-wrapper label.woocommerce-form__label-for-checkbox {
+	color: var(--sv-heading);
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
+.woocommerce-checkout .woocommerce-privacy-policy-text {
+	margin-top: 12px;
+}
+
+/* silver-shop.css draws a 2px rule above the billing fields: the card is the frame now. */
+.woocommerce-checkout #customer_details .woocommerce-billing-fields {
+	border-top: 0;
+	padding-top: 0;
+}
+
+/* Checkout fields (Customizer > Checkout, structure-wc-checkout-fields.php):
+   a 12 column grid per form with saved settings (body class per group);
+   each field spans silver-col-N columns on desktop, then -tl-N (tablet
+   landscape, < 1200px), -t-N (tablet, < 850px) and -m-N (mobile, < 550px),
+   each one kept on the smaller screens until overridden. Without settings
+   WooCommerce's float halves stay. */
+:is(.silver-fields-grid-billing .woocommerce-billing-fields__field-wrapper, .silver-fields-grid-shipping .woocommerce-shipping-fields__field-wrapper, :is(.silver-fields-grid-billing, .silver-fields-grid-shipping) .woocommerce-address-fields__field-wrapper) {
+	column-gap: 4%;
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+:is(.silver-fields-grid-billing .woocommerce-billing-fields__field-wrapper, .silver-fields-grid-shipping .woocommerce-shipping-fields__field-wrapper, :is(.silver-fields-grid-billing, .silver-fields-grid-shipping) .woocommerce-address-fields__field-wrapper) > .form-row {
+	clear: none;
+	float: none;
+	margin-inline: 0;
+	min-width: 0;
+	width: auto;
+}
+
+/* Country hidden in the checkout fields settings (single country only,
+   structure-wc-checkout-fields.php): its one-option select is still sent with the
+   country. !important: address-i18n.js shows the row (inline style) on
+   every country refresh. */
+.woocommerce form .form-row.silver-field-hidden {
+	display: none !important;
+}
+
+/* No "(optional)" after the label of optional fields: the required ones keep
+   their "*". WooCommerce prints it (woocommerce_form_field) and address-i18n.js
+   adds it again when the country changes, so it is hidden, not removed. */
+.woocommerce form .form-row label .optional {
+	display: none;
+}
+
+/* Select2 (country / state on checkout and My account): the open list in
+   the look of the select it replaces (silver.css control variables) instead
+   of select2.css (#aaa border, WordPress blue). The list floats 4px under
+   (or above) the field with its own rounded frame, so the field keeps its
+   corners while open. */
+.select2-container--open :is(.select2-dropdown--below, .select2-dropdown--above),
+.select2-dropdown {
+	background-color: var(--sv-control-bg, #fff);
+	border: 1px solid var(--sv-control-border, #ddd);
+	border-radius: var(--sv-control-radius, 0);
+	box-shadow: 0 8px 24px rgb(15 23 42 / 0.12);
+	color: var(--sv-control-color, #333);
+	font-size: var(--sv-control-font-size, 0.97em);
+	overflow: hidden;
+}
+
+.select2-container--open .select2-dropdown--below {
+	margin-top: 4px;
+}
+
+.select2-container--open .select2-dropdown--above {
+	margin-top: -4px;
+}
+
+.select2-container--default.select2-container--open:is(.select2-container--below, .select2-container--above) :is(.select2-selection--single, .select2-selection--multiple) {
+	border-color: var(--sv-control-focus-border, var(--sv-control-border));
+	border-radius: var(--sv-control-radius, 0);
+	box-shadow: var(--sv-control-focus-shadow, none);
+}
+
+.select2-container--default .select2-search--dropdown {
+	padding: 6px;
+}
+
+.select2-container--default .select2-search--dropdown .select2-search__field {
+	background-color: var(--sv-control-bg, #fff);
+	border: 1px solid var(--sv-control-border, #ddd);
+	border-radius: var(--sv-control-radius, 0);
+	box-shadow: var(--sv-control-shadow, none);
+	color: var(--sv-control-color, #333);
+	font-size: inherit;
+	height: auto;
+	min-height: 2.2em;
+	padding: 0 var(--sv-control-padding-x, 0.75em);
+}
+
+.select2-container--default .select2-search--dropdown .select2-search__field:focus {
+	border-color: var(--sv-control-focus-border, var(--sv-control-border));
+	box-shadow: var(--sv-control-focus-shadow, none);
+	outline: 0;
+}
+
+/* margin / outline: the theme's list items (0.6em under each) and focus ring. */
+.select2-container--default .select2-results__option {
+	line-height: 1.4;
+	margin: 0;
+	outline: 0;
+	padding: 8px var(--sv-control-padding-x, 0.75em);
+}
+
+.select2-container--default .select2-results__option[aria-selected="true"],
+.select2-container--default .select2-results__option[data-selected="true"] {
+	background-color: #f1f5f9;
+	background-color: color-mix(in srgb, var(--sv-primary) 8%, transparent);
+	color: var(--sv-primary);
+	font-weight: 600;
+}
+
+.select2-container--default .select2-results__option--highlighted[aria-selected],
+.select2-container--default .select2-results__option--highlighted[data-selected] {
+	background-color: var(--sv-primary);
+	color: #fff;
+}
+
+/* Full row by default (fields of other plugins too); :where keeps it below the column classes. */
+:where(.silver-fields-grid-billing, .silver-fields-grid-shipping) .form-row {
+	grid-column: span 12;
+}
+
+:is(.silver-fields-grid-billing .woocommerce-billing-fields__field-wrapper, .silver-fields-grid-shipping .woocommerce-shipping-fields__field-wrapper, :is(.silver-fields-grid-billing, .silver-fields-grid-shipping) .woocommerce-address-fields__field-wrapper) > .clear {
+	display: none;
+}
+
+.form-row.silver-col-1 { grid-column: span 1; }
+.form-row.silver-col-2 { grid-column: span 2; }
+.form-row.silver-col-3 { grid-column: span 3; }
+.form-row.silver-col-4 { grid-column: span 4; }
+.form-row.silver-col-5 { grid-column: span 5; }
+.form-row.silver-col-6 { grid-column: span 6; }
+.form-row.silver-col-7 { grid-column: span 7; }
+.form-row.silver-col-8 { grid-column: span 8; }
+.form-row.silver-col-9 { grid-column: span 9; }
+.form-row.silver-col-10 { grid-column: span 10; }
+.form-row.silver-col-11 { grid-column: span 11; }
+
+@media (max-width: 1199px) {
+	.form-row.silver-col-tl-1 { grid-column: span 1; }
+	.form-row.silver-col-tl-2 { grid-column: span 2; }
+	.form-row.silver-col-tl-3 { grid-column: span 3; }
+	.form-row.silver-col-tl-4 { grid-column: span 4; }
+	.form-row.silver-col-tl-5 { grid-column: span 5; }
+	.form-row.silver-col-tl-6 { grid-column: span 6; }
+	.form-row.silver-col-tl-7 { grid-column: span 7; }
+	.form-row.silver-col-tl-8 { grid-column: span 8; }
+	.form-row.silver-col-tl-9 { grid-column: span 9; }
+	.form-row.silver-col-tl-10 { grid-column: span 10; }
+	.form-row.silver-col-tl-11 { grid-column: span 11; }
+	.form-row.silver-col-tl-12 { grid-column: span 12; }
+}
+
+@media (max-width: 849px) {
+	.form-row.silver-col-t-1 { grid-column: span 1; }
+	.form-row.silver-col-t-2 { grid-column: span 2; }
+	.form-row.silver-col-t-3 { grid-column: span 3; }
+	.form-row.silver-col-t-4 { grid-column: span 4; }
+	.form-row.silver-col-t-5 { grid-column: span 5; }
+	.form-row.silver-col-t-6 { grid-column: span 6; }
+	.form-row.silver-col-t-7 { grid-column: span 7; }
+	.form-row.silver-col-t-8 { grid-column: span 8; }
+	.form-row.silver-col-t-9 { grid-column: span 9; }
+	.form-row.silver-col-t-10 { grid-column: span 10; }
+	.form-row.silver-col-t-11 { grid-column: span 11; }
+	.form-row.silver-col-t-12 { grid-column: span 12; }
+}
+
+@media (max-width: 549px) {
+	.form-row.silver-col-m-1 { grid-column: span 1; }
+	.form-row.silver-col-m-2 { grid-column: span 2; }
+	.form-row.silver-col-m-3 { grid-column: span 3; }
+	.form-row.silver-col-m-4 { grid-column: span 4; }
+	.form-row.silver-col-m-5 { grid-column: span 5; }
+	.form-row.silver-col-m-6 { grid-column: span 6; }
+	.form-row.silver-col-m-7 { grid-column: span 7; }
+	.form-row.silver-col-m-8 { grid-column: span 8; }
+	.form-row.silver-col-m-9 { grid-column: span 9; }
+	.form-row.silver-col-m-10 { grid-column: span 10; }
+	.form-row.silver-col-m-11 { grid-column: span 11; }
+	.form-row.silver-col-m-12 { grid-column: span 12; }
+}
+
+/* Order received (thank you) page, woocommerce/checkout/thankyou.php:
+   one centered card: success head (icon + message + next step), the order
+   overview as tiles, the order details table with thumbnails, the customer
+   details, then the actions. Green text uses the darker shade for 4.5:1
+   contrast on white; the lighter one only fills the icon. */
+.silver-thankyou {
+	--sv-ty-success: #15803d;
+	--sv-ty-success-bg: #16a34a;
+	--sv-ty-error: #b91c1c;
+	/* One gap between all the blocks (head, overview, payment, details,
+	   customer, actions): 24px, 20px on phones. */
+	--sv-ty-gap: 24px;
+	background-color: var(--sv-surface);
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius-lg);
+	box-shadow: var(--sv-shadow-sm);
+	margin: 8px auto 32px;
+	max-width: 760px;
+	padding: 32px 40px;
+}
+
+.silver-thankyou__head {
+	align-items: center;
+	display: flex;
+	gap: 16px;
+	margin-bottom: var(--sv-ty-gap);
+}
+
+.silver-thankyou__icon {
+	align-items: center;
+	background-color: var(--sv-ty-success-bg);
+	border-radius: 50%;
+	color: #fff;
+	display: inline-flex;
+	flex: none;
+	height: 56px;
+	justify-content: center;
+	width: 56px;
+}
+
+.silver-thankyou__head--failed .silver-thankyou__icon {
+	background-color: var(--sv-ty-error);
+}
+
+.silver-thankyou__intro {
+	min-width: 0;
+}
+
+.silver-thankyou .silver-thankyou__title {
+	color: var(--sv-ty-success);
+	font-size: 1.5rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
+	margin: 0;
+	text-wrap: balance;
+}
+
+.silver-thankyou__next {
+	color: var(--sv-text-muted);
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	margin: 6px 0 0;
+}
+
+.silver-thankyou__head--failed .woocommerce-thankyou-order-failed {
+	color: var(--sv-ty-error);
+	font-weight: 600;
+	line-height: 1.5;
+	margin: 0;
+	padding-top: 6px;
+}
+
+/* Overview: label above value, tiles in the Total band colour. Row 1:
+   order code, date, total (thirds); row 2: the payment method across (an
+   email tile added by a filter or an older template would take half). */
+.silver-thankyou ul.silver-thankyou__overview {
+	display: grid;
+	gap: 8px;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	list-style: none;
+	margin: 0 0 var(--sv-ty-gap);
+	padding: 0;
+}
+
+.silver-thankyou ul.silver-thankyou__overview > li {
+	grid-column: span 3;
+}
+
+.silver-thankyou ul.silver-thankyou__overview > :is(.order, .date, .total) {
+	grid-column: span 2;
+}
+
+.silver-thankyou ul.silver-thankyou__overview > .order { order: 1; }
+.silver-thankyou ul.silver-thankyou__overview > .date { order: 2; }
+.silver-thankyou ul.silver-thankyou__overview > .total { order: 3; }
+.silver-thankyou ul.silver-thankyou__overview > .email { order: 4; }
+.silver-thankyou ul.silver-thankyou__overview > .method { order: 5; }
+
+.silver-thankyou ul.silver-thankyou__overview > .date + .total + .method {
+	grid-column: span 6;
+}
+
+.silver-thankyou ul.silver-thankyou__overview li {
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border: 0;
+	border-radius: var(--sv-radius);
+	display: flex;
+	flex-direction: column;
+	float: none;
+	font-size: 0.8125rem;
+	gap: 2px;
+	margin: 0;
+	min-width: 0;
+	padding: 12px 14px;
+	text-transform: none;
+}
+
+.silver-thankyou__label {
+	color: var(--sv-text-muted);
+	font-size: 0.8125rem;
+}
+
+.silver-thankyou ul.silver-thankyou__overview li strong {
+	color: var(--sv-heading);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* Sections printed by WooCommerce (payment instructions, order details,
+   customer details): one heading size, stacked. */
+.silver-thankyou__body > * + * {
+	margin-top: var(--sv-ty-gap);
+}
+
+.silver-thankyou__body h2 {
+	color: var(--sv-heading);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	line-height: 1.3;
+	margin: 0 0 12px;
+	text-transform: none;
+}
+
+.silver-thankyou__body > p:not([class]) {
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-radius: var(--sv-radius);
+	margin: 0;
+	padding: 14px 16px;
+}
+
+/* "Payment information" block of a bank transfer order
+   (silver_bacs_thankyou_block(), structure-wc-bacs-qr.php): a framed card
+   with its heading, a summary row (QR tile, method, amount, transfer
+   content), the gateway's note, then each account in a tinted box (details
+   left, QR right; the QR goes under the details on phones). */
+.silver-thankyou .silver-pay {
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius);
+	margin-bottom: 0; /* the gap between sections comes from .silver-thankyou__body > * + * */
+	padding: 16px;
+}
+
+.silver-thankyou .silver-pay .silver-pay__title {
+	align-items: center;
+	display: flex;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+
+.silver-pay__title .silver-thankyou__fa,
+.silver-pay__title i {
+	color: var(--sv-heading);
+	font-size: 1rem;
+}
+
+.silver-pay__summary {
+	align-items: center;
+	display: flex;
+	gap: 14px;
+}
+
+.silver-pay__tile {
+	align-items: center;
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-radius: var(--sv-radius);
+	color: var(--sv-heading);
+	display: inline-flex;
+	flex: none;
+	font-size: 1.75rem;
+	height: 72px;
+	justify-content: center;
+	width: 72px;
+}
+
+.silver-pay__summary-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.silver-pay__method {
+	color: var(--sv-text-muted);
+	font-size: 0.875rem;
+}
+
+.silver-pay__amount {
+	color: var(--sv-heading);
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.silver-pay__amount .amount {
+	color: var(--sv-cart-price, var(--sv-heading));
+}
+
+.silver-pay__content {
+	align-items: center;
+	color: var(--sv-text-muted);
+	display: flex;
+	flex-wrap: wrap;
+	font-size: 0.875rem;
+	gap: 4px 8px;
+}
+
+.silver-pay__content strong {
+	color: var(--sv-heading);
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+/* Copy button: small, a 32px hit area within the line; "Copied" for 2s. */
+.silver-thankyou .silver-pay__copy {
+	align-items: center;
+	background: transparent;
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius-pill);
+	color: var(--sv-text-muted);
+	cursor: pointer;
+	display: inline-flex;
+	font-size: 0.75rem;
+	font-weight: 500;
+	gap: 5px;
+	letter-spacing: 0;
+	line-height: 1;
+	margin: 0;
+	min-height: 28px;
+	padding: 0 10px;
+	text-transform: none;
+	transition: background-color var(--sv-dur) var(--sv-ease), color var(--sv-dur) var(--sv-ease), border-color var(--sv-dur) var(--sv-ease);
+}
+
+.silver-thankyou .silver-pay__copy:is(:hover, :focus-visible) {
+	border-color: var(--sv-border-strong);
+	color: var(--sv-heading);
+}
+
+.silver-thankyou .silver-pay__copy:focus-visible {
+	box-shadow: var(--sv-focus);
+	outline: 0;
+}
+
+.silver-thankyou .silver-pay__copy.is-copied {
+	border-color: var(--sv-ty-success-bg, #16a34a);
+	color: var(--sv-ty-success, #15803d);
+}
+
+.silver-pay__copy i {
+	font-size: 0.75rem;
+	margin: 0;
+}
+
+.silver-pay__note {
+	color: var(--sv-text-muted);
+	font-size: 0.875rem;
+	line-height: 1.55;
+	margin-top: 14px;
+}
+
+.silver-pay__note p {
+	margin: 0 0 6px;
+}
+
+.silver-pay__note p:last-child {
+	margin-bottom: 0;
+}
+
+.silver-pay__accounts {
+	display: grid;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.silver-pay__account {
+	align-items: center;
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-radius: var(--sv-radius);
+	display: grid;
+	gap: 16px;
+	grid-template-columns: minmax(0, 1fr);
+	padding: 14px 16px;
+}
+
+.silver-pay__account.has-qr {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.silver-pay__fields {
+	margin: 0;
+}
+
+/* Label column / value column on every row, so the values line up; the copy
+   button wraps under its value when the row is narrow. */
+.silver-pay__field {
+	align-items: baseline;
+	display: grid;
+	font-size: 0.875rem;
+	gap: 2px 12px;
+	grid-template-columns: 7.5em minmax(0, 1fr);
+	line-height: 1.5;
+	padding: 3px 0;
+}
+
+/* The theme's dt / dd are uppercase labels: plain text here. */
+.silver-pay__field :is(dt, dd) {
+	font-size: inherit;
+	letter-spacing: 0;
+	margin: 0;
+	text-transform: none;
+}
+
+.silver-pay__field dt {
+	color: var(--sv-text-muted);
+	font-weight: 400;
+}
+
+.silver-pay__field dd {
+	align-items: center;
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	min-width: 0;
+}
+
+.silver-pay__field dd strong {
+	color: var(--sv-heading);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.silver-pay__qr img {
+	background-color: #fff;
+	border-radius: var(--sv-radius-sm);
+	display: block;
+	height: auto;
+	max-width: 100%;
+	padding: 6px;
+	width: 120px;
+}
+
+@media (max-width: 549px) {
+	.silver-thankyou .silver-pay {
+		padding: 14px 12px;
+	}
+
+	.silver-pay__summary {
+		align-items: flex-start;
+		gap: 12px;
+	}
+
+	.silver-pay__tile {
+		font-size: 1.25rem;
+		height: 48px;
+		width: 48px;
+	}
+
+	.silver-pay__account {
+		padding: 12px;
+	}
+
+	.silver-pay__account.has-qr {
+		gap: 12px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.silver-pay__field {
+		grid-template-columns: 6.75em minmax(0, 1fr);
+		column-gap: 8px;
+	}
+
+	.silver-pay__qr {
+		justify-self: center;
+	}
+}
+
+/* Order details: a framed table, items with a thumbnail, name, options
+   and "× qty" under the name, the totals below. */
+.silver-thankyou .woocommerce-order-details {
+	margin-bottom: 0; /* the gap between sections comes from .silver-thankyou__body > * + * */
+}
+
+.silver-thankyou table.woocommerce-table--order-details {
+	border: 1px solid var(--sv-border);
+	border-collapse: separate;
+	border-radius: var(--sv-radius);
+	border-spacing: 0;
+	margin: 0;
+	overflow: hidden;
+	width: 100%;
+}
+
+.silver-thankyou table.woocommerce-table--order-details :is(th, td) {
+	border: 0;
+	border-top: 1px solid var(--sv-border);
+	font-size: 0.9375rem;
+	padding: 12px 16px;
+	vertical-align: top;
+}
+
+.silver-thankyou table.woocommerce-table--order-details thead th {
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-top: 0;
+	color: var(--sv-text-muted);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.silver-thankyou table.woocommerce-table--order-details :is(th, td):last-child {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.silver-thankyou table.woocommerce-table--order-details td.product-name {
+	align-items: start;
+	column-gap: 12px;
+	display: grid;
+	grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.silver-thankyou table.woocommerce-table--order-details td.product-name > * {
+	grid-column: 2;
+}
+
+.silver-thankyou .silver-thankyou__thumb {
+	grid-column: 1 !important;
+	grid-row: 1 / span 4;
+}
+
+.silver-thankyou .silver-thankyou__thumb img {
+	aspect-ratio: 1;
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-radius: var(--sv-radius-sm);
+	display: block;
+	height: 56px;
+	object-fit: cover;
+	width: 56px;
+}
+
+.silver-thankyou .silver-thankyou__name a {
+	color: var(--sv-heading);
+	font-weight: 500;
+}
+
+.silver-thankyou td.product-name .product-quantity {
+	color: var(--sv-text-muted);
+	font-size: 0.8125rem;
+	font-weight: 400;
+	justify-self: start;
+	margin: 0;
+	order: 3;
+	text-align: left;
+}
+
+/* Item options (RAM: 8GB…) as small chips, as in the mini cart. */
+.silver-thankyou td.product-name ul.wc-item-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	list-style: none;
+	margin: 4px 0 2px;
+	order: 2;
+	padding: 0;
+}
+
+.silver-thankyou td.product-name ul.wc-item-meta li {
+	align-items: baseline;
+	background-color: var(--sv-ci-bg, #f4f6f9);
+	border-radius: var(--sv-radius-pill);
+	color: var(--sv-text-muted);
+	display: inline-flex;
+	font-size: 0.75rem;
+	gap: 3px;
+	line-height: 1.4;
+	margin: 0;
+	padding: 2px 8px;
+}
+
+.silver-thankyou td.product-name ul.wc-item-meta :is(strong, p) {
+	display: inline;
+	font-size: inherit;
+	font-weight: 400;
+	margin: 0;
+}
+
+.silver-thankyou td.product-name ul.wc-item-meta p {
+	color: var(--sv-heading);
+}
+
+.silver-thankyou table.woocommerce-table--order-details tfoot th {
+	color: var(--sv-text-muted);
+	font-weight: 400;
+	text-align: left;
+}
+
+/* The order total row (its value is marked by silver_thankyou_mark_order_total()). */
+.silver-thankyou table.woocommerce-table--order-details tfoot tr:has(.silver-thankyou__grand) :is(th, td) {
+	color: var(--sv-heading);
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+.silver-thankyou .order-again {
+	margin: 12px 0 0;
+}
+
+/* Prices in the theme's price colour (Style > Colors > Sale Price), as in
+   the cart and the checkout order summary. */
+.silver-thankyou table.woocommerce-table--order-details :is(td.product-total, tfoot td) .amount,
+.silver-thankyou ul.silver-thankyou__overview .total .amount {
+	color: var(--sv-cart-price, var(--sv-heading));
+}
+
+/* Customer information (and recipient information when the order ships
+   elsewhere): framed boxes one under the other, label left, value right,
+   rows spaced without rules (woocommerce/order/order-details-customer.php). */
+.silver-thankyou .silver-thankyou__customers {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.silver-thankyou__customer {
+	border: 1px solid var(--sv-border);
+	border-radius: var(--sv-radius);
+	min-width: 0;
+	padding: 14px 16px;
+}
+
+.silver-thankyou .silver-thankyou__customer h2 {
+	margin-bottom: 8px;
+}
+
+.silver-thankyou__fields {
+	margin: 0;
+}
+
+/* A row: icon + value (the label is screen-reader text). */
+.silver-thankyou__field {
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	padding: 5px 0;
+}
+
+/* The theme's dt / dd are uppercase labels: plain text here. */
+.silver-thankyou__field dd {
+	align-items: flex-start;
+	color: var(--sv-heading);
+	display: flex;
+	font-size: inherit;
+	font-weight: 400;
+	gap: 10px;
+	letter-spacing: 0;
+	margin: 0;
+	text-transform: none;
+}
+
+/* Font Awesome icon in a fixed 18px box, so every value starts at the same
+   place; the box is as tall as the first text line. */
+.silver-thankyou__field-icon {
+	align-items: center;
+	color: var(--sv-text-muted);
+	display: inline-flex;
+	flex: none;
+	height: 1.5em;
+	justify-content: center;
+	width: 18px;
+}
+
+.silver-thankyou .silver-thankyou__fa {
+	font-size: 0.875rem;
+	line-height: 1;
+	margin: 0;
+}
+
+.silver-thankyou__field-value {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Actions: centered, both buttons the same width: "View order" (primary), "Continue shopping" (primary outline);
+   guests only get "Continue shopping" (primary). */
+.silver-thankyou__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	justify-content: center;
+	margin: var(--sv-ty-gap) 0 0;
+}
+
+.silver-thankyou__actions .button {
+	align-items: center;
+	display: inline-flex;
+	flex: 0 1 200px;
+	justify-content: center;
+	margin: 0;
+	min-height: 44px;
+	padding-inline: 20px;
+}
+
+/* Support line under the actions: the icon runs with the text, so a
+   wrapped line stays one centred paragraph. */
+.silver-thankyou__support {
+	color: var(--sv-text-muted);
+	font-size: 0.875rem;
+	line-height: 1.5;
+	margin: 14px 0 0;
+	text-align: center;
+	text-wrap: balance;
+}
+
+.silver-thankyou__support > span {
+	display: inline;
+}
+
+.silver-thankyou__support .silver-thankyou__fa {
+	font-size: 0.9375rem;
+	margin-right: 6px;
+	vertical-align: -1px;
+}
+
+.silver-thankyou__support a {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.silver-thankyou__support a:is(:hover, :focus-visible) {
+	color: var(--sv-primary);
+}
+
+.silver-thankyou__head--failed + .silver-thankyou__actions {
+	margin-top: 0;
+}
+
+@media (max-width: 549px) {
+	.silver-thankyou {
+		--sv-ty-gap: 20px;
+		border-radius: var(--sv-radius);
+		padding: 20px 14px;
+	}
+
+	.silver-thankyou__head {
+		gap: 12px;
+	}
+
+	.silver-thankyou__icon {
+		height: 44px;
+		width: 44px;
+	}
+
+	.silver-thankyou__icon svg {
+		height: 22px;
+		width: 22px;
+	}
+
+	.silver-thankyou .silver-thankyou__title {
+		font-size: 1.25rem;
+	}
+
+	.silver-thankyou ul.silver-thankyou__overview > :is(.order, .date) {
+		grid-column: span 3;
+	}
+
+	.silver-thankyou ul.silver-thankyou__overview > :is(.total, .email, .method) {
+		grid-column: span 6;
+	}
+
+	.silver-thankyou table.woocommerce-table--order-details :is(th, td) {
+		padding: 10px 12px;
+	}
+
+	.silver-thankyou table.woocommerce-table--order-details td.product-name {
+		grid-template-columns: 44px minmax(0, 1fr);
+	}
+
+	.silver-thankyou .silver-thankyou__thumb img {
+		height: 44px;
+		width: 44px;
+	}
+
+	/* One button per row: two side by side break their labels at 380px. */
+	.silver-thankyou__actions .button {
+		flex: 1 1 100%;
+		padding-inline: 12px;
+	}
+
+	.silver-thankyou .silver-thankyou__customer {
+		padding: 12px;
+	}
+}
+
+/* Field errors under their field (silver-checkout-errors.js keeps the
+   notice on top for the other errors only). */
+.woocommerce-checkout .checkout-inline-error-message {
+	color: var(--fs-color-alert, #b20000);
+	font-size: 0.8125rem;
+	line-height: 1.4;
+	margin: 6px 0 0;
+}
+
+/* Phones: no table header for the cart items, softer rows. */
+@media (max-width: 849px) {
+	:is(.woocommerce-cart-form, .silver-onepage-cart) .shop_table_responsive thead {
+		display: none;
+	}
+
+	.woocommerce-cart .woocommerce-cart-form td.actions button[name="update_cart"] {
+		float: none;
+	}
 }
 
 /* --------------------------------------------------------- Reduced motion */

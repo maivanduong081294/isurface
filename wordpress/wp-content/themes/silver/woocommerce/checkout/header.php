@@ -26,7 +26,13 @@ function silver_checkout_breadcrumb_class( $endpoint ) {
 	return implode( ' ', $classes );
 }
 
-$steps = get_theme_mod( 'cart_steps_numbers', 0 );
+// Cart & Checkout > Show steps: off hides the whole bar (cart, checkout, order received).
+if ( ! get_theme_mod( 'cart_steps', 1 ) ) {
+	return;
+}
+
+$steps   = get_theme_mod( 'cart_steps_numbers', 0 );
+$onepage = function_exists( 'silver_is_onepage_checkout' ) && silver_is_onepage_checkout();
 
 // Get breadcrumb classes for each endpoint.
 $cart_class           = silver_checkout_breadcrumb_class( 'cart' );
@@ -78,18 +84,20 @@ $divider_atts = [
 	<div class="page-title-inner flex-row medium-flex-wrap container">
 		<div class="flex-col flex-grow medium-text-center">
 			<nav <?php echo silver_html_atts( $nav_atts ); ?>>
+				<?php if ( ! $onepage ) : ?>
 				<a <?php echo silver_html_atts( $cart_atts ); ?>>
 					<?php if ( $steps ) { echo '<span class="breadcrumb-step hide-for-small">1</span>'; } ?>
 					<?php esc_html_e( 'Shopping Cart', 'silver' ); ?>
 				</a>
 				<span <?php echo silver_html_atts( $divider_atts ); ?>><?php echo get_silver_icon( 'icon-angle-right' ); ?></span>
+				<?php endif; ?>
 				<a <?php echo silver_html_atts( $checkout_atts ); ?>>
-					<?php if ( $steps ) { echo '<span class="breadcrumb-step hide-for-small">2</span>'; } ?>
+					<?php if ( $steps ) { echo '<span class="breadcrumb-step hide-for-small">' . ( $onepage ? 1 : 2 ) . '</span>'; } ?>
 					<?php esc_html_e( 'Checkout details', 'silver' ); ?>
 				</a>
 				<span <?php echo silver_html_atts( $divider_atts ); ?>><?php echo get_silver_icon( 'icon-angle-right' ); ?></span>
 				<a <?php echo silver_html_atts( $order_received_atts ); ?>>
-					<?php if ( $steps ) { echo '<span class="breadcrumb-step hide-for-small">3</span>'; } ?>
+					<?php if ( $steps ) { echo '<span class="breadcrumb-step hide-for-small">' . ( $onepage ? 2 : 3 ) . '</span>'; } ?>
 					<?php esc_html_e( 'Order Complete', 'silver' ); ?>
 				</a>
 			</nav>

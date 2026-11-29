@@ -23,7 +23,6 @@ $main_classes    = array();
 $sidebar_classes = array();
 
 $auto_refresh  = get_theme_mod( 'cart_auto_refresh' );
-$row_classes[] = 'row-large';
 $row_classes[] = 'row-divided';
 
 if ( $auto_refresh ) {
@@ -38,7 +37,7 @@ $sidebar_classes = implode( ' ', $sidebar_classes );
 
 do_action( 'woocommerce_before_cart' ); ?>
 <div class="woocommerce row <?php echo $row_classes; ?>">
-<div class="col xlarge-7 pb-0 <?php echo $main_classes; ?>">
+<div class="col large-7 pb-0 <?php echo $main_classes; ?>">
 
 <?php wc_print_notices(); ?>
 
@@ -222,7 +221,7 @@ do_action( 'woocommerce_before_cart' ); ?>
 								<input type="text" name="coupon_code" class="input-text" id="coupon_code" value="" placeholder="<?php esc_attr_e( 'Coupon code', 'woocommerce' ); ?>" />
 							</div>
 							<div class="flex-col">
-								<button type="submit" class="primary lowercase is-outline expand button<?php if ( fl_woocommerce_version_check( '7.0.1' ) ) { echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); } ?>" name="apply_coupon" value="<?php esc_attr_e( 'Apply coupon', 'woocommerce' ); ?>"><?php esc_html_e( 'Apply coupon', 'woocommerce' ); ?></button>
+								<button type="submit" class="button default is-outline expand<?php if ( fl_woocommerce_version_check( '7.0.1' ) ) { echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); } ?>" name="apply_coupon" value="<?php esc_attr_e( 'Apply coupon', 'woocommerce' ); ?>"><?php esc_html_e( 'Apply coupon', 'woocommerce' ); ?></button>
 							</div>
 						</div>
 						<?php do_action( 'woocommerce_cart_coupon' ); ?>
@@ -231,7 +230,7 @@ do_action( 'woocommerce_before_cart' ); ?>
 
 					<?php do_action( 'woocommerce_cart_actions' ); ?>
 
-					<button type="submit" class="button primary mt-0 pull-left small<?php if ( fl_woocommerce_version_check( '7.0.1' ) ) { echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); } ?>" name="update_cart" value="<?php esc_attr_e( 'Update cart', 'woocommerce' ); ?>"><?php esc_html_e( 'Update cart', 'woocommerce' ); ?></button>
+					<button type="submit" class="button default is-outline mt-0 pull-left small<?php if ( fl_woocommerce_version_check( '7.0.1' ) ) { echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); } ?>" name="update_cart" value="<?php esc_attr_e( 'Update cart', 'woocommerce' ); ?>"><?php esc_html_e( 'Update cart', 'woocommerce' ); ?></button>
 
 					<?php wp_nonce_field( 'woocommerce-cart', 'woocommerce-cart-nonce' ); ?>
 				</td>
@@ -247,7 +246,7 @@ do_action( 'woocommerce_before_cart' ); ?>
 
 <?php do_action( 'woocommerce_before_cart_collaterals' ); ?>
 
-<div class="cart-collaterals xlarge-5 col pb-0">
+<div class="cart-collaterals large-5 col pb-0">
 	<?php silver_sticky_column_open( 'cart_sticky_sidebar' ); ?>
 
 	<div class="cart-sidebar col-inner <?php echo esc_attr( $sidebar_classes ); ?>">
@@ -260,14 +259,7 @@ do_action( 'woocommerce_before_cart' ); ?>
 			 */
 			do_action( 'woocommerce_cart_collaterals' );
 		?>
-		<?php if ( wc_coupons_enabled() && get_theme_mod( 'cart_coupon_position', 'sidebar' ) === 'sidebar' ) { ?>
-		<form class="ux-cart-coupon mb-0" method="post">
-			<div class="coupon">
-				<h3 class="widget-title"><?php echo get_silver_icon( 'icon-tag' ); ?> <?php esc_html_e( 'Coupon', 'woocommerce' ); ?></h3><label for="coupon_code" class="screen-reader-text"><?php esc_html_e( 'Coupon:', 'woocommerce' ); ?></label><input type="text" name="coupon_code" class="input-text" id="coupon_code" value="" placeholder="<?php esc_attr_e( 'Coupon code', 'woocommerce' ); ?>" /> <button type="submit" class="is-form expand button<?php if ( fl_woocommerce_version_check( '7.0.1' ) ) { echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); } ?>" name="apply_coupon" value="<?php esc_attr_e( 'Apply coupon', 'woocommerce' ); ?>"><?php esc_html_e( 'Apply coupon', 'woocommerce' ); ?></button>
-				<?php do_action( 'woocommerce_cart_coupon' ); ?>
-			</div>
-		</form>
-		<?php } ?>
+		<?php // Coupon "In Sidebar": between the totals and "Proceed to checkout", silver_cart_sidebar_coupon() (structure-wc-cart.php). ?>
 		<?php do_action( 'silver_cart_sidebar' ); ?>
 	</div>
 

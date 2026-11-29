@@ -204,6 +204,7 @@ if (is_woocommerce_activated()) {
  * Load WooCommerce functions
  */
 if ( is_woocommerce_activated() ) {
+  require get_template_directory() . '/inc/woocommerce/structure-wc-translations.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-conditionals.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-global.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-price.php';
@@ -226,6 +227,10 @@ if ( is_woocommerce_activated() ) {
   require get_template_directory() . '/inc/woocommerce/structure-wc-product-reviews.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-helpers.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-checkout.php';
+  require get_template_directory() . '/inc/woocommerce/structure-wc-checkout-fields.php';
+  require get_template_directory() . '/inc/woocommerce/structure-wc-thankyou.php';
+  require get_template_directory() . '/inc/woocommerce/structure-wc-bacs-qr.php';
+  require get_template_directory() . '/inc/woocommerce/structure-wc-onepage-checkout.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-cart.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-product-page.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-product-page-header.php';

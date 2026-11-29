@@ -153,7 +153,18 @@ function ux_logo($atts, $content = null)
     );
   }
 
-  // Render using native WordPress image HTML.
+  // Render using native WordPress image HTML. The logo shows small (a few
+  // dozen px high) but its file is often large enough for WordPress to give
+  // it the one fetchpriority="high" of the page: it is never the LCP, so it
+  // does not take it, and the first large image after it (product gallery,
+  // hero, featured image) gets it.
+  $silver_logo_priority = wp_high_priority_element_flag();
+  $silver_logo_filter   = static function ( $loading_attrs ) {
+    unset( $loading_attrs['fetchpriority'] );
+    return $loading_attrs;
+  };
+  add_filter( 'wp_get_loading_optimization_attributes', $silver_logo_filter, 99 );
+
   $image_html = $attachment_id
     ? wp_get_attachment_image(
       $attachment_id,
@@ -162,6 +173,9 @@ function ux_logo($atts, $content = null)
       $image_atts
     )
     : '';
+
+  remove_filter( 'wp_get_loading_optimization_attributes', $silver_logo_filter, 99 );
+  wp_high_priority_element_flag( $silver_logo_priority );
 
   // Fallback for URLs not registered in Media Library.
   if (!$image_html && $image_url) {

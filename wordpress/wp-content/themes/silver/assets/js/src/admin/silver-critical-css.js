@@ -1,12 +1,19 @@
 /**
  * Critical CSS generator (Advanced > Performance > "Generate critical CSS").
  *
- * Opens the sample pages of the site (silverCritical.urls) in hidden frames
- * at each screen size, keeps the rules of the theme stylesheets that style an
- * element of the first screen (or hide one there: dropdowns, drawers), in the
- * order of the original file, and sends them to the server
+ * Opens the sample pages of the site (silverCritical.urls: homepage, posts,
+ * pages and every kind of listing page) in hidden frames at the 4 screen
+ * sizes of the theme (mobile, tablet portrait, tablet landscape, desktop),
+ * keeps the rules of the theme stylesheets that style an element of the first
+ * screen (or hide one there: dropdowns, drawers), in the order of the
+ * original file, and sends them to the server
  * (inc/functions/performance/critical-css.php). Runs in the admin's browser:
  * no Node, any hosting.
+ *
+ * A @media block is read when it can match a screen of the size range
+ * (min-max) of the frame, not only the frame's own width: a phone of 360px or
+ * a touch screen (pointer: coarse) gets its rules too. The kept rules stay in
+ * their @media block, so they only apply where they did.
  */
 (function () {
 	'use strict';
@@ -36,47 +43,93 @@
 
 	// The selector without what querySelectorAll can not match or what
 	// depends on the visitor (pseudo-elements, hover, focus...).
+	var matchableCache = {};
 	function matchable(selector) {
+		if (matchableCache.hasOwnProperty(selector)) return matchableCache[selector];
 		var s = selector
 			.replace(/::?(before|after|first-letter|first-line|placeholder|selection|marker|backdrop|-webkit-[a-z-]+|-moz-[a-z-]+|-ms-[a-z-]+)(\([^)]*\))?/gi, '')
 			.replace(/:(hover|focus|focus-visible|focus-within|active|visited|target|checked|indeterminate|invalid|valid|disabled|enabled|read-only|placeholder-shown|autofill)\b/gi, '')
 			.trim();
-		return s === '' || /[>+~]$/.test(s) ? '*' : s;
+		return (matchableCache[selector] = s === '' || /[>+~]$/.test(s) ? '*' : s);
+	}
+
+	// Whether a media query list can match a screen of the frame's size range.
+	// Width features are checked against the range, the other features
+	// (pointer, hover, prefers-*, height...) count as possible; a query the
+	// parser does not know is asked to the frame.
+	function couldMatch(win, mediaText, viewport) {
+		return mediaText.split(',').some(function (query) {
+			var q = query.trim().toLowerCase().replace(/^only\s+/, '');
+			if (q === '' || q === 'all' || q === 'screen') return true;
+			if (/^not\b/.test(q) || /[<>=]/.test(q)) return win.matchMedia(q).matches;
+			if (/^print\b|^speech\b/.test(q)) return false;
+			var ok = true;
+			q.replace(/\(\s*(min|max)-width\s*:\s*([\d.]+)(px|em|rem)?\s*\)/g, function (all, side, value, unit) {
+				var px = parseFloat(value) * (unit === 'em' || unit === 'rem' ? 16 : 1);
+				if (side === 'min' && viewport.max < px) ok = false;
+				if (side === 'max' && viewport.min > px) ok = false;
+				return all;
+			});
+			return ok;
+		});
 	}
 
 	// The rules of the handled stylesheets that apply to the first screen of
-	// the document of a frame: { handle: { id: rule } }.
-	function collect(win) {
+	// the document of a frame, without the selectors already kept (known):
+	// { handle: { id: rule } }.
+	function collect(win, viewport, merged) {
 		var doc = win.document;
 		var fold = win.innerHeight;
+		var boxCache = new win.WeakMap();
+		var selectorCache = {};
 
 		// An element of the first screen: its box starts above the fold. A
 		// hidden element (no box) counts by its nearest ancestor with a box.
 		function inFold(el) {
+			var walked = [];
+			var answer = false;
 			for (var node = el; node && node.nodeType === 1; node = node.parentElement) {
-				if (node === doc.documentElement || node === doc.body) return true;
+				if (boxCache.has(node)) {
+					answer = boxCache.get(node);
+					break;
+				}
+				walked.push(node);
+				if (node === doc.documentElement || node === doc.body) {
+					answer = true;
+					break;
+				}
 				var r = node.getBoundingClientRect();
-				if (r.width || r.height) return r.top < fold;
+				if (r.width || r.height) {
+					answer = r.top < fold;
+					break;
+				}
 			}
-			return false;
+			walked.forEach(function (node) {
+				boxCache.set(node, answer);
+			});
+			return answer;
 		}
 
 		function matchesFold(selector) {
+			var s = matchable(selector);
+			if (selectorCache.hasOwnProperty(s)) return selectorCache[s];
 			var list;
+			var found = false;
 			try {
-				list = doc.querySelectorAll(matchable(selector));
+				list = doc.querySelectorAll(s);
 			} catch (e) {
-				return false;
+				list = [];
 			}
-			for (var i = 0; i < list.length; i++) {
-				if (inFold(list[i])) return true;
+			for (var i = 0; i < list.length && !found; i++) {
+				found = inFold(list[i]);
 			}
-			return false;
+			return (selectorCache[s] = found);
 		}
 
 		var result = {};
 		Object.keys(config.sheets).forEach(function (handle) {
 			var path = config.sheets[handle];
+			var known = merged[handle];
 			var sheet = null;
 			for (var i = 0; i < doc.styleSheets.length; i++) {
 				var href = doc.styleSheets[i].href;
@@ -99,21 +152,33 @@
 				for (var index = 0; index < list.length; index++) {
 					var rule = list[index];
 					var id = path.concat(index);
+					var key = id.join('.');
 					if (rule instanceof win.CSSMediaRule) {
-						if (win.matchMedia(rule.media.mediaText).matches) {
+						if (couldMatch(win, rule.media.mediaText, viewport)) {
 							walk(rule.cssRules, id, media.concat('@media ' + rule.media.mediaText));
 						}
 					} else if (rule instanceof win.CSSSupportsRule) {
 						if (win.CSS.supports(rule.conditionText)) {
 							walk(rule.cssRules, id, media.concat('@supports ' + rule.conditionText));
 						}
+					} else if (win.CSSContainerRule && rule instanceof win.CSSContainerRule) {
+						// Product / post cards (@container sv-card): the size of
+						// the container is not known here, the block is kept as
+						// it is and applies where it did.
+						walk(rule.cssRules, id, media.concat('@container ' + rule.conditionText));
 					} else if (rule instanceof win.CSSStyleRule) {
-						var selectors = splitSelectors(rule.selectorText).filter(matchesFold);
+						var done = known[key] ? known[key].selectors : [];
+						var selectors = splitSelectors(rule.selectorText).filter(function (s) {
+							return done.indexOf(s) === -1 && matchesFold(s);
+						});
 						if (selectors.length) {
-							kept[id.join('.')] = { media: media, selectors: selectors, body: rule.style.cssText };
+							kept[key] = { media: media, selectors: selectors, body: rule.style.cssText };
 						}
 					} else if (rule instanceof win.CSSFontFaceRule) {
-						kept[id.join('.')] = { media: media, raw: rule.cssText };
+						if (!known[key]) kept[key] = { media: media, raw: rule.cssText };
+					} else if (win.CSSKeyframesRule && rule instanceof win.CSSKeyframesRule) {
+						// Kept when a kept rule uses it (see keyframes()).
+						if (!known[key]) kept[key] = { media: media, raw: rule.cssText, keyframes: rule.name };
 					}
 				}
 			})(rules, [], []);
@@ -123,27 +188,41 @@
 		return result;
 	}
 
+	// The @keyframes of a stylesheet that a kept rule uses: the others go.
+	function keyframes(rules) {
+		var bodies = Object.keys(rules).map(function (id) {
+			return rules[id].keyframes ? '' : rules[id].body || '';
+		}).join(';');
+		Object.keys(rules).forEach(function (id) {
+			var name = rules[id].keyframes;
+			if (!name) return;
+			var used = new RegExp('animation(-name)?\\s*:[^;]*(^|[\\s,:])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([\\s,;]|$)').test(bodies);
+			if (!used) delete rules[id];
+		});
+		return rules;
+	}
+
 	// Opens a page in a hidden frame of this size; resolves with its window
-	// once loaded (and a moment for fonts, sliders).
+	// once loaded and its fonts ready (sliders, sticky header measured).
 	function openFrame(url, viewport) {
 		return new Promise(function (resolve, reject) {
 			var frame = document.createElement('iframe');
 			frame.setAttribute('aria-hidden', 'true');
+			frame.setAttribute('tabindex', '-1');
 			frame.style.cssText = 'position:fixed;left:-20000px;top:0;border:0;width:' + viewport.width + 'px;height:' + viewport.height + 'px;';
 			var timer = setTimeout(function () {
 				frame.remove();
-				reject(new Error('Timeout: ' + url));
+				reject(new Error('timeout'));
 			}, 60000);
 			frame.onload = function () {
-				setTimeout(function () {
-					clearTimeout(timer);
-					try {
-						resolve({ win: frame.contentWindow, frame: frame });
-					} catch (e) {
-						frame.remove();
-						reject(e);
-					}
-				}, 1500);
+				var win = frame.contentWindow;
+				var fonts = win.document.fonts && win.document.fonts.ready ? win.document.fonts.ready : Promise.resolve();
+				Promise.race([fonts, new Promise(function (r) { setTimeout(r, 1500); })]).then(function () {
+					setTimeout(function () {
+						clearTimeout(timer);
+						resolve({ win: win, frame: frame });
+					}, 400);
+				});
 			};
 			frame.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'silver_critical=1';
 			document.body.appendChild(frame);
@@ -185,6 +264,8 @@
 			merged[handle] = {};
 		});
 
+		// Screen by screen: the pages of a screen add the rules the others
+		// did not need.
 		var jobs = [];
 		config.viewports.forEach(function (viewport) {
 			config.urls.forEach(function (url) {
@@ -192,45 +273,67 @@
 			});
 		});
 
+		var next = 0;
 		var done = 0;
 		var failed = [];
+		var started = Date.now();
 		button.disabled = true;
 
-		// One page at a time: light for the server.
-		return jobs.reduce(function (chain, job) {
-			return chain.then(function () {
-				status.textContent = 'Reading the pages: ' + (done + 1) + ' / ' + jobs.length + ' (' + job.viewport.width + 'px) ' + job.url;
-				return openFrame(job.url, job.viewport).then(function (opened) {
-					var found = collect(opened.win);
-					opened.frame.remove();
-					Object.keys(found).forEach(function (handle) {
-						Object.keys(found[handle]).forEach(function (id) {
-							var rule = found[handle][id];
-							var current = merged[handle][id];
-							if (current && rule.selectors) {
-								rule.selectors.forEach(function (s) {
-									if (current.selectors.indexOf(s) === -1) current.selectors.push(s);
-								});
-							} else if (!current) {
-								merged[handle][id] = rule;
-							}
+		function progress(job) {
+			status.textContent = 'Reading the pages: ' + done + ' / ' + jobs.length
+				+ ' (' + job.viewport.name + ' ' + job.viewport.width + 'px) ' + job.url;
+		}
+
+		function merge(found) {
+			Object.keys(found).forEach(function (handle) {
+				Object.keys(found[handle]).forEach(function (id) {
+					var rule = found[handle][id];
+					var current = merged[handle][id];
+					if (current && rule.selectors) {
+						rule.selectors.forEach(function (s) {
+							if (current.selectors.indexOf(s) === -1) current.selectors.push(s);
 						});
-					});
-				}, function (error) {
-					failed.push(job.url + ' (' + error.message + ')');
-				}).then(function () {
-					done++;
+					} else if (!current) {
+						merged[handle][id] = rule;
+					}
 				});
 			});
-		}, Promise.resolve()).then(function () {
+		}
+
+		// A few frames at a time: quicker, still light for the server.
+		function worker() {
+			if (next >= jobs.length) return Promise.resolve();
+			var job = jobs[next++];
+			progress(job);
+			return openFrame(job.url, job.viewport).then(function (opened) {
+				try {
+					merge(collect(opened.win, job.viewport, merged));
+				} finally {
+					opened.frame.remove();
+				}
+			}).catch(function (error) {
+				failed.push(job.viewport.width + 'px ' + job.url + ' (' + error.message + ')');
+			}).then(function () {
+				done++;
+				return worker();
+			});
+		}
+
+		var workers = [];
+		for (var w = 0; w < Math.max(1, config.concurrency || 2); w++) workers.push(worker());
+
+		return Promise.all(workers).then(function () {
 			var body = new URLSearchParams();
 			body.append('action', 'silver_save_critical_css');
 			body.append('nonce', config.nonce);
 			config.urls.forEach(function (url) {
 				body.append('urls[]', url);
 			});
+			config.viewports.forEach(function (viewport) {
+				body.append('viewports[]', viewport.width);
+			});
 			Object.keys(merged).forEach(function (handle) {
-				var css = serialize(merged[handle]);
+				var css = serialize(keyframes(merged[handle]));
 				if (css) body.append('css[' + handle + ']', css);
 			});
 			status.textContent = 'Saving...';
@@ -239,7 +342,9 @@
 			return response.json();
 		}).then(function (json) {
 			if (!json || !json.success) throw new Error(json && json.data && json.data.message ? json.data.message : 'Not saved.');
-			status.innerHTML = json.data.status + (failed.length ? '<br><span style="color:#996800">Pages not read: ' + failed.join(', ') + '</span>' : '');
+			var seconds = Math.round((Date.now() - started) / 1000);
+			status.innerHTML = json.data.status + ' (' + seconds + ' s)'
+				+ (failed.length ? '<br><span style="color:#996800">Pages not read: ' + failed.join(', ') + '</span>' : '');
 		}).catch(function (error) {
 			status.textContent = 'Error: ' + error.message;
 		}).then(function () {

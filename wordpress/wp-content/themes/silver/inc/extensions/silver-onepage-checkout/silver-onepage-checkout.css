@@ -1,0 +1,11 @@
+/* One page cart & checkout (inc/woocommerce/structure-wc-onepage-checkout.php).
+   The item rows (grid, chips, stepper, remove) are shared with the cart page:
+   "Cart & checkout pages" in assets/css/src/silver-modern.css. */
+
+/* Items are listed (and editable) in the left column: keep only totals in the order review.
+   Direct children only: the shipping row holds a table of its own
+   (cart/cart-shipping.php), its tbody must stay. */
+.silver-onepage-checkout .woocommerce-checkout-review-order-table > thead,
+.silver-onepage-checkout .woocommerce-checkout-review-order-table > tbody {
+	display: none;
+}

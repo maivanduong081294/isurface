@@ -57,7 +57,7 @@ if ( get_theme_mod( 'facebook_login_checkout', 0 ) && get_option( 'woocommerce_e
 <form name="checkout" method="post" class="checkout woocommerce-checkout <?php echo esc_attr( $wrapper_classes ); ?>" action="<?php echo esc_url( wc_get_checkout_url() ); ?>" enctype="multipart/form-data" aria-label="<?php echo esc_attr__( 'Checkout', 'woocommerce' ); ?>">
 
 	<div class="row pt-0 <?php echo esc_attr( $row_classes ); ?>">
-		<div class="xlarge-7 col  <?php echo esc_attr( $main_classes ); ?>">
+		<div class="large-7 col  <?php echo esc_attr( $main_classes ); ?>">
 			<?php if ( $checkout->get_checkout_fields() ) : ?>
 
 				<?php do_action( 'woocommerce_checkout_before_customer_details' ); ?>
@@ -76,25 +76,61 @@ if ( get_theme_mod( 'facebook_login_checkout', 0 ) && get_option( 'woocommerce_e
 
 			<?php endif; ?>
 
+			<?php
+			// Payment methods card at the end of the left column; the place order
+			// block (terms, button, privacy note) is in the sidebar, under the totals
+			// (silver_checkout_place_order(), payment.php no longer prints it). The
+			// sidebar stays short enough to be sticky. The payment leaves
+			// #order_review: WooCommerce refreshes it by class (.woocommerce-checkout-payment)
+			// and binds the payment events to form.checkout, so its place does not matter.
+			$silver_payment_priority = has_action( 'woocommerce_checkout_order_review', 'woocommerce_checkout_payment' );
+			// The privacy note goes with the button (silver_fix_policy_text() put it
+			// on the woocommerce_checkout_after_order_review hook).
+			$silver_privacy_moved = remove_action( 'woocommerce_checkout_after_order_review', 'wc_checkout_privacy_policy_text', 1 );
+			if ( false !== $silver_payment_priority ) {
+				remove_action( 'woocommerce_checkout_order_review', 'woocommerce_checkout_payment', $silver_payment_priority );
+				?>
+				<div class="checkout-card checkout-card--payment">
+					<h3 class="checkout-card__title"><?php esc_html_e( 'Payment method', 'woocommerce' ); ?></h3>
+					<?php woocommerce_checkout_payment(); ?>
+				</div>
+				<?php
+			}
+			?>
+
 		</div>
 
-		<div class="xlarge-5 col">
+		<div class="large-5 col">
 			<?php silver_sticky_column_open( 'checkout_sticky_sidebar' ); ?>
 
 					<div class="col-inner <?php echo esc_attr( $sidebar_classes ); ?>">
 						<div class="checkout-sidebar sm-touch-scroll">
 
-							<?php do_action( 'woocommerce_checkout_before_order_review_heading' ); ?>
+							<div class="checkout-card checkout-card--review">
+								<?php do_action( 'woocommerce_checkout_before_order_review_heading' ); ?>
 
-							<h3 id="order_review_heading"><?php esc_html_e( 'Your order', 'woocommerce' ); ?></h3>
+								<h3 id="order_review_heading"><?php esc_html_e( 'Order summary', 'woocommerce' ); ?></h3>
 
-							<?php do_action( 'woocommerce_checkout_before_order_review' ); ?>
+								<?php do_action( 'woocommerce_checkout_before_order_review' ); ?>
 
-							<div id="order_review" class="woocommerce-checkout-review-order">
-								<?php do_action( 'woocommerce_checkout_order_review' ); ?>
+								<div id="order_review" class="woocommerce-checkout-review-order">
+									<?php do_action( 'woocommerce_checkout_order_review' ); ?>
+								</div>
+
+								<?php
+								// Coupon under the totals it changes (structure-wc-checkout.php).
+								if ( function_exists( 'silver_checkout_sidebar_coupon' ) ) {
+									silver_checkout_sidebar_coupon();
+								}
+
+								// Terms, "Place order" and the privacy note, right under the total.
+								if ( function_exists( 'silver_checkout_place_order' ) ) {
+									silver_checkout_place_order( $silver_privacy_moved );
+								}
+								?>
+
+								<?php do_action( 'woocommerce_checkout_after_order_review' ); ?>
 							</div>
-
-							<?php do_action( 'woocommerce_checkout_after_order_review' ); ?>
 						</div>
 					</div>
 

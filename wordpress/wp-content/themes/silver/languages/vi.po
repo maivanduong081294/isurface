@@ -4266,3 +4266,133 @@ msgstr "Thanh toán"
 #: inc/admin/customizer/customizer-layout.php
 msgid "Store notice"
 msgstr "Thông báo cửa hàng"
+
+# Client-facing strings added 2026-11-29 (aria-label / alt / title of theme output).
+msgid "Alternative view of %s"
+msgstr "Ảnh khác của %s"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Previous product"
+msgstr "Sản phẩm trước"
+
+msgid "Next product"
+msgstr "Sản phẩm tiếp theo"
+
+msgid "Decrease quantity"
+msgstr "Giảm số lượng"
+
+msgid "Increase quantity"
+msgstr "Tăng số lượng"
+
+msgid "Photo"
+msgstr "Ảnh"
+
+msgid "Checkout steps"
+msgstr "Các bước thanh toán"
+
+msgid "Contact information"
+msgstr "Thông tin liên hệ"
+
+msgid "Chat on Zalo"
+msgstr "Chat qua Zalo"
+
+msgid "Chat on WhatsApp"
+msgstr "Chat qua WhatsApp"
+
+msgid "Open video in lightbox"
+msgstr "Mở video"
+
+msgid "Rated %d out of 5"
+msgstr "Được đánh giá %d trên 5"
+
+msgid "Show %d more option"
+msgid_plural "Show %d more options"
+msgstr[0] "Xem thêm %d lựa chọn"
+
+msgid "Bank Transfer"
+msgstr "Chuyển khoản ngân hàng"
+
+msgid "Cash On Delivery"
+msgstr "Thanh toán khi nhận hàng"
+
+msgid "Cash on Pickup"
+msgstr "Thanh toán khi nhận tại cửa hàng"
+
+msgid "Credit Card"
+msgstr "Thẻ tín dụng"
+
+msgid "Credit Card 2"
+msgstr "Thẻ tín dụng 2"
+
+msgid "Invoice"
+msgstr "Hóa đơn"
+
+# Order received page: next step line (inc/woocommerce/structure-wc-thankyou.php).
+msgid "Your order is awaiting payment. We will process it as soon as the payment is received."
+msgstr "Đơn hàng đang chờ thanh toán. Chúng tôi sẽ xử lý ngay khi nhận được tiền."
+
+msgid "We will contact you shortly to confirm your order. You pay when you receive it."
+msgstr "Chúng tôi sẽ sớm liên hệ để xác nhận đơn hàng. Bạn thanh toán khi nhận hàng."
+
+msgid "We are preparing your order."
+msgstr "Chúng tôi đang chuẩn bị đơn hàng của bạn."
+
+msgid "Your order is complete."
+msgstr "Đơn hàng của bạn đã hoàn tất."
+
+msgid "We will contact you shortly to confirm your order."
+msgstr "Chúng tôi sẽ sớm liên hệ để xác nhận đơn hàng."
+
+msgid "Order code"
+msgstr "Mã đơn hàng"
+
+# Order received page: customer details (woocommerce/order/order-details-customer.php).
+msgid "Customer information"
+msgstr "Thông tin khách hàng"
+
+msgid "Recipient information"
+msgstr "Thông tin người nhận"
+
+msgid "Full name"
+msgstr "Họ và tên"
+
+# Order received page: actions and support line (woocommerce/checkout/thankyou.php).
+msgid "Continue shopping"
+msgstr "Tiếp tục mua sắm"
+
+msgid "Need help with your order?"
+msgstr "Bạn cần hỗ trợ về đơn hàng?"
+
+#. translators: %s: site name
+msgid "Contact %s"
+msgstr "Liên hệ %s"
+
+# Bank transfer QR code (inc/woocommerce/structure-wc-bacs-qr.php).
+msgid "QR code"
+msgstr "Mã QR"
+
+#. translators: %s: bank account number
+msgid "QR code to transfer to account %s"
+msgstr "Mã QR chuyển khoản vào tài khoản %s"
+
+# Order received page: "Payment information" block (inc/woocommerce/structure-wc-bacs-qr.php).
+msgid "Payment information"
+msgstr "Thông tin thanh toán"
+
+msgid "Transfer content"
+msgstr "Nội dung"
+
+msgid "Account holder"
+msgstr "Chủ tài khoản"
+
+#. translators: %s: what is copied, e.g. "Account number"
+msgid "Copy %s"
+msgstr "Sao chép %s"
+
+msgid "Copy"
+msgstr "Sao chép"
+
+msgid "Copied"
+msgstr "Đã sao chép"

@@ -15,7 +15,7 @@
  * @see              https://woo.com/document/template-structure/
  * @package          WooCommerce\Templates
  * @version          8.8.0
- * @silver-version 3.18.6
+ * @silver-version 3.20.9 No destination note under the methods; calculator only when no method was found.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -48,20 +48,9 @@ $calculator_text          = '';
 									</li>
 								<?php endforeach; ?>
 							</ul>
-							<?php if ( is_cart() && get_theme_mod( 'cart_estimate_text', 1 ) ) : ?>
-								<p class="woocommerce-shipping-destination">
-									<?php
-									if ( $formatted_destination ) {
-										// Translators: $s shipping destination.
-										printf( esc_html__( 'Shipping to %s.', 'woocommerce' ) . ' ', '<strong>' . esc_html( $formatted_destination ) . '</strong>' );
-										$calculator_text = esc_html__( 'Change address', 'woocommerce' );
-									} else {
-										echo wp_kses_post( apply_filters( 'woocommerce_shipping_estimate_html', __( 'Shipping options will be updated during checkout.', 'woocommerce' ) ) );
-									}
-									?>
-								</p>
-							<?php endif; ?>
 							<?php
+							// No "Shipping to ..." / "Change address" under the methods, as on
+							// the checkout: the cart shows the cost, the address is asked at checkout.
 						elseif ( ! $has_calculated_shipping || ! $formatted_destination ) :
 							if ( is_cart() && 'no' === get_option( 'woocommerce_enable_shipping_calc' ) ) {
 								echo wp_kses_post( apply_filters( 'woocommerce_shipping_not_enabled_on_cart_html', __( 'Shipping costs are calculated during checkout.', 'woocommerce' ) ) );
@@ -95,7 +84,8 @@ $calculator_text          = '';
 							<?php echo '<p class="woocommerce-shipping-contents"><small>' . esc_html( $package_details ) . '</small></p>'; ?>
 						<?php endif; ?>
 
-						<?php if ( $show_shipping_calculator ) : ?>
+						<?php // Calculator only when no method was found: then the address is needed to get a cost. ?>
+						<?php if ( $show_shipping_calculator && empty( $available_methods ) ) : ?>
 							<?php woocommerce_shipping_calculator( $calculator_text ); ?>
 						<?php endif; ?>
 					</td>

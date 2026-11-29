@@ -341,7 +341,7 @@ if ( ! function_exists( 'of_options' ) ) {
 			'type' => 'info',
 			'desc' => '<p><button type="button" class="button button-secondary" id="silver-critical-generate">Generate critical CSS</button></p>'
 				. '<p id="silver-critical-status" style="font-size:13px">' . ( $perf_page && function_exists( 'silver_critical_status_html' ) ? silver_critical_status_html() : '' ) . '</p>'
-				. '<p style="font-size:12px;color:#646970">Your browser opens the homepage, a post, a page, a category, the shop, a product and a product category of this site at 3 screen sizes (about 1 minute; keep this page open). Nothing is installed on the server.</p>',
+				. '<p style="font-size:12px;color:#646970">Your browser opens the homepage, a post, a page, a product and every kind of listing page of this site (blog, categories, tags, shop, product categories, search results, 404) at the 4 screen sizes of the theme: mobile, tablet portrait, tablet landscape and desktop (1 to 3 minutes; keep this page open). Nothing is installed on the server.</p>',
 		);
 
 		$of_options[] = array(

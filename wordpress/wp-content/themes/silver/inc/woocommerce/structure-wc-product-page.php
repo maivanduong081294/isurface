@@ -455,6 +455,13 @@ function silver_woocommerce_gallery_image_html_attachment_image_params( $atts, $
 	// Skip lazy load on main product gallery image, attribute fetchpriority="high" may not always be present.
 	if ( $main_image ) {
 		$classes[] = 'ux-skip-lazy';
+
+		// The LCP of the product page: high priority, whatever image came
+		// before it (WordPress gives it to the first large image only).
+		if ( ! isset( $atts['fetchpriority'] ) ) {
+			$atts['fetchpriority'] = 'high';
+			$atts['loading']       = 'eager';
+		}
 	}
 
 	if (

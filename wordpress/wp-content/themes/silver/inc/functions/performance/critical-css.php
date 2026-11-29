@@ -8,9 +8,10 @@
  * in their order).
  *
  * Made in the browser of the admin (button "Generate critical CSS"): the
- * pages of the site open in hidden frames at 3 screen sizes, the rules of the
- * theme stylesheets that style (or hide) an element of the first screen are
- * kept, in the order of the file (assets/js/src/admin/silver-critical-css.js).
+ * pages of the site (homepage, posts, pages and every kind of listing page)
+ * open in hidden frames at the 4 screen sizes of the theme (mobile, tablet
+ * portrait, tablet landscape, desktop), the rules of the theme stylesheets
+ * that style (or hide) an element of the first screen are kept, in the order of the file (assets/js/src/admin/silver-critical-css.js).
  * Saved in wp-content/cache/silver-critical/: no Node, any hosting.
  *
  * A stylesheet changed since (theme update) loads as usual until generated
@@ -196,8 +197,27 @@ add_filter( 'style_loader_tag', 'silver_critical_style_tag', 10, 4 );
  */
 
 /**
- * Pages the generator opens: homepage, a post, a page, shop, a product, a
- * product category, a post category (the ones that exist).
+ * Most used term of a taxonomy (the listing page with the most items).
+ *
+ * @param string $taxonomy Taxonomy.
+ * @return string|null Term link.
+ */
+function silver_critical_term_url( $taxonomy ) {
+	if ( ! taxonomy_exists( $taxonomy ) ) {
+		return null;
+	}
+	$terms = get_terms( array( 'taxonomy' => $taxonomy, 'number' => 1, 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC' ) );
+	if ( ! $terms || is_wp_error( $terms ) ) {
+		return null;
+	}
+	$link = get_term_link( reset( $terms ) );
+	return is_wp_error( $link ) ? null : $link;
+}
+
+/**
+ * Pages the generator opens: homepage, a post, a page, a product and every
+ * kind of listing page that exists (blog page, post category and tag, shop,
+ * product category, tag and brand, portfolio, search results, 404).
  *
  * @return string[]
  */
@@ -210,33 +230,75 @@ function silver_critical_sample_urls() {
 	}
 
 	$front = (int) get_option( 'page_on_front' );
-	$page  = get_posts( array( 'post_type' => 'page', 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids', 'exclude' => array_filter( array( $front, function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'cart' ) : 0, function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'checkout' ) : 0, function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'myaccount' ) : 0 ) ) ) );
+	$blog  = (int) get_option( 'page_for_posts' );
+	$skip  = array( $front, $blog );
+	if ( function_exists( 'wc_get_page_id' ) ) {
+		foreach ( array( 'shop', 'cart', 'checkout', 'myaccount' ) as $wc_page ) {
+			$skip[] = wc_get_page_id( $wc_page );
+		}
+	}
+	$skip = array_filter( $skip, static function ( $id ) {
+		return $id > 0;
+	} );
+	$page = get_posts( array( 'post_type' => 'page', 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids', 'exclude' => $skip ) );
 	if ( $page ) {
 		$urls[] = get_permalink( $page[0] );
 	}
 
-	$category = get_terms( array( 'taxonomy' => 'category', 'number' => 1, 'hide_empty' => true ) );
-	if ( $category && ! is_wp_error( $category ) ) {
-		$urls[] = get_term_link( reset( $category ) );
+	// Blog listings.
+	if ( $blog && $front ) {
+		$urls[] = get_permalink( $blog );
 	}
+	$urls[] = silver_critical_term_url( 'category' );
+	$urls[] = silver_critical_term_url( 'post_tag' );
 
+	// Shop listings and a product.
 	if ( function_exists( 'wc_get_page_permalink' ) ) {
 		$urls[] = wc_get_page_permalink( 'shop' );
+		$urls[] = silver_critical_term_url( 'product_cat' );
+		$urls[] = silver_critical_term_url( 'product_tag' );
+		$urls[] = silver_critical_term_url( 'product_brand' );
 
 		$product = get_posts( array( 'post_type' => 'product', 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids' ) );
 		if ( $product ) {
 			$urls[] = get_permalink( $product[0] );
 		}
-
-		$product_cat = get_terms( array( 'taxonomy' => 'product_cat', 'number' => 1, 'hide_empty' => true ) );
-		if ( $product_cat && ! is_wp_error( $product_cat ) ) {
-			$urls[] = get_term_link( reset( $product_cat ) );
-		}
 	}
+
+	// Portfolio.
+	if ( post_type_exists( 'featured_item' ) ) {
+		$urls[] = get_post_type_archive_link( 'featured_item' );
+		$urls[] = silver_critical_term_url( 'featured_item_category' );
+	}
+
+	// Search results: a word of the latest product (or post) title, so the
+	// page lists items.
+	$source = get_posts( array( 'post_type' => post_type_exists( 'product' ) ? 'product' : 'post', 'numberposts' => 1, 'post_status' => 'publish' ) );
+	$word   = $source ? (string) strtok( wp_strip_all_tags( $source[0]->post_title ), ' ' ) : '';
+	$urls[] = add_query_arg( 's', rawurlencode( '' !== $word ? $word : 'a' ), home_url( '/' ) );
+
+	// Not found page.
+	$urls[] = home_url( '/silver-critical-css-404/' );
 
 	$urls = array_values( array_unique( array_filter( $urls, 'is_string' ) ) );
 
 	return (array) apply_filters( 'silver_critical_sample_urls', $urls );
+}
+
+/**
+ * Screens the generator reads: the 4 tiers of the theme CSS (min-max width
+ * of the tier, frame size). A @media block is read when it can match a width
+ * of the tier.
+ *
+ * @return array
+ */
+function silver_critical_viewports() {
+	return (array) apply_filters( 'silver_critical_viewports', array(
+		array( 'name' => 'Mobile', 'width' => 375, 'height' => 812, 'min' => 0, 'max' => 549 ),
+		array( 'name' => 'Tablet portrait', 'width' => 768, 'height' => 1024, 'min' => 550, 'max' => 849 ),
+		array( 'name' => 'Tablet landscape', 'width' => 1024, 'height' => 768, 'min' => 850, 'max' => 1199 ),
+		array( 'name' => 'Desktop', 'width' => 1440, 'height' => 1080, 'min' => 1200, 'max' => 99999 ),
+	) );
 }
 
 /**
@@ -259,7 +321,11 @@ function silver_critical_status_html() {
 	}
 
 	return '<span style="color:#008a20">Generated ' . esc_html( wp_date( 'd/m/Y H:i', (int) $manifest['generated'] ) )
-		. ' from ' . count( (array) $manifest['urls'] ) . ' page(s), ' . size_format( (int) $manifest['gzip'], 1 ) . ' compressed: ' . implode( ', ', $parts ) . '.</span>';
+		. ' from ' . count( (array) $manifest['urls'] ) . ' page(s)'
+		. ( empty( $manifest['viewports'] )
+			? ' at 3 screen sizes (generate again for the 4 sizes)'
+			: ' at ' . count( $manifest['viewports'] ) . ' screen sizes (' . esc_html( implode( ', ', $manifest['viewports'] ) ) . 'px)' )
+		. ', ' . size_format( (int) $manifest['gzip'], 1 ) . ' compressed: ' . implode( ', ', $parts ) . '.</span>';
 }
 
 /**
@@ -281,15 +347,12 @@ function silver_critical_admin_script( $hook ) {
 	}
 
 	wp_localize_script( 'silver-critical-css', 'silverCritical', array(
-		'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
-		'nonce'     => wp_create_nonce( 'silver_critical_css' ),
-		'urls'      => silver_critical_sample_urls(),
-		'sheets'    => $sheets,
-		'viewports' => array(
-			array( 'width' => 375, 'height' => 812 ),
-			array( 'width' => 768, 'height' => 1024 ),
-			array( 'width' => 1366, 'height' => 900 ),
-		),
+		'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+		'nonce'       => wp_create_nonce( 'silver_critical_css' ),
+		'urls'        => silver_critical_sample_urls(),
+		'sheets'      => $sheets,
+		'viewports'   => silver_critical_viewports(),
+		'concurrency' => 2,
 	) );
 }
 add_action( 'admin_enqueue_scripts', 'silver_critical_admin_script' );
@@ -312,7 +375,9 @@ function silver_critical_save() {
 		wp_send_json_error( array( 'message' => 'wp-content/cache/silver-critical/ can not be created.' ) );
 	}
 
-	$manifest = array( 'generated' => time(), 'urls' => array_values( $urls ), 'sheets' => array(), 'gzip' => 0 );
+	$screens  = isset( $_POST['viewports'] ) && is_array( $_POST['viewports'] ) ? array_filter( array_map( 'absint', wp_unslash( $_POST['viewports'] ) ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+
+	$manifest = array( 'generated' => time(), 'urls' => array_values( $urls ), 'viewports' => array_values( $screens ), 'sheets' => array(), 'gzip' => 0 );
 
 	foreach ( $posted as $handle => $css ) {
 		$handle = (string) $handle;

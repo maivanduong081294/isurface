@@ -21,7 +21,8 @@
 defined( 'ABSPATH' ) || exit;
 ?>
 
-<p class="success-color woocommerce-notice woocommerce-notice--success woocommerce-thankyou-order-received">
+<?php // Silver: the page heading (the order received page prints no title of its own). ?>
+<h1 class="success-color woocommerce-notice woocommerce-notice--success woocommerce-thankyou-order-received silver-thankyou__title">
 	<?php
 	/**
 	 * Filter the message shown after a checkout is complete.
@@ -38,6 +39,6 @@ defined( 'ABSPATH' ) || exit;
 	);
 
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo '<strong>' . $message . '</strong>';
+	echo $message;
 	?>
-</p>
+</h1>
