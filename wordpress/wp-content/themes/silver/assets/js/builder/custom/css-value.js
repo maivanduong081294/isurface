@@ -36,9 +36,9 @@
         this.invalid = false;
       };
     },
-    template: '<div style="display:flex;gap:6px;align-items:center">' +
-      '<input type="text" style="min-width:0;flex:1;width:0" ng-model="$ctrl.draft" ng-change="$ctrl.change()" ng-attr-aria-label="{{$ctrl.option.heading}}" ng-attr-aria-invalid="{{$ctrl.invalid}}" placeholder="{{$ctrl.option.placeholder}}">' +
-      '<button type="button" ng-click="$ctrl.reset()" title="Reset to default for this screen" aria-label="Reset to default for this screen" style="min-height:32px">Reset</button></div>' +
+    template: '<div class="silver-builder-css-value">' +
+      '<input type="text" ng-model="$ctrl.draft" ng-change="$ctrl.change()" ng-attr-aria-label="{{$ctrl.option.heading}}" ng-attr-aria-invalid="{{$ctrl.invalid}}" placeholder="{{$ctrl.option.placeholder}}">' +
+      '<button type="button" class="silver-builder-reset" ng-click="$ctrl.reset()" title="Reset to default for this screen" ng-attr-aria-label="Reset {{$ctrl.option.heading}} to default for this screen"></button></div>' +
       '<small ng-if="$ctrl.invalid" role="alert">Enter a valid CSS value (Order requires an integer).</small>'
   });
 

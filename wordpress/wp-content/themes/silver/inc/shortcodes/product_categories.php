@@ -26,7 +26,7 @@ function ux_product_categories($atts, $content = null, $tag = '' ) {
       'columns__lg' => '4',
       'columns__sm' => '',
       'columns__md' => '',
-      'col_spacing' => 'small',
+      'col_spacing' => '',
       'type' => 'slider', // slider, row, masonery, grid
       'width' => '',
       'grid' => '1',
@@ -228,11 +228,11 @@ function ux_product_categories($atts, $content = null, $tag = '' ) {
                 </div>
                 <div class="box-text <?php echo esc_attr( implode( ' ', $classes_text ) ); ?>" <?php echo get_shortcode_inline_css($css_args); ?>>
                   <div class="box-text-inner">
-                      <h5 class="uppercase header-title">
+                      <div class="header-title">
                               <?php echo wp_kses_post( $category->name ); ?>
-                      </h5>
+                      </div>
                       <?php if($show_count) { ?>
-                      <p class="is-xsmall uppercase count <?php if($style == 'overlay') echo 'show-on-hover hover-reveal reveal-small'; ?>">
+                      <p class="is-xsmall count <?php if($style == 'overlay') echo 'show-on-hover hover-reveal reveal-small'; ?>">
 	                      <?php if ( $category->count > 0 ) {
 		                      echo apply_filters( 'woocommerce_subcategory_count_html', $category->count . ' ' . ( $category->count > 1 ? esc_html__( 'Products', 'woocommerce' ) : esc_html__( 'Product', 'woocommerce' ) ), $category );
 	                      }

@@ -9,7 +9,7 @@
 ?>
 <div class="product-container">
 
-<div class="product-main">
+<div class="section product-main">
 	<div class="row content-row mb-0">
 
 		<div class="product-gallery col xlarge-<?php echo get_theme_mod( 'product_image_width', '6' ); ?>">

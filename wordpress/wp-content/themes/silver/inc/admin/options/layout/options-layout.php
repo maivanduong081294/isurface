@@ -135,6 +135,52 @@ Silver_Option::add_field( 'option', array(
 	],
 ) );
 
+// Default top and bottom padding of the sections (.section: the Section
+// element when its Padding is empty, and the sections of the product, product
+// category, post and blog pages), per screen. Printed as --sv-section-pad
+// (silver_custom_css()), mobile first.
+Silver_Option::add_field( 'option', array(
+	'type'        => 'slider',
+	'settings'    => 'section_padding',
+	'label'       => __( 'Section padding: desktop (px)', 'silver' ),
+	'description' => __( 'Top and bottom of the sections, from 850px. Sections with their own padding keep it.', 'silver' ),
+	'section'     => 'layout',
+	'default'     => 48,
+	'choices'     => array(
+		'min'  => 0,
+		'max'  => 200,
+		'step' => 1,
+	),
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'        => 'slider',
+	'settings'    => 'section_padding_tablet',
+	'label'       => __( 'Section padding: tablet (px)', 'silver' ),
+	'description' => __( 'From 550px to 849px.', 'silver' ),
+	'section'     => 'layout',
+	'default'     => 32,
+	'choices'     => array(
+		'min'  => 0,
+		'max'  => 200,
+		'step' => 1,
+	),
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'        => 'slider',
+	'settings'    => 'section_padding_mobile',
+	'label'       => __( 'Section padding: mobile (px)', 'silver' ),
+	'description' => __( 'Below 550px.', 'silver' ),
+	'section'     => 'layout',
+	'default'     => 32,
+	'choices'     => array(
+		'min'  => 0,
+		'max'  => 200,
+		'step' => 1,
+	),
+) );
+
 Silver_Option::add_field( 'option', array(
 	'type'        => 'radio-image',
 	'settings'     => 'content_color',

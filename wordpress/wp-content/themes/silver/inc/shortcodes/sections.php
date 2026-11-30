@@ -29,7 +29,9 @@ function ux_section( $atts, $content = null ) {
 		// Layout.
 		'dark'             => 'false',
 		'mask'             => '',
-		'padding'          => '30px',
+		// Empty: no inline padding, the section takes the default section
+		// padding of the theme (Layout > Section padding, silver.css .section).
+		'padding'          => '',
 		'padding__sm'      => '',
 		'padding__md'      => '',
 		'height'           => '',

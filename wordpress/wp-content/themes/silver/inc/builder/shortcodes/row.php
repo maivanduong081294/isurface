@@ -109,6 +109,24 @@ add_ux_builder_shortcode( 'row', array(
             ),
         ),
 
+        'row_gap' => array(
+            'type' => 'css-value',
+            'heading' => __( 'Row Gap', 'silver' ),
+            'responsive' => true,
+            'default' => '',
+            'css_property' => 'row-gap',
+            'placeholder' => '16px',
+        ),
+
+        'column_gap' => array(
+            'type' => 'css-value',
+            'heading' => __( 'Column Gap', 'silver' ),
+            'responsive' => true,
+            'default' => '',
+            'css_property' => 'column-gap',
+            'placeholder' => '16px',
+        ),
+
         'col_style' => array(
             'type' => 'radio-buttons',
             'heading' => 'Column Style',

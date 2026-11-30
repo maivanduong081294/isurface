@@ -89,7 +89,7 @@ function silver_category_description() {
 	// Below the products: a full-width section of its own, outside the row of
 	// the category layout (Product Catalog > Category description background).
 	if ( 'bottom' === $position ) {
-		$html = '<section class="term-description-section"><div class="container">' . $html . '</div></section>';
+		$html = '<section class="section term-description-section"><div class="container">' . $html . '</div></section>';
 	}
 
 	echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- formatted like WooCommerce.

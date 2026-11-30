@@ -10,7 +10,7 @@
 // and the posts, or the post (with the sidebar), in one section, which holds
 // the top and bottom padding (silver-modern.css, .blog-section); the related
 // products section follows it (silver_after_blog).
-echo '<section class="blog-section">';
+echo '<section class="section blog-section">';
 
 do_action('silver_before_blog');
 ?>

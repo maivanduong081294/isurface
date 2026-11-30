@@ -8,7 +8,7 @@
 
 ?>
 <div class="product-container">
-<div class="product-main">
+<div class="section product-main">
 <div class="row mb-0 content-row">
 
 

@@ -404,9 +404,9 @@ Silver_Option::add_field( 'option', array(
 	),
 ) );
 
-// Padding of that section, above and under the content: printed as
-// --sv-term-description-pad (silver_custom_css()) once saved, else the
-// section spacing of the theme (--sv-space-section).
+// Padding of that section, above and under the content: once saved, the
+// --sv-section-pad of the description and FAQs sections (silver_custom_css()),
+// else Layout > Section padding.
 Silver_Option::add_field( 'option', array(
 	'type'            => 'slider',
 	'settings'        => 'category_description_padding',

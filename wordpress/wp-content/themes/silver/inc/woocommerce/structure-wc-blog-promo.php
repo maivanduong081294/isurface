@@ -437,7 +437,7 @@ function silver_blog_promo_section() {
 
 	// Customizer > Blog > Blog Related Products > background / text color.
 	$vars    = array();
-	$classes = array( 'blog-promo-section' );
+	$classes = array( 'section', 'blog-promo-section' );
 	foreach ( array( 'bg' => 'blog_promo_bg', 'text' => 'blog_promo_text' ) as $var => $mod ) {
 		$color = silver_css_var_value( get_theme_mod( $mod, '' ) );
 		if ( '' !== $color ) {

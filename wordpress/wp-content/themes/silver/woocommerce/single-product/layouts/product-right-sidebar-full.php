@@ -25,7 +25,7 @@
 	</div>
 
 	<div class="col xlarge-9">
-		<div class="product-main">
+		<div class="section product-main">
 		<div class="row">
 			<div class="product-gallery col xlarge-<?php echo get_theme_mod( 'product_image_width', '6' ); ?>">
 				<?php silver_sticky_column_open( 'product_sticky_gallery' ); ?>

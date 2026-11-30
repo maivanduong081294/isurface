@@ -24,9 +24,8 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		'visibility' => '',
 
 		// Layout
-		"columns" => '1',
-		// Inherit an explicit column count instead of overriding it on desktop.
-		"columns__lg" => isset($atts['columns']) ? '' : '4',
+		"columns" => '2',
+		"columns__lg" => '',
 		"columns__sm" => '',
 		"columns__md" => '',
 		'col_spacing' => '',
@@ -339,7 +338,7 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 							<?php do_action('silver_blog_post_before'); ?>
 
 							<?php if ((!$normal_layout || $show_category === 'text') && $show_category !== 'false') { ?>
-								<p class="cat-label <?php if ($show_category == 'label') echo 'tag-label'; ?> is-xxsmall op-7 uppercase">
+								<p class="cat-label <?php if ($show_category == 'label') echo 'tag-label'; ?> is-xxsmall op-7">
 									<?php
 									foreach ((get_the_category()) as $cat) {
 										echo wp_kses_post($cat->cat_name) . ' ';
@@ -363,7 +362,7 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 								</p>
 							<?php } ?>
 							<?php if (in_array($comments, array('true', 'visible'), true) && comments_open() && '0' != get_comments_number()) { ?>
-								<p class="from_the_blog_comments uppercase is-xsmall">
+								<p class="from_the_blog_comments is-xsmall">
 									<?php
 									$comments_number = get_comments_number(get_the_ID());
 									/* translators: %s: Comment count */

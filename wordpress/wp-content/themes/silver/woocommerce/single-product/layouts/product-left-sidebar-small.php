@@ -8,7 +8,7 @@
 
 ?>
 <div class="product-container">
-	<div class="product-main">
+	<div class="section product-main">
 		<div class="row content-row mb-0">
 
 			<div id="product-sidebar" class="col xlarge-2 hide-for-medium product-sidebar-small <?php silver_sidebar_classes(); ?>">

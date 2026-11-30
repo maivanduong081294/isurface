@@ -81,6 +81,16 @@ add_ux_builder_shortcode( 'col', array(
             'heading' => 'Divider',
         ),
 
+        // The column takes the height of the row (the tallest column beside
+        // it) and the columns of the row inside it share that height, their
+        // images cropped to fill it: e.g. two stacked images beside a slider
+        // end on the same line. From 850px (large columns side by side);
+        // below that nothing changes.
+        'fill_height' => array(
+            'type' => 'checkbox',
+            'heading' => 'Fill height',
+        ),
+
         'padding' => array(
             'type' => 'margins',
             'heading' => 'Padding',

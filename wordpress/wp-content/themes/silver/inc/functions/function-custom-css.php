@@ -99,15 +99,17 @@ $fs_option_vars     = array_filter(
 $fs_layout_spacing = apply_filters(
 	'silver_layout_spacing',
 	array(
-		'column-gap'        => array( '20px' ),
-		'row-gap'           => array( '20px' ),
+		'column-gap'        => array( '16px', '24px' ),
+		'row-gap'           => array( '16px', '24px' ),
 		'column-gap-small'  => '19.6px',
 		'row-gap-small'     => '19.6px',
 		'column-gap-xsmall' => '4px',
 		'row-gap-xsmall'    => '3px',
 		'column-gap-large'  => '60px',
 		'row-gap-large'     => '30px',
-		'container-padding' => 'calc(var(--fs-column-gap) / 2)',
+		// The side space of the page equals the gap between columns (top-level
+		// rows match it in silver.css).
+		'container-padding' => 'var(--fs-column-gap)',
 		'section-padding'   => array( '20px', '30px' ),
 		'margin'            => array( '20px', '30px' ),
 		'padding'           => array( '20px', '30px' ),
@@ -483,20 +485,21 @@ if ( '' !== $fs_breadcrumbs_bar_bg ) {
 	echo ':root{--sv-breadcrumbs-bar-bg:' . esc_html( $fs_breadcrumbs_bar_bg ) . ';}';
 }
 
+// Layout > Section padding (desktop / tablet / mobile): --sv-section-pad, the
+// top and bottom padding of .section (silver.css) and of the sections of the
+// theme templates (silver-modern.css). Mobile first.
+$fs_section_pad_mobile  = absint( get_theme_mod( 'section_padding_mobile', 32 ) );
+$fs_section_pad_tablet  = absint( get_theme_mod( 'section_padding_tablet', 32 ) );
+$fs_section_pad_desktop = absint( get_theme_mod( 'section_padding', 48 ) );
+echo ':root{--sv-section-pad:' . $fs_section_pad_mobile . 'px;}';
+echo '@media (min-width:550px){:root{--sv-section-pad:' . $fs_section_pad_tablet . 'px;}}';
+echo '@media (min-width:850px){:root{--sv-section-pad:' . $fs_section_pad_desktop . 'px;}}';
+
 // Shop > Product Catalog > Category description background
 // (structure-wc-category-description.php).
 $fs_term_description_bg = silver_css_var_value( get_theme_mod( 'category_description_bg', '' ) );
 if ( '' !== $fs_term_description_bg ) {
 	echo ':root{--sv-term-description-bg:' . esc_html( $fs_term_description_bg ) . ';}';
-}
-// Its padding, once saved (else the section spacing of the theme).
-$fs_term_description_pad = get_theme_mod( 'category_description_padding' );
-if ( false !== $fs_term_description_pad && '' !== $fs_term_description_pad ) {
-	echo '@media (min-width:850px){:root{--sv-term-description-pad:' . absint( $fs_term_description_pad ) . 'px;}}';
-}
-$fs_term_description_pad_mobile = get_theme_mod( 'category_description_padding_mobile' );
-if ( false !== $fs_term_description_pad_mobile && '' !== $fs_term_description_pad_mobile ) {
-	echo '@media (max-width:849px){:root{--sv-term-description-pad:' . absint( $fs_term_description_pad_mobile ) . 'px;}}';
 }
 
 // Text Transforms

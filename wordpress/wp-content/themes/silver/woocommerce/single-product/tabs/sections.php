@@ -71,7 +71,7 @@ if ( ! empty( $product_tabs ) ) : ?>
 
 	if ( $silver_merge && 'description' === $key ) :
 		?>
-		<div class="product-section product-section--description product-section--merged<?php echo $silver_merge_right ? ' is-description-right' : ''; ?>" style="<?php echo esc_attr( $silver_merge_style ); ?>">
+		<div class="product-section product-section--description product-section--merged<?php echo did_action( 'silver_product_footer_sections' ) ? ' section' : ''; ?><?php echo $silver_merge_right ? ' is-description-right' : ''; ?>" style="<?php echo esc_attr( $silver_merge_style ); ?>">
 		<?php if ( $silver_section_container ) : ?><div class="container"><?php endif; ?>
 		<div class="row product-section__columns">
 			<div class="col medium-12 large-7 pb-0 mb-0 product-section__column product-section__column--description">
@@ -87,7 +87,7 @@ if ( ! empty( $product_tabs ) ) : ?>
 		continue;
 	endif;
 	?>
-	<div class="product-section product-section--<?php echo esc_attr( sanitize_html_class( $key ) ); ?>">
+	<div class="product-section product-section--<?php echo esc_attr( sanitize_html_class( $key ) ); ?><?php echo did_action( 'silver_product_footer_sections' ) ? ' section' : ''; ?>">
 	<?php if ( $silver_section_container ) : ?><div class="container"><?php endif; ?>
 	<?php // Two rows: the title, then the content at full width. ?>
 	<div class="row">

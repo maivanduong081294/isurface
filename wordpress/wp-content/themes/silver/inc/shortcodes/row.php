@@ -6,6 +6,8 @@ function ux_row($atts, $content = null)
   extract($atts = ux_builder_shortcode_atts(array(
     '_id' => 'row-' . rand(),
     'style' => '',
+    'row_gap' => '',
+    'column_gap' => '',
     'col_style' => '',
     'label' => '',
     'border_color' => '',
@@ -64,6 +66,16 @@ function ux_row($atts, $content = null)
   }
 
   $args = array(
+    'row_gap' => array(
+      'property' => '--row-gap, row-gap',
+      'unit' => 'rem',
+      'css_value' => true,
+    ),
+    'column_gap' => array(
+      'property' => '--column-gap',
+      'unit' => 'rem',
+      'css_value' => true,
+    ),
     'padding' => array(
       'selector' => '> .col > .col-inner',
       'property' => 'padding',
@@ -94,6 +106,12 @@ function ux_row($atts, $content = null)
 function silver_row_responsive_style($id, $atts)
 {
   $rules = silver_responsive_row_align_rules();
+  if (silver_responsive_has_overrides($atts, 'column_gap') || $atts['column_gap'] !== '') {
+    $rules['style'] = array(
+      'selector' => '&.row-collapse > .col',
+      'map' => array('collapse' => 'padding-inline: calc(var(--column-gap) / 2)'),
+    );
+  }
 
   // Width + custom width are combined per breakpoint.
   if (silver_responsive_any_overrides($atts, array('width', 'custom_width'))) {
@@ -160,6 +178,7 @@ function ux_col($atts, $content = null)
     'custom_width' => '',
     'visibility' => '',
     'divider' => '',
+    'fill_height' => '',
     'animate' => '',
     'padding' => '',
     'padding__md' => '',
@@ -218,6 +237,9 @@ function ux_col($atts, $content = null)
 
   // Add divider
   if ($divider) $classes[] = 'col-divided';
+
+  // Fill height (silver.css .col-fill-height)
+  if ($fill_height) $classes[] = 'col-fill-height';
 
   // Add Animation Class
   if ($animate) {

@@ -452,14 +452,16 @@ function silver_ux_builder_scripts( $context ) {
 	$uri     = get_template_directory_uri();
 	$theme   = wp_get_theme( get_template() );
 	$version = $theme->get( 'Version' );
+	$builder_css = '/assets/css/builder/custom/builder.css';
+	$css_version = $version . '.' . filemtime( get_template_directory() . $builder_css );
 
 	// Add UxBuilder assets.
 	if ( $context == 'editor' ) {
 		silver_enqueue_asset( 'ux-builder-silver', 'builder/custom/editor', array( 'ux-builder-core' ) );
-		wp_enqueue_style( 'ux-builder-silver', $uri . '/assets/css/builder/custom/builder.css', array( 'ux-builder-core' ), $version );
+		wp_enqueue_style( 'ux-builder-silver', $uri . $builder_css, array( 'ux-builder-core' ), $css_version );
 	}
 	if ( $context == 'content' ) {
-		wp_enqueue_style( 'ux-builder-silver', $uri . '/assets/css/builder/custom/builder.css', null, $version );
+		wp_enqueue_style( 'ux-builder-silver', $uri . $builder_css, null, $css_version );
 		silver_enqueue_asset( 'ux-builder-silver', 'builder/custom/content', array(
 			'silver-js',
 			'silver-masonry-js',

@@ -62,7 +62,7 @@ function ux_tabgroup( $params, $content = null, $tag = '' ) {
 			$panes[] = '<div id="' . esc_attr( 'tab_' . $id ) . '" class="panel' . $active . ' entry-content" role="tabpanel" aria-labelledby="' . esc_attr( 'tab-' . $id ) . '">' . do_shortcode( $tab['content'] ) . '</div>';
 			$i++;
 		}
-			if($title) $title = '<h4 class="uppercase text-' . esc_attr( $align ) . '">' . wp_kses_post( $title ) . '</h4>';
+			if($title) $title = '<h4 class="text-' . esc_attr( $align ) . '">' . wp_kses_post( $title ) . '</h4>';
 
 			// Responsive tabs align (larger screens).
 			$responsive_style = '';

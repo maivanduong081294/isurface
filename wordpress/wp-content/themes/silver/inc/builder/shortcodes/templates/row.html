@@ -15,6 +15,11 @@
     <content></content>
 
     <style scope="scope">
+		  #{{:: shortcode.$id }} {
+		    {{ (shortcode.options.rowGap | silverCssValue) ? '--row-gap: ' + (shortcode.options.rowGap | silverCssValue) + '; row-gap: var(--row-gap);' : '' }}
+		    {{ (shortcode.options.columnGap | silverCssValue) ? '--column-gap: ' + (shortcode.options.columnGap | silverCssValue) + ';' : '' }}
+		  }
+		  #{{:: shortcode.$id }}.row-collapse > .col { padding-inline: calc(var(--column-gap) / 2) !important; }
 		  #{{:: shortcode.$id }} > .col > .col-inner{padding: {{ shortcode.options.padding }} }
 		  #{{:: shortcode.$id }} > .col > .col-inner{background-color: {{ shortcode.options.colBg }} }
 		  #{{:: shortcode.$id }} > .col > .col-inner{border-radius: {{ shortcode.options.colBgRadius != 0 ? shortcode.options.colBgRadius : '' }}px; }

@@ -82,7 +82,7 @@ h1 {
 
 .h2,
 h2 {
-	font-size: clamp(1.5em, 1.25em + 0.8vw, 1.875em);
+	font-size: 1.5em;
 	letter-spacing: -0.02em;
 	line-height: 1.25;
 }
@@ -673,13 +673,13 @@ label:has(> input[type="radio"]) > input {
 }
 
 /* ---------------------------------------------------- Icon / featured box */
-.icon-box .icon-box-img img,
-.icon-box .icon-inner {
+/* Hover: the whole icon box rises (its background, radius and the icon or
+   image inside together), not the icon alone. */
+.icon-box .icon-box-img {
 	transition: transform var(--sv-dur) var(--sv-ease);
 }
 
-.icon-box:hover .icon-box-img img,
-.icon-box:hover .icon-inner {
+.icon-box:hover .icon-box-img {
 	transform: translateY(-3px);
 }
 
@@ -804,7 +804,10 @@ label:has(> input[type="radio"]) > input {
 .testimonial-box {
 	background-color: var(--sv-surface-muted);
 	border-radius: var(--sv-radius);
+	display: flex;
+	flex-direction: column;
 	padding: 1.5em;
+	row-gap: 1.1em;
 }
 
 .testimonial-meta,
@@ -1584,19 +1587,115 @@ label:has(> input[type="radio"]) > input {
 }
 
 /* ---------------------------------------------------------------- Sliders */
-.swiper-pagination-bullet {
-	transition: width var(--sv-dur) var(--sv-ease), opacity var(--sv-dur) var(--sv-ease),
-		background-color var(--sv-dur) var(--sv-ease);
+/* Keep the visual indicator small inside a full-size touch target. */
+.swiper-page-dots.swiper-pagination-clickable {
+	pointer-events: none;
 }
 
-.swiper-pagination-bullet-active {
+.swiper-page-dots.swiper-pagination-clickable > .dot,
+.swiper-page-dots.swiper-pagination-clickable > .dot.is-selected {
+	align-items: center;
+	background: transparent;
+	border: 0;
+	display: inline-flex;
+	height: 24px;
+	justify-content: center;
+	margin: 0;
+	opacity: 1;
+	pointer-events: auto;
+	vertical-align: middle;
+	width: 24px;
+}
+
+.swiper-page-dots.swiper-pagination-clickable > .dot::before {
+	background-color: #111;
 	border-radius: var(--sv-radius-pill);
-	width: 22px;
+	content: "";
+	height: 8px;
+	opacity: 0.45;
+	transition: opacity var(--sv-dur) var(--sv-ease),
+		background-color var(--sv-dur) var(--sv-ease);
+	width: 8px;
+}
+
+.swiper-page-dots.swiper-pagination-clickable > .dot:hover::before {
+	opacity: 0.75;
+}
+
+.swiper-page-dots.swiper-pagination-clickable > .dot.is-selected::before {
+	opacity: 1;
+	width: 24px;
+}
+
+/* Both the 8px dot and the 24px pill get 8px on each side. */
+:not(.slider-nav-dots-square, .slider-nav-dots-dashes, .slider-nav-dots-dashes-spaced) > .swiper-page-dots.swiper-pagination-clickable > .dot.is-selected {
+	width: 40px;
+}
+
+.slider-nav-light > .swiper-page-dots.swiper-pagination-clickable > .dot::before {
+	background-color: #fff;
+}
+
+.slider-nav-light > .swiper-page-dots.swiper-pagination-clickable > .dot:not(.is-selected):not(:hover)::before {
+	opacity: 0.7;
+}
+
+.slider-nav-dots-square > .swiper-page-dots.swiper-pagination-clickable > .dot::before,
+:is(.slider-nav-dots-dashes, .slider-nav-dots-dashes-spaced) > .swiper-page-dots.swiper-pagination-clickable > .dot::before {
+	border-radius: 0;
+}
+
+.slider-nav-dots-square > .swiper-page-dots.swiper-pagination-clickable > .dot.is-selected::before {
+	width: 8px;
+}
+
+:is(.slider-nav-dots-dashes, .slider-nav-dots-dashes-spaced) > .swiper-page-dots.swiper-pagination-clickable > .dot::before {
+	height: 4px;
+	width: 40px;
+}
+
+:is(.slider-nav-dots-dashes, .slider-nav-dots-dashes-spaced) > .swiper-page-dots.swiper-pagination-clickable > .dot {
+	width: 48px;
+}
+
+.slider-nav-dots-dashes-spaced > .swiper-page-dots.swiper-pagination-clickable > .dot {
+	margin-inline: 4px;
+}
+
+.swiper-page-dots.swiper-pagination-clickable > .dot:first-child:last-child {
+	display: none;
+}
+
+.swiper-page-dots.swiper-pagination-clickable > .dot:focus-visible {
+	outline: 2px solid var(--sv-primary);
+	outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.swiper-page-dots.swiper-pagination-clickable > .dot::before {
+		transition: none;
+	}
 }
 
 /* Arrows (silver-swiper.js createArrow()): a white round button with a soft
    shadow and a dark chevron, centered on the height, always shown (no hover
-   needed on touch screens). Not the "reveal" style (full-height bars). */
+   needed on touch screens). Not the "reveal" style (full-height bars).
+   Mobile first: a 32px button with a 12px chevron 8px from the edge, from
+   550px 44px / 16px / 12px. */
+.slider {
+	--sv-slider-arrow: 32px;
+	--sv-slider-arrow-icon: 12px;
+	--sv-slider-arrow-inset: 8px;
+}
+
+@media screen and (min-width: 550px) {
+	.slider {
+		--sv-slider-arrow: 44px;
+		--sv-slider-arrow-icon: 16px;
+		--sv-slider-arrow-inset: 12px;
+	}
+}
+
 .slider:not(.slider-nav-reveal) .swiper-prev-next-button {
 	align-items: center;
 	background-color: var(--sv-surface);
@@ -1605,12 +1704,13 @@ label:has(> input[type="radio"]) > input {
 	box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.04);
 	color: var(--sv-heading);
 	display: flex;
-	height: 44px;
+	height: var(--sv-slider-arrow);
 	justify-content: center;
+	min-height: 0; /* not the 2.5em of every button: keeps it round */
 	opacity: 1;
-	top: calc(50% - 22px);
+	top: calc(50% - var(--sv-slider-arrow) / 2);
 	transform: none;
-	width: 44px;
+	width: var(--sv-slider-arrow);
 	z-index: 3;
 }
 
@@ -1618,31 +1718,31 @@ label:has(> input[type="radio"]) > input {
    (silver-swiper.js placeArrows() sets --slider-nav-top), not 10% up. */
 .slider-nav-push:not(.slider-nav-reveal) .swiper-prev-next-button {
 	margin-top: 0;
-	top: calc(var(--slider-nav-top, 50%) - 22px);
+	top: calc(var(--slider-nav-top, 50%) - var(--sv-slider-arrow) / 2);
 }
 
 .slider:not(.slider-nav-reveal):not(.slider-nav-outside) .swiper-prev-next-button.previous {
-	left: 12px;
+	left: var(--sv-slider-arrow-inset);
 }
 
 .slider:not(.slider-nav-reveal):not(.slider-nav-outside) .swiper-prev-next-button.next {
-	right: 12px;
+	right: var(--sv-slider-arrow-inset);
 }
 
-/* The chevron: 16px, no circle of its own (circle style), dark also on the
+/* The chevron: no circle of its own (circle style), dark also on the
    light style (white arrows for dark slides). */
 .slider:not(.slider-nav-reveal) .swiper-prev-next-button svg {
 	background: none;
 	border: 0;
 	border-radius: 0;
 	fill: currentColor;
-	height: 16px;
+	height: var(--sv-slider-arrow-icon);
 	left: auto;
 	padding: 0;
 	position: static;
 	top: auto;
 	transform: none;
-	width: 16px;
+	width: var(--sv-slider-arrow-icon);
 }
 
 .slider:not(.slider-nav-reveal) .swiper-prev-next-button .arrow {
@@ -2005,7 +2105,7 @@ label:has(> input[type="radio"]) > input {
 	align-items: center;
 	display: flex;
 	gap: 0.85em;
-	margin-top: 1.1em;
+	margin-top: auto;
 }
 
 .testimonial-footer .testimonial-image {
@@ -2076,10 +2176,6 @@ label:has(> input[type="radio"]) > input {
 .dark .icon-box:hover .has-icon-bg .icon-inner:not([style*="color"]) svg path {
 	color: #0f172a;
 	fill: #0f172a;
-}
-
-.icon-box-text h5 {
-	letter-spacing: 0.04em;
 }
 
 /* Search, flat: a full capsule. The square right side of the normal style (the
@@ -2220,6 +2316,24 @@ footer.entry-meta a:hover {
 	--sv-article-gap: 2rem;
 }
 
+/* Its parts (header, content, share / meta bar, author, previous / next):
+   one column spaced by the row gap, without margins of their own on top.
+   Not on the archives: the "inline" style floats its image. */
+.blog-single .article-inner {
+	display: flex;
+	flex-direction: column;
+	row-gap: var(--sv-article-gap);
+}
+
+.blog-single .article-inner > * {
+	margin-top: 0;
+	min-width: 0;
+}
+
+.blog-single .article-inner > :empty {
+	display: none;
+}
+
 /* No sidebar (template-parts/posts/layout.php): a readable measure,
    about 75 characters a line, instead of the full row. */
 .blog-single .xlarge-12 > article > .article-inner {
@@ -2333,8 +2447,21 @@ footer.entry-meta a:hover {
 	}
 }
 
-.blog-single .entry-image {
-	margin-top: var(--sv-article-gap);
+/* The header (title block, then the featured image): spaced by the same row
+   gap, no margins of their own on top. */
+.blog-single .article-inner > .entry-header {
+	display: flex;
+	flex-direction: column;
+	row-gap: var(--sv-article-gap);
+}
+
+.blog-single .article-inner > .entry-header > * {
+	margin-top: 0;
+	min-width: 0;
+}
+
+.blog-single .article-inner > .entry-header > :empty {
+	display: none;
 }
 
 /* The date is in the meta line: no badge on the image. */
@@ -2351,7 +2478,7 @@ footer.entry-meta a:hover {
 /* Content. */
 .blog-single .entry-content {
 	padding-bottom: 0;
-	padding-top: var(--sv-article-gap);
+	padding-top: 0; /* spaced by the row gap of .article-inner */
 }
 
 .blog-single .entry-content > :first-child {
@@ -2564,7 +2691,6 @@ footer.entry-meta a:hover {
 	flex-wrap: wrap;
 	gap: 16px 32px;
 	justify-content: space-between;
-	margin-top: var(--sv-article-gap);
 	padding: 1.25em 0;
 }
 
@@ -2636,7 +2762,6 @@ footer.entry-meta a:hover {
 	border-radius: var(--sv-radius);
 	display: flex;
 	gap: 20px;
-	margin-top: var(--sv-article-gap);
 	padding: 24px;
 }
 
@@ -2700,10 +2825,6 @@ footer.entry-meta a:hover {
 
 /* Previous / next: two cards, a label over the title; an empty side (first
    or last post) keeps its place without a frame. */
-.blog-single .navigation-post {
-	margin-top: var(--sv-article-gap);
-}
-
 .blog-single .next-prev-nav {
 	border: 0;
 	gap: 16px;
@@ -3900,9 +4021,7 @@ html[dir="rtl"] {
    background tells it apart from the products and the FAQs. */
 .term-description-section {
 	background-color: var(--sv-term-description-bg, var(--sv-surface));
-	/* Product Catalog > Category description padding, else the theme spacing;
-	   the FAQs section has the same. */
-	padding: var(--sv-term-description-pad, var(--sv-space-section, 64px)) 0;
+	/* The top and bottom padding: .section (silver.css). */
 }
 
 .term-description h2 {
@@ -3976,11 +4095,11 @@ html[dir="rtl"] {
    borders, with the padding of the description section. */
 .silver-faq-section--term {
 	background-color: var(--sv-surface-muted);
-	padding: var(--sv-term-description-pad, var(--sv-space-section, 64px)) 0;
+	/* The top and bottom padding: .section (silver.css). */
 }
 
 .silver-faq-section--product {
-	padding: var(--sv-space-section, 64px) 0;
+	padding: var(--sv-section-pad) 0;
 }
 
 /* In the "Câu hỏi thường gặp" tab: aligned with the other tabs. */
@@ -5354,8 +5473,9 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	margin: 0;
 }
 
-/* "Sections" style: the title above the content (two rows). */
-.product-page-sections .product-section {
+/* "Sections" style: the title above the content (two rows). Under the
+   product (.product-footer) each section is a .section, with its padding. */
+.product-page-sections .product-section:not(.section) {
 	padding: 32px 0;
 }
 
@@ -5411,23 +5531,9 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
    no borders; the content of the product (tabs, or the sections of the
    "Sections" style) on one white band, the recommendations (upsells,
    related products) on the muted page background; one title scale and one
-   section padding for all. */
-/* Top and bottom padding of the content sections, shared with the blog
-   sections (.blog-section, .blog-promo-section): 48px, 32px up to 849px. */
-:root {
-	--sv-section-pad: 48px;
-}
-
-@media (max-width: 849px) {
-	:root {
-		--sv-section-pad: 32px;
-	}
-}
-
-.product-footer {
-	--sv-product-section-pad: var(--sv-section-pad);
-}
-
+   section padding for all: the bands are .section (silver.css, Customizer >
+   Layout > Section padding): the tabs, each section of the "Sections" style,
+   and the parts after them. */
 .product-footer .product-section,
 .product-footer .woocommerce-tabs {
 	border-top: 0;
@@ -5437,17 +5543,8 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	background-color: var(--sv-surface);
 }
 
-/* Tabs style: the tabs and their panels inside the white band. */
-.product-footer-section--product-data-tabs > .container > .woocommerce-tabs {
-	padding: var(--sv-product-section-pad) 0;
-}
-
-/* Sections style: each section a full width band with the same padding,
-   white and muted in turn from the first one. */
-.product-footer .product-page-sections .product-section {
-	padding: var(--sv-product-section-pad) 0;
-}
-
+/* Sections style: each section a full width band, white and muted in turn
+   from the first one. */
 .product-footer .product-page-sections .product-section:nth-child(even) {
 	background-color: var(--sv-surface-muted);
 }
@@ -5472,10 +5569,6 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
    on with the white / muted turn of the tabs. Counted from the tabs, so a
    missing part keeps the turn. The last band of the tabs is white (the
    "Tabs" style, or an odd number of sections): first one after muted. */
-.product-footer-section--product-data-tabs ~ .product-footer-section {
-	padding: var(--sv-product-section-pad) 0;
-}
-
 .product-footer-section--product-data-tabs + .product-footer-section,
 .product-footer-section--product-data-tabs + * + * + .product-footer-section {
 	background-color: var(--sv-surface-muted);
@@ -6594,12 +6687,6 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	}
 }
 
-/* Content under the bar: the first row starts --sv-bar-gap below it on every
-   page (the templates add 20px to 40px of their own). */
-.breadcrumbs-bar ~ #main .product-main {
-	padding-top: var(--sv-bar-gap);
-}
-
 /* Blog page, archives and single posts: the category list and the posts, or
    the post, are one section (template-parts/posts/layout*.php), which holds
    the top and bottom padding instead of the wrapper (.page-wrapper: 30px), as
@@ -6616,9 +6703,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .blog-section {
 	display: flex;
 	flex-direction: column;
-	/* Same padding as the sections of the product page (--sv-section-pad). */
-	padding-bottom: var(--sv-section-pad);
-	padding-top: var(--sv-section-pad);
+	/* The top and bottom padding: .section (silver.css). */
 	row-gap: var(--sv-bar-gap);
 }
 
@@ -6650,8 +6735,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	background-color: var(--sv-promo-bg, var(--sv-surface));
 	display: flex;
 	flex-direction: column;
-	padding-bottom: var(--sv-section-pad);
-	padding-top: var(--sv-section-pad);
+	/* The top and bottom padding: .section (silver.css). */
 	row-gap: 16px;
 }
 
@@ -9249,7 +9333,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	.button.is-link:before,
 	.box.has-hover:hover .box-image img,
 	.pricing-table:hover,
-	.icon-box:hover .icon-box-img img,
+	.icon-box:hover .icon-box-img,
 	.social-icons .button.icon:hover {
 		transform: none;
 	}

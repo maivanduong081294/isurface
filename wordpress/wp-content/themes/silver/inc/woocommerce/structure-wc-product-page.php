@@ -536,7 +536,11 @@ function silver_product_footer_sections() {
 			 */
 			$contain = apply_filters( 'silver_product_footer_section_container', $contain, $item['function'] );
 
-			echo '<div class="product-footer-section product-footer-section--' . esc_attr( $name ) . '">'
+			// .section (its padding) on every part but the tabs: there the tabs,
+			// or each section of the "Sections" style, are the .section.
+			$section = 'product-data-tabs' === $name ? '' : 'section ';
+
+			echo '<div class="' . $section . 'product-footer-section product-footer-section--' . esc_attr( $name ) . '">'
 				. ( $contain ? '<div class="container">' . $html . '</div>' : $html )
 				. '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- output of the hooked templates.
 		}

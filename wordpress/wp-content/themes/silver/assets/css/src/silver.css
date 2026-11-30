@@ -96,7 +96,12 @@ p:last-child {
   display: block;
   line-height: 1;
   text-align: center;
-  padding-top: 0.2em;
+}
+/* Font Awesome 7 gives every icon a 1.25em box, wider than Icon Width (the
+   font size): the icon spilled out of its box and sat off center. The
+   bordered icon (.has-icon-bg) sets its own width (60% of the circle). */
+.icon-box-img.has-font-icon:not(.has-icon-bg) .icon-inner i {
+  width: 100%;
 }
 .has-icon-bg.has-font-icon .icon i {
   display: block;
@@ -398,6 +403,39 @@ object {
 }
 .dark .col-divided {
   border-color: hsla(0, 0%, 100%, 0.2);
+}
+/* Column > Fill height (.col-fill-height): from 850px, where large columns
+   sit side by side, the column is as tall as the row and the columns of the
+   row inside it are stacked and share that height (minus the row gap), their
+   images cropped to fill it. E.g. two images beside a slider end on the same
+   line as the slider, whatever the screen width or gap. Below 850px the
+   images keep their own ratio. */
+@media screen and (min-width: 850px) {
+  .col-fill-height > .col-inner,
+  .col-fill-height > .col-inner > .row {
+    height: 100%;
+  }
+  .col-fill-height > .col-inner > .row {
+    flex-flow: column nowrap;
+  }
+  .col-fill-height > .col-inner > .row > .col {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .col-fill-height > .col-inner > .row > .col > .col-inner,
+  .col-fill-height > .col-inner > .row > .col > .col-inner > .img,
+  .col-fill-height > .col-inner > .row > .col > .col-inner > .img > a,
+  .col-fill-height > .col-inner > .row > .col .img-inner {
+    height: 100%;
+  }
+  .col-fill-height > .col-inner > .row > .col > .col-inner > .img > a {
+    display: block;
+  }
+  .col-fill-height > .col-inner > .row > .col .img-inner img {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
+  }
 }
 .align-equal > .col {
   display: flex;
@@ -1270,6 +1308,14 @@ body.framed header {
   padding-left: 0;
   padding-right: 0;
 }
+/* A top-level row (not in a .container or another row, which set padding 0
+   above) puts the content --fs-container-padding from the screen edge, like
+   .container: the half gap of the columns plus the rest (none when the
+   columns' half gap is already wider, e.g. .row-large). */
+.row:not(.row-collapse) {
+  padding-left: max(0px, calc(var(--fs-container-padding) - var(--column-gap) / 2));
+  padding-right: max(0px, calc(var(--fs-container-padding) - var(--column-gap) / 2));
+}
 .banner + .row:not(.row-collapse),
 .banner-grid-wrapper + .row:not(.row-collapse),
 .section + .row:not(.row-collapse),
@@ -1411,14 +1457,28 @@ body.framed header {
 .wpb-js-composer .row:before {
   display: block !important;
 }
+/* Top and bottom padding: Customizer > Layout > Section padding
+   (--sv-section-pad, silver_custom_css()), unless the Section element has its
+   own Padding (inline style). */
 .section {
   align-items: center;
   display: flex;
   flex-flow: row;
   min-height: auto;
-  padding: var(--fs-section-padding) 0;
+  padding: var(--sv-section-pad, 32px) 0;
   position: relative;
   width: 100%;
+}
+/* The sections of the theme templates (blog, post, product, product
+   category pages) are .section too, for that padding, but keep their own
+   layout: not the flex row of the Section element (.section-bg and
+   .section-content side by side), which would shrink their content. */
+.section:is(.blog-section, .blog-promo-section) {
+  align-items: stretch;
+  flex-flow: column;
+}
+.section:is(.product-main, .product-footer-section, .woocommerce-tabs, .product-section, .term-description-section, .silver-faq-section) {
+  display: block;
 }
 .section.dark {
   background-color: #666;
@@ -1440,6 +1500,12 @@ body.framed header {
 .row .section {
   padding-left: 30px;
   padding-right: 30px;
+}
+/* Not the sections of the theme templates (the product tabs sit in the
+   .container of their band): their container sets the sides. */
+:is(.container, .row) .section:is(.blog-section, .blog-promo-section, .product-main, .product-footer-section, .woocommerce-tabs, .product-section, .term-description-section, .silver-faq-section) {
+  padding-left: 0;
+  padding-right: 0;
 }
 .section-bg :is(img, picture, video) {
   height: 100%;
@@ -3854,7 +3920,6 @@ input.wpcf7-not-valid {
 }
 .icon-box-img img,
 .icon-box-img svg {
-  padding-top: 0.2em;
   width: 100%;
 }
 .icon-box-img svg {
@@ -3942,6 +4007,53 @@ input.wpcf7-not-valid {
 .icon-box-left-center .has-icon-bg .icon,
 .icon-box-right-center .has-icon-bg .icon {
   position: relative;
+}
+/* Icon Box title and small title: the default text style, only the weight
+   set (.icon-box-text in the selector: above the Customizer heading weight
+   of .heading-font). A block also when the Title Tag is a span. */
+.icon-box-text .icon-box-title,
+.icon-box-text .icon-box-title-small {
+  display: block;
+}
+.icon-box-text .icon-box-title {
+  font-weight: 700;
+}
+.icon-box-text .icon-box-title-small {
+  font-weight: 400;
+}
+/* Icon Box > Text Gap: the elements of the text (title, paragraphs...) lose
+   their bottom margins and are spaced by --icon-box-text-gap instead (inline
+   style of featured_box(), 4px when not set). Margins rather than a flex gap,
+   so inline content still follows text-align. */
+.icon-box .icon-box-text > * {
+  margin-bottom: 0;
+}
+.icon-box .icon-box-text > * + * {
+  margin-top: var(--icon-box-text-gap, 4px);
+}
+/* Icon Box > Icon Border Radius (inline border-radius): the image is clipped
+   to the rounded corners too. */
+.icon-box-img.has-icon-radius {
+  overflow: hidden;
+}
+/* Icon Box > Icon Ratio: the icon box keeps that shape (aspect-ratio, inline
+   style) and the image or font icon is fitted inside it, whole and centered.
+   Not with Icon Border (a circle of its own). */
+.icon-box-img.has-icon-ratio > .icon,
+.icon-box-img.has-icon-ratio .icon-inner {
+  align-items: center;
+  display: flex;
+  height: 100%;
+  justify-content: center;
+  width: 100%;
+}
+.icon-box-img.has-icon-ratio .icon-inner img,
+.icon-box-img.has-icon-ratio .icon-inner svg {
+  height: 100%;
+  -o-object-fit: contain;
+  object-fit: contain;
+  padding: 0;
+  width: 100%;
 }
 .links > li > a:before,
 i[class*=" icon-"],
@@ -5745,14 +5857,15 @@ button.swiper-prev-next-button[disabled] {
 }
 .swiper-page-dots {
   bottom: 15px;
-  left: 20%;
+  left: 0;
   line-height: 1;
   list-style: none;
   margin: 0;
   padding: 0;
   position: absolute;
-  right: 20%;
+  right: 0;
   text-align: center;
+  width: 100%;
 }
 .row-slider .swiper-page-dots {
   bottom: 0;
@@ -6345,10 +6458,16 @@ span.widget-title {
 .box-text h3,
 .box-text h4,
 .box-text h5,
-.box-text h6 {
+.box-text h6,
+.box-text .header-title {
   line-height: 1.3;
   margin-bottom: 0.1em;
   margin-top: 0.1em;
+}
+/* Name of the category ([ux_product_categories]): a div, not a heading; only
+   the weight set. */
+.box-text .header-title {
+  font-weight: 700;
 }
 .box-text p {
   margin-bottom: 0.1em;
@@ -10526,8 +10645,10 @@ html {
   margin: 0 auto;
   max-width: 600px;
 }
+/* No bottom margins (the container, nor the heading: the 0.5em of h1-h6):
+   the space under a title comes from its layout (row gap...). */
 .section-title-container {
-  margin-bottom: 1.5em;
+  margin-bottom: 0;
 }
 .banner + .section-title-container,
 .row-collapse + .section-title-container,
@@ -10539,6 +10660,7 @@ html {
   display: flex;
   flex-flow: row wrap;
   justify-content: space-between;
+  margin-bottom: 0;
   position: relative;
   width: 100%;
 }
@@ -10609,7 +10731,12 @@ html {
 .section-title-bold b:first-of-type {
   display: none;
 }
-/* Simple (default style): the title only, no rule and no side lines. */
+/* Simple (default style): the title only, no rule and no side lines. A block,
+   not the flex row of the other styles, so the title follows the text-align
+   it inherits (Column > Text align, .text-center...). */
+.section-title-simple {
+  display: block;
+}
 .section-title-simple b {
   display: none;
 }
@@ -10628,7 +10755,7 @@ html {
 }
 .section-title-has-link > .section-title {
   flex: 1 1 0;
-  margin-bottom: 0; /* flex items keep their margin; the container already has one */
+  margin-bottom: 0;
   min-width: 0;
   width: auto;
 }
@@ -11263,7 +11390,7 @@ li.wc-layered-nav-rating .star-rating {
 .testimonial-initials {
   align-items: center;
   aspect-ratio: 1;
-  background-color: rgba(var(--fs-color-primary-rgb, 68, 106, 179), 0.12);
+  background-color: rgba(var(--fs-color-primary-rgb, 68, 106, 179), 0.08);
   border-radius: 50%;
   color: var(--fs-color-primary);
   display: flex;

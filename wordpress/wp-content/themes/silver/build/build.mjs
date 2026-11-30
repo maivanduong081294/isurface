@@ -48,14 +48,20 @@ const standalone = [ 'silver-dialog.css', 'silver-dialog.js' ];
 
 const compilers = {
 	css( src ) {
+		const source = readFileSync( src );
 		const { code, warnings } = cssTransform( {
 			filename: src,
-			code: readFileSync( src ),
+			code: source,
 			minify: true,
 			targets: cssTargets,
 			errorRecovery: true,
 		} );
 		warnings.forEach( ( w ) => console.warn( `  warn ${ relative( root, src ) }:${ w.loc.line } ${ w.message }` ) );
+		// Keep the declared encoding when minification emits literal icon glyphs.
+		const charset = source.toString( 'utf8' ).match( /^@charset "utf-8";/i );
+		if ( charset && ! code.toString( 'utf8' ).startsWith( '@charset ' ) ) {
+			return Buffer.concat( [ Buffer.from( charset[0] ), code ] );
+		}
 		return code;
 	},
 	js( src ) {

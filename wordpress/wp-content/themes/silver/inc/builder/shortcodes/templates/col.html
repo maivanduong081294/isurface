@@ -6,7 +6,7 @@
     {{ shortcode.options.forceFirst }}-col-first
   "
   data-fade="true"
- 	ng-class="{dark: shortcode.options.color == 'light', 'col-divided': shortcode.options.divider, 'has-hover': shortcode.options.borderHover,  'uxb-sticky-column': shortcode.options.sticky == 'true'}"
+ 	ng-class="{dark: shortcode.options.color == 'light', 'col-divided': shortcode.options.divider, 'col-fill-height': shortcode.options.fillHeight,'has-hover': shortcode.options.borderHover,  'uxb-sticky-column': shortcode.options.sticky == 'true'}"
     ng-attr-data-parallax="{{ shortcode.options.parallax }}"
 	ng-style="{
 		'min-height' : shortcode.options.height,

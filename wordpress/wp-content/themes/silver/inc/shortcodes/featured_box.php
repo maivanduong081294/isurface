@@ -21,6 +21,13 @@ function featured_box( $atts, $content = null ) {
 		'margin'      => '',
 		'icon_border' => '',
 		'icon_color'  => '',
+		'icon_bg'      => '',
+		'icon_padding' => '',
+		'icon_radius'  => '',
+		'icon_ratio'   => '',
+		'text_gap'     => '',
+		'title_tag'       => 'div',
+		'title_small_tag' => 'div',
 		), $atts )
 	);
 
@@ -47,13 +54,51 @@ function featured_box( $atts, $content = null ) {
 	if ( $img_width ) $img_width = 'width: ' . intval( $img_width ) . 'px';
 	if ( $icon_border ) $classes_img[] = 'has-icon-bg';
 
-	// Font icon (Font Awesome) instead of an image.
+	// Icon Background / Icon Border Radius / Icon Padding / Icon Ratio: on
+	// the icon box (.icon-box-img, silver.css). Icon Width stays the size of
+	// the box, padding included.
+	$icon_padding_value = max( 0, intval( $icon_padding ) );
+	$img_styles         = array();
+	if ( $img_width ) $img_styles[] = $img_width;
+	if ( $icon_bg ) {
+		$classes_img[] = 'has-icon-box-bg';
+		$img_styles[]  = 'background-color: ' . $icon_bg;
+	}
+	if ( '' !== (string) $icon_radius && intval( $icon_radius ) > 0 ) {
+		$classes_img[] = 'has-icon-radius';
+		$img_styles[]  = 'border-radius: ' . intval( $icon_radius ) . 'px';
+	}
+	if ( $icon_padding_value ) $img_styles[] = 'padding: ' . $icon_padding_value . 'px';
+	$icon_ratios = array(
+		'1-1'  => '1 / 1',
+		'4-3'  => '4 / 3',
+		'3-2'  => '3 / 2',
+		'16-9' => '16 / 9',
+		'3-4'  => '3 / 4',
+		'2-3'  => '2 / 3',
+	);
+	if ( isset( $icon_ratios[ $icon_ratio ] ) && ! $icon_border ) {
+		$classes_img[] = 'has-icon-ratio';
+		$img_styles[]  = 'aspect-ratio: ' . $icon_ratios[ $icon_ratio ];
+	}
+
+	// Font icon (Font Awesome) instead of an image. Its size: the box minus
+	// the padding (half of it inside the bordered circle).
 	$use_icon  = ( 'icon' === $icon_type && $icon );
 	$icon_size = null;
 	if ( $use_icon ) {
 		$classes_img[] = 'has-font-icon';
-		$icon_size     = $img_width_value ? round( $img_width_value * ( $icon_border ? 0.5 : 1 ) ) . 'px' : null;
+		$icon_inner    = max( 1, $img_width_value - 2 * $icon_padding_value );
+		$icon_size     = $img_width_value ? round( $icon_inner * ( $icon_border ? 0.5 : 1 ) ) . 'px' : null;
 	}
+
+	// Title Tag / Title Small Tag: any other value falls back to div.
+	$allowed_tags    = array( 'div', 'p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' );
+	$title_tag       = in_array( $title_tag, $allowed_tags, true ) ? $title_tag : 'div';
+	$title_small_tag = in_array( $title_small_tag, $allowed_tags, true ) ? $title_small_tag : 'div';
+
+	// Text Gap: space between the elements of the text (silver.css).
+	$text_styles = '' !== (string) $text_gap ? '--icon-box-text-gap: ' . max( 0, intval( $text_gap ) ) . 'px' : '';
 
 	$css_args_out = array(
 		'margin' => array(
@@ -88,9 +133,7 @@ function featured_box( $atts, $content = null ) {
 	<div<?php if ( $_id ) : ?> id="<?php echo esc_attr( $_id ); ?>"<?php endif; ?> class="icon-box <?php echo esc_attr( $classes ); ?>" <?php if ( $tooltip )
 		echo 'title="' . esc_attr( $tooltip ) . '"' ?> <?php echo get_shortcode_inline_css( $css_args_out ); ?>>
 		<?php if ( $img || $use_icon ) { ?>
-			<div class="<?php echo esc_attr( $classes_img ); ?>" style="<?php if ( $img_width ) {
-				echo $img_width;
-			} ?>">
+			<div class="<?php echo esc_attr( $classes_img ); ?>" style="<?php echo esc_attr( implode( '; ', $img_styles ) ); ?>">
 				<div class="icon">
 					<div class="icon-inner" <?php echo get_shortcode_inline_css( $css_args ); ?>>
 						<?php if ( $use_icon ) : ?>
@@ -102,9 +145,9 @@ function featured_box( $atts, $content = null ) {
 				</div>
 			</div>
 		<?php } ?>
-		<div class="icon-box-text last-reset">
-			<?php if ( $title ) { ?><h5 class="uppercase"><?php echo wp_kses_post( $title ); ?></h5><?php } ?>
-			<?php if ( $title_small ) { ?><h6><?php echo wp_kses_post( $title_small ); ?></h6><?php } ?>
+		<div class="icon-box-text last-reset"<?php if ( $text_styles ) : ?> style="<?php echo esc_attr( $text_styles ); ?>"<?php endif; ?>>
+			<?php if ( $title ) { ?><<?php echo $title_tag; ?> class="icon-box-title heading-font"><?php echo wp_kses_post( $title ); ?></<?php echo $title_tag; ?>><?php } ?>
+			<?php if ( $title_small ) { ?><<?php echo $title_small_tag; ?> class="icon-box-title-small heading-font"><?php echo wp_kses_post( $title_small ); ?></<?php echo $title_small_tag; ?>><?php } ?>
 			<?php echo do_shortcode( $content ); ?>
 		</div>
 	</div>

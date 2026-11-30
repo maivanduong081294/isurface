@@ -141,11 +141,14 @@ add_ux_builder_shortcode( 'section', array(
 					'heading' => 'Mask',
 					'options' => require( __DIR__ . '/values/masks.php' ),
 				),
+				// Top and bottom padding. Empty: the default of the theme
+				// (Customizer > Layout > Section padding).
 				'padding'         => array(
-					'type'       => 'scrubfield',
-					'heading'    => 'Padding',
-					'responsive' => true,
-					'default'    => '30px',
+					'type'        => 'scrubfield',
+					'heading'     => 'Padding',
+					'responsive'  => true,
+					'default'     => '',
+					'placeholder' => 'Theme default',
 					'min'        => 0,
 					'max'        => 500,
 				),

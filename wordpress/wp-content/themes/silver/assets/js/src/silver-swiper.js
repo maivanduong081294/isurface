@@ -238,7 +238,7 @@
 			options.pagination = {
 				el: refs.dots,
 				clickable: true,
-				bulletElement: 'li',
+				bulletElement: 'span',
 				bulletClass: 'dot',
 				bulletActiveClass: 'is-selected',
 			};
@@ -352,7 +352,8 @@
 			}
 
 			if (settings.pageDots) {
-				this.dots = document.createElement('ol');
+				// Swiper assigns each clickable dot role="button".
+				this.dots = document.createElement('div');
 				this.dots.className = 'swiper-page-dots';
 				element.appendChild(this.dots);
 			}

@@ -154,7 +154,7 @@ function ux_instagram_feed( $atts, $content = null ) {
 
 	if ( $link != '' ) {
 		?>
-		<a class="<?php echo esc_attr( trim( 'plain uppercase ' . $visibility ) ); ?>" href="<?php echo trailingslashit( '//instagram.com/' . esc_attr( trim( $username ) ) ); ?>" rel="me"
+		<a class="<?php echo esc_attr( trim( 'plain ' . $visibility ) ); ?>" href="<?php echo trailingslashit( '//instagram.com/' . esc_attr( trim( $username ) ) ); ?>" rel="me"
 			 target="<?php echo esc_attr( $target ); ?>" aria-label="<?php echo esc_attr__( 'Follow on Instagram', 'silver' ); ?>"><?php echo get_silver_icon( 'icon-instagram' ); ?><?php echo wp_kses_post( $link ); ?></a>
 		<?php
 	}

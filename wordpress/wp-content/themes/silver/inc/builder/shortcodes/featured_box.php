@@ -71,8 +71,26 @@ add_ux_builder_shortcode( 'featured_box',
 				'heading'   => 'Title',
 				'value'     => '',
 				'on_change' => array(
-					'selector' => '.icon-box-text h5',
+					'selector' => '.icon-box-title',
 					'content'  => '{{ value }}',
+				),
+			),
+			// HTML tag of the title / small title: only the meaning changes
+			// (SEO, screen readers), they keep the look of a h5 / h6.
+			'title_tag'   => array(
+				'type'    => 'select',
+				'heading' => 'Title Tag',
+				'default' => 'div',
+				'options' => array(
+					'div'  => 'div',
+					'p'    => 'p',
+					'span' => 'span',
+					'h1'   => 'H1',
+					'h2'   => 'H2',
+					'h3'   => 'H3',
+					'h4'   => 'H4',
+					'h5'   => 'H5',
+					'h6'   => 'H6',
 				),
 			),
 			'title_small' => array(
@@ -80,8 +98,24 @@ add_ux_builder_shortcode( 'featured_box',
 				'heading'   => 'Title Small',
 				'value'     => '',
 				'on_change' => array(
-					'selector' => '.icon-box-text h6',
+					'selector' => '.icon-box-title-small',
 					'content'  => '{{ value }}',
+				),
+			),
+			'title_small_tag' => array(
+				'type'    => 'select',
+				'heading' => 'Title Small Tag',
+				'default' => 'div',
+				'options' => array(
+					'div'  => 'div',
+					'p'    => 'p',
+					'span' => 'span',
+					'h1'   => 'H1',
+					'h2'   => 'H2',
+					'h3'   => 'H3',
+					'h4'   => 'H4',
+					'h5'   => 'H5',
+					'h6'   => 'H6',
 				),
 			),
 			'tooltip'     => array(
@@ -98,6 +132,16 @@ add_ux_builder_shortcode( 'featured_box',
 					'recompile' => false,
 					'class'     => 'is-{{ value }}',
 				),
+			),
+			// Space between the elements of the text (title, paragraphs...):
+			// their own bottom margins are removed (silver.css .icon-box-text).
+			'text_gap'    => array(
+				'type'    => 'slider',
+				'heading' => __( 'Text Gap' ),
+				'unit'    => 'px',
+				'default' => 4,
+				'max'     => 60,
+				'min'     => 0,
 			),
 			'margin'      => array(
 				'type'      => 'margins',
@@ -124,6 +168,20 @@ add_ux_builder_shortcode( 'featured_box',
 					'style'    => 'border-width: {{ value }}px',
 				),
 			),
+			// Rounded corners of the icon box (.icon-box-img): its background
+			// and the image inside. 999 for a circle (a pill when not square).
+			'icon_radius' => array(
+				'type'      => 'slider',
+				'heading'   => 'Icon Border Radius',
+				'unit'      => 'px',
+				'default'   => 0,
+				'max'       => 999,
+				'min'       => 0,
+				'on_change' => array(
+					'selector' => '.icon-box-img',
+					'style'    => 'border-radius: {{ value }}px',
+				),
+			),
 			'icon_color'  => array(
 				'type'        => 'colorpicker',
 				'heading'     => __( 'Icon Color' ),
@@ -133,6 +191,45 @@ add_ux_builder_shortcode( 'featured_box',
 				'on_change'   => array(
 					'selector' => '.icon-inner',
 					'style'    => 'color: {{ value }}',
+				),
+			),
+			// Background of the icon box (.icon-box-img), behind the icon.
+			'icon_bg'     => array(
+				'type'      => 'colorpicker',
+				'heading'   => __( 'Icon Background' ),
+				'format'    => 'rgb',
+				'alpha'     => true,
+				'position'  => 'bottom right',
+				'helpers'   => require( __DIR__ . '/helpers/colors.php' ),
+				'on_change' => array(
+					'selector' => '.icon-box-img',
+					'style'    => 'background-color: {{ value }}',
+				),
+			),
+			// Space between the icon and the edge of its box: Icon Width stays
+			// the size of the box, the icon shrinks.
+			'icon_padding' => array(
+				'type'    => 'slider',
+				'heading' => __( 'Icon Padding' ),
+				'unit'    => 'px',
+				'default' => 0,
+				'max'     => 100,
+				'min'     => 0,
+			),
+			// Shape of the icon box. Original: the height of the image (or of
+			// the font icon); a ratio: the image is fitted inside it, whole.
+			'icon_ratio'  => array(
+				'type'    => 'select',
+				'heading' => __( 'Icon Ratio' ),
+				'default' => '',
+				'options' => array(
+					''     => 'Original',
+					'1-1'  => '1:1 (Square)',
+					'4-3'  => '4:3',
+					'3-2'  => '3:2',
+					'16-9' => '16:9',
+					'3-4'  => '3:4',
+					'2-3'  => '2:3',
 				),
 			),
 			'link_group'  => require( __DIR__ . '/commons/links.php' ),

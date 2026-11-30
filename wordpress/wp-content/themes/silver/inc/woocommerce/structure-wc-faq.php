@@ -715,7 +715,7 @@ function silver_faq_term_section() {
 		return;
 	}
 
-	echo '<section class="silver-faq-section silver-faq-section--term"><div class="container">' . $html . '</div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in silver_faq_html().
+	echo '<section class="section silver-faq-section silver-faq-section--term"><div class="container">' . $html . '</div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in silver_faq_html().
 }
 // woocommerce/archive-product.php, after the category layout; the description is at 10.
 add_action( 'silver_after_category_layout', 'silver_faq_term_section', 20 );
@@ -737,7 +737,7 @@ function silver_faq_product_section() {
 		return;
 	}
 
-	echo '<section class="silver-faq-section silver-faq-section--product">' . $html . '</section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in silver_faq_html().
+	echo '<section class="section silver-faq-section silver-faq-section--product">' . $html . '</section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in silver_faq_html().
 }
 
 /**

@@ -147,7 +147,7 @@ function silver_portfolio_shortcode($atts, $content = null, $tag = '' ) {
   wp_enqueue_script('silver-isotope-js');
   ?>
   <div class="container mb-half">
-  <ul class="nav nav-<?php echo esc_attr( $filter ); ?> nav-<?php echo esc_attr( $filter_align ); ?> nav-<?php echo esc_attr( $filter_nav ); ?> nav-uppercase filter-nav">
+  <ul class="nav nav-<?php echo esc_attr( $filter ); ?> nav-<?php echo esc_attr( $filter_align ); ?> nav-<?php echo esc_attr( $filter_nav ); ?> filter-nav">
     <li class="active"><a href="#" data-filter="*"><?php echo esc_html__( 'All','silver' ); ?></a></li>
     <?php
       $tax_terms = get_terms('featured_item_category');
@@ -271,8 +271,8 @@ get_silver_repeater_start($repeater);
             </div>
             <div class="<?php echo esc_attr( implode( ' ', $classes_text ) ); ?>" <?php echo get_shortcode_inline_css( $css_args ); ?>>
                   <div class="box-text-inner">
-                      <h6 class="uppercase portfolio-box-title"><?php the_title(); ?></h6>
-                      <p class="uppercase portfolio-box-category is-xsmall op-6">
+                      <h6 class="portfolio-box-title"><?php the_title(); ?></h6>
+                      <p class="portfolio-box-category is-xsmall op-6">
                         <span class="show-on-hover">
                          <?php  echo strip_tags( get_the_term_list( get_the_ID(), 'featured_item_category', "",", " ) );?>
                         </span>

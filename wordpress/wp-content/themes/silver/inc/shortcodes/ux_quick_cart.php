@@ -147,7 +147,7 @@ function silver_quick_cart_shortcode($atts, $content = null, $tag = 'ux_quick_ca
       <div id="<?php echo esc_attr($popup); ?>" class="mfp-hide">
         <div class="cart-popup-inner inner-padding<?php echo get_theme_mod('header_cart_sticky_footer', 1) ? ' cart-popup-inner--sticky' : ''; ?>">
           <div class="cart-popup-title text-center">
-            <span class="heading-font uppercase"><?php esc_html_e('Cart', 'woocommerce'); ?></span>
+            <span class="heading-font"><?php esc_html_e('Cart', 'woocommerce'); ?></span>
             <div class="is-divider"></div>
           </div>
           <div class="widget_shopping_cart">

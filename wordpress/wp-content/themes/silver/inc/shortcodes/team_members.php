@@ -157,7 +157,7 @@ function silver_team_member($atts, $content = null, $tag = ''){
 
           <div class="box-text <?php echo esc_attr( implode( ' ', $classes_text ) ); ?>" <?php echo get_shortcode_inline_css($css_args); ?>>
                 <div class="box-text-inner">
-                  <h4 class="uppercase">
+                  <h4>
                     <span class="person-name"><?php echo wp_kses_post( $name ); ?></span><br/>
                     <span class="person-title is-small thin-font op-7">
                       <?php echo wp_kses_post( $title ); ?>

@@ -62,7 +62,7 @@ function ux_price_table( $atts, $content = null ){
 <div<?php if ( $_id ) : ?> id="<?php echo esc_attr( $_id ); ?>"<?php endif; ?> class="<?php echo esc_attr( implode( ' ', $classes_wrapper ) ); ?>">
   <div class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"<?php echo get_shortcode_inline_css($css_args); ?>>
     <div class="pricing-table-header">
-      <div class="title uppercase strong"><?php echo wp_kses_post( $title ); ?></div>
+      <div class="title strong"><?php echo wp_kses_post( $title ); ?></div>
       <div class="price is-xxlarge"><?php echo wp_kses_post( $price ); ?></div>
       <?php if(!empty($description)) { ?>
         <div class="description is-small">
