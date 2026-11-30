@@ -4039,13 +4039,22 @@ input.wpcf7-not-valid {
 /* Icon Box > Icon Ratio: the icon box keeps that shape (aspect-ratio, inline
    style) and the image or font icon is fitted inside it, whole and centered.
    Not with Icon Border (a circle of its own). */
+/* Centered by the box itself (flex), its inner wrappers stretched by flex:
+   no height: 100%, which Safari (iOS) resolved against the whole box,
+   padding included, so the icon sat low. */
+.icon-box-img.has-icon-ratio,
 .icon-box-img.has-icon-ratio > .icon,
 .icon-box-img.has-icon-ratio .icon-inner {
   align-items: center;
   display: flex;
-  height: 100%;
   justify-content: center;
-  width: 100%;
+}
+.icon-box-img.has-icon-ratio > .icon,
+.icon-box-img.has-icon-ratio .icon-inner {
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
 }
 .icon-box-img.has-icon-ratio .icon-inner img,
 .icon-box-img.has-icon-ratio .icon-inner svg {
