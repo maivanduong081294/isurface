@@ -1,5 +1,8 @@
 <?php
 
+// Match the shortcode default so an explicit Left selection is saved.
+$default_text_align = 'center';
+
 add_ux_builder_shortcode( 'ux_image_box', array(
     'name' => __( 'Image Box' ),
     'category' => __( 'Content' ),
@@ -49,6 +52,15 @@ add_ux_builder_shortcode( 'ux_image_box', array(
                     'helpers' => require( __DIR__ . '/helpers/colors.php' ),
                 ),
             ),
+        ),
+        'image_text_gap' => array(
+            'type' => 'textfield',
+            'heading' => __( 'Image–Text Gap', 'silver' ),
+            'description' => __( 'Space between the image and the text. Leave empty to use the row gap. A number is in pixels.', 'silver' ),
+            'conditions' => 'style !== "none" && style !== "overlay" && style !== "shade" && style !== "badge" && style !== "label" && style !== "push"',
+            'responsive' => true,
+            'default' => '',
+            'placeholder' => 'var(--row-gap)',
         ),
         'depth' => array(
             'type' => 'slider',

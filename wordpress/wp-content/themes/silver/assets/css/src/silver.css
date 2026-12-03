@@ -2994,8 +2994,6 @@ li.hide-title > a {
 }
 .box-text {
   font-size: 0.9em;
-  padding-bottom: 1.4em;
-  padding-top: 0.7em;
   position: relative;
   width: 100%;
 }
@@ -12157,7 +12155,19 @@ body.mobile-menu-disabled
   pointer-events: none;
 }
 .box-blog-post.blog-post-normal > .box-text {
-  padding: 10px 0 0;
+  padding: 0;
+}
+/* Article boxes with separate image and text blocks. */
+.box-blog-post:not(.grid-col *, .box-none, .box-overlay, .box-shade, .box-badge, .box-label, .box-push) > .box-image + .box-text {
+  margin-block-start: 12px;
+}
+@media (min-width: 550px) {
+  .box-blog-post.box-vertical:not(.grid-col *) > .box-image + .box-text {
+    margin-block-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 12px solid transparent;
+    background-clip: padding-box;
+  }
 }
 .box-blog-post.blog-post-normal .post-meta {
   margin: 0 0 4px;

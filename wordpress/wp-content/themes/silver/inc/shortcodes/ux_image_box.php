@@ -63,11 +63,12 @@ function ux_image_box( $atts, $content = null ) {
 	if ( $image_hover_alt ) $classes_image[] = 'image-' . $image_hover_alt;
 
 	// Responsive Box styles: base value + CSS for larger screens.
-	$image_height = silver_responsive_base( (array) $atts, 'image_height' ) ?: $image_height;
+	$atts = (array) $atts;
+	$atts['text_align'] = $atts['text_align'] ?? $text_align;
+	$image_height = silver_responsive_base( $atts, 'image_height' ) ?: $image_height;
 	list( $_id, $responsive_style ) = silver_responsive_single_box( $_id, $atts, 'image-box-' );
 
 	// Image padding (top / right / bottom / left) and background, per screen.
-	$atts = (array) $atts;
 	if ( ! array_key_exists( 'image_padding', $atts ) ) $atts['image_padding'] = '';
 	if ( ! array_key_exists( 'image_bg', $atts ) ) $atts['image_bg'] = '';
 	$has_image_style = false;
@@ -88,6 +89,33 @@ function ux_image_box( $atts, $content = null ) {
 		), $atts );
 	}
 
+	// The gap applies to layouts where the text sits outside the image.
+	if ( ! in_array( $style, array( 'none', 'overlay', 'shade', 'badge', 'label', 'push' ), true ) ) {
+		$default_gap = 'var(--row-gap, var(--fs-row-gap, 0px))';
+		$gap_values = silver_responsive_values( $atts, 'image_text_gap', $default_gap );
+		$gap_values = array_map( static function ( $value ) {
+			return silver_builder_css_value( $value, 'px' );
+		}, $gap_values );
+		$gap_values[0] = ( $gap_values[0] ?? '' ) ?: $default_gap;
+		if ( ! $_id ) $_id = 'image-box-' . wp_rand();
+		$responsive_style .= silver_responsive_style_tag( $_id, $atts, array(
+			'image_text_gap' => array(
+				'selector'  => '> .box-text',
+				'property'  => 'vertical' === $style ? '--image-box-gap' : 'margin-block-start',
+				'values'    => $gap_values,
+				'important' => false,
+			),
+		) );
+		if ( 'vertical' === $style ) {
+			// The side-by-side layout uses table cells, which ignore margins.
+			$selector = '#' . sanitize_html_class( $_id ) . ' > .box-text';
+			$responsive_style .= silver_inline_style_tag(
+				$selector . '{margin-block-start:var(--image-box-gap, 0px);}'
+				. '@media (min-width:550px){' . $selector . '{margin-block-start:0;padding-inline-start:0;border-inline-start:var(--image-box-gap, 0px) solid transparent;background-clip:padding-box;}}'
+			);
+		}
+	}
+
 	if ( $image_height ) $classes_image[] = 'image-cover';
 
 	// Text classes
@@ -100,6 +128,8 @@ function ux_image_box( $atts, $content = null ) {
 
 	$css_args = array(
 		array( 'attribute' => 'background-color', 'value' => $text_bg ),
+		array( 'attribute' => 'padding-top', 'value' => '0px' ),
+		array( 'attribute' => 'padding-bottom', 'value' => '0px' ),
 		array( 'attribute' => 'padding', 'value' => $text_padding ),
 	);
 

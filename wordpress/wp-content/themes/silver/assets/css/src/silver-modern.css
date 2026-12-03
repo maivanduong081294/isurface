@@ -621,10 +621,6 @@ label:has(> input[type="radio"]) > input {
 	transform: scale(1.04);
 }
 
-.box-text {
-	padding-top: 0.9em;
-}
-
 .box-text-inner > :last-child {
 	margin-bottom: 0;
 }
