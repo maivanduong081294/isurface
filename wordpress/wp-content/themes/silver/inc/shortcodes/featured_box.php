@@ -5,6 +5,8 @@ function featured_box( $atts, $content = null ) {
 		'_id'        => '',
 		'title'       => '',
 		'title_small' => '',
+		'title_color'       => '',
+		'title_small_color' => '',
 		'font_size'   => '',
 		'class'				=> '',
 		'visibility'	=> '',
@@ -14,6 +16,7 @@ function featured_box( $atts, $content = null ) {
 		'inline_svg'  => 'true',
 		'img_width'   => '60',
 		'pos'         => 'top',
+		'box_align'   => '',
 		'link'        => '',
 		'target'      => '_self',
 		'rel'         => '',
@@ -23,6 +26,7 @@ function featured_box( $atts, $content = null ) {
 		'icon_color'  => '',
 		'icon_bg'      => '',
 		'icon_padding' => '',
+		'icon_gap'     => '',
 		'icon_radius'  => '',
 		'icon_ratio'   => '',
 		'text_gap'     => '',
@@ -98,7 +102,20 @@ function featured_box( $atts, $content = null ) {
 	$title_small_tag = in_array( $title_small_tag, $allowed_tags, true ) ? $title_small_tag : 'div';
 
 	// Text Gap: space between the elements of the text (silver.css).
-	$text_styles = '' !== (string) $text_gap ? '--icon-box-text-gap: ' . max( 0, intval( $text_gap ) ) . 'px' : '';
+	$text_styles = array();
+	if ( '' !== (string) $text_gap ) {
+		$text_styles[] = '--icon-box-text-gap: ' . max( 0, intval( $text_gap ) ) . 'px';
+	}
+	$icon_gap = silver_builder_css_value( $icon_gap, 'px' );
+	if ( ( $img || $use_icon ) && '' !== $icon_gap ) {
+		if ( in_array( $pos, array( 'left', 'left-center' ), true ) ) {
+			$text_styles[] = 'padding-left: ' . $icon_gap;
+		} elseif ( in_array( $pos, array( 'right', 'right-center' ), true ) ) {
+			$text_styles[] = 'padding-right: ' . $icon_gap;
+		} else {
+			$img_styles[] = 'margin-bottom: ' . $icon_gap;
+		}
+	}
 
 	$css_args_out = array(
 		'margin' => array(
@@ -106,6 +123,22 @@ function featured_box( $atts, $content = null ) {
 			'value'     => $margin,
 		),
 	);
+	$link_style = '';
+	if ( 'center' === $box_align ) {
+		$alignment_css = array(
+			'width'        => array( 'attribute' => 'width', 'value' => 'fit-content' ),
+			'max_width'    => array( 'attribute' => 'max-width', 'value' => '100%' ),
+			'justify_self' => array( 'attribute' => 'justify-self', 'value' => 'center' ),
+			'margin_inline' => array( 'attribute' => 'margin-inline', 'value' => 'auto' ),
+		);
+		// A link wrapping the box is the item positioned by the parent layout.
+		if ( $link ) {
+			$alignment_css['display'] = array( 'attribute' => 'display', 'value' => 'block' );
+			$link_style = ' ' . get_shortcode_inline_css( $alignment_css );
+		} else {
+			$css_args_out += $alignment_css;
+		}
+	}
 
 	$css_args = array(
 		'icon_border' => array(
@@ -129,7 +162,7 @@ function featured_box( $atts, $content = null ) {
 	ob_start();
 	?>
 
-	<?php if ( $link ) echo '<a class="' . esc_attr( trim( 'plain ' . $visibility ) ) . '" href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . '>'; ?>
+	<?php if ( $link ) echo '<a class="' . esc_attr( trim( 'plain ' . $visibility ) ) . '" href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . $link_style . '>'; ?>
 	<div<?php if ( $_id ) : ?> id="<?php echo esc_attr( $_id ); ?>"<?php endif; ?> class="icon-box <?php echo esc_attr( $classes ); ?>" <?php if ( $tooltip )
 		echo 'title="' . esc_attr( $tooltip ) . '"' ?> <?php echo get_shortcode_inline_css( $css_args_out ); ?>>
 		<?php if ( $img || $use_icon ) { ?>
@@ -145,9 +178,13 @@ function featured_box( $atts, $content = null ) {
 				</div>
 			</div>
 		<?php } ?>
-		<div class="icon-box-text last-reset"<?php if ( $text_styles ) : ?> style="<?php echo esc_attr( $text_styles ); ?>"<?php endif; ?>>
-			<?php if ( $title ) { ?><<?php echo $title_tag; ?> class="icon-box-title heading-font"><?php echo wp_kses_post( $title ); ?></<?php echo $title_tag; ?>><?php } ?>
-			<?php if ( $title_small ) { ?><<?php echo $title_small_tag; ?> class="icon-box-title-small heading-font"><?php echo wp_kses_post( $title_small ); ?></<?php echo $title_small_tag; ?>><?php } ?>
+		<div class="icon-box-text last-reset"<?php if ( $text_styles ) : ?> style="<?php echo esc_attr( implode( '; ', $text_styles ) ); ?>"<?php endif; ?>>
+			<?php if ( $title ) : ?>
+				<<?php echo $title_tag; ?> class="icon-box-title heading-font"<?php if ( $title_color ) : ?> style="color:<?php echo esc_attr( silver_css_var_value( $title_color ) ); ?>;"<?php endif; ?>><?php echo wp_kses_post( $title ); ?></<?php echo $title_tag; ?>>
+			<?php endif; ?>
+			<?php if ( $title_small ) : ?>
+				<<?php echo $title_small_tag; ?> class="icon-box-title-small heading-font"<?php if ( $title_small_color ) : ?> style="color:<?php echo esc_attr( silver_css_var_value( $title_small_color ) ); ?>;"<?php endif; ?>><?php echo wp_kses_post( $title_small ); ?></<?php echo $title_small_tag; ?>>
+			<?php endif; ?>
 			<?php echo do_shortcode( $content ); ?>
 		</div>
 	</div>

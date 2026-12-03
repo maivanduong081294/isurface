@@ -19,53 +19,18 @@ function silver_ux_container_spacing_value($value)
 	return is_numeric($value) ? floatval($value) . 'px' : $value;
 }
 
-/**
- * Old Align Vertical / Align Horizontal options (v_align / h_align, removed
- * from the builder) as the Justify / Align items options that replaced them,
- * for every screen that has no Justify / Align items value of its own.
- * v_align is kept: "top" still means a container as high as its content.
- *
- * Used by the shortcode and when UX Builder opens old content
- * (builder/core/server/filters/filters.php).
- *
- * @param array $atts Raw shortcode attributes / builder options.
- * @return array
- */
-function silver_ux_container_migrate_align($atts)
-{
-	$atts = (array) $atts;
-	$maps = array(
-		'v_align' => array('justify', array('top' => 'start', 'equal' => 'start', 'middle' => 'center', 'bottom' => 'end')),
-		'h_align' => array('align', array('left' => 'stretch', 'center' => 'center', 'right' => 'end')),
-	);
-
-	foreach ($maps as $old => $map) {
-		list($new, $values) = $map;
-		foreach (array('', '__md', '__ml', '__lg') as $suffix) {
-			if (! isset($atts[$old . $suffix]) || isset($atts[$new . $suffix]) && $atts[$new . $suffix] !== '') continue;
-			$value = $atts[$old . $suffix];
-			if (isset($values[$value])) $atts[$new . $suffix] = $values[$value];
-		}
-	}
-
-	return $atts;
-}
-
 function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux_container')
 {
-	$atts     = silver_ux_container_migrate_align($atts);
-	$raw_atts = $atts;
+	$raw_atts = (array) $atts;
 	$atts = ux_builder_shortcode_atts(array(
 		'_id' => '',
 		'class' => '',
 		'visibility' => '',
 		'width' => 'container',
 		'custom_width' => '',
+		'custom_min_width' => '',
+		'custom_max_width' => '',
 		'custom_width_align' => 'center',
-		// Must match the builder defaults (default values are not saved).
-		// v_align: no builder option any more, only "top" (height of the
-		// content) of old content is read, see silver_ux_container_migrate_align().
-		'v_align' => 'equal',
 		// Layout of the content (silver_ux_container_layout_style()).
 		'layout' => 'block',
 		'grid_columns' => '',
@@ -76,6 +41,8 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		'align' => 'stretch',
 		'gap_row' => '',
 		'gap_column' => '',
+		'column_divided' => 'false',
+		'row_divided' => 'false',
 		// Grid spans of the children in order (silver_ux_container_child_span_rules()).
 		'item_spans_mode' => 'loop',
 		'item_col_spans' => '',
@@ -110,7 +77,7 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		'link_label' => '',
 		'target' => '',
 		'rel' => '',
-	), $atts, $tag);
+	), $raw_atts, $tag);
 
 	// UX Builder renders a container with a Text element holding the
 	// <content> placeholder ([ux_text]<content></content>[/ux_text], see
@@ -136,16 +103,6 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 	$classes = array('ux-container', 'full-width' === $atts['width'] ? 'ux-container-full' : 'container');
 	$classes[] = $atts['class'];
 	$classes[] = $atts['visibility'];
-	// Alignment: flex column when any screen is aligned. The height (as high
-	// as the parent unless old content set v_align "top") is a class for the
-	// mobile value, larger screens in silver_ux_container_responsive_style();
-	// Justify / Align items in silver_ux_container_layout_style().
-	if (silver_ux_container_is_aligned($atts)) {
-		$classes[] = 'ux-container-aligned';
-	}
-	if ('top' !== $atts['v_align']) {
-		$classes[] = 'ux-container-v-equal';
-	}
 	$effect = in_array($atts['effect'], array('rain', 'sparkle', 'sliding-glass', 'confetti', 'snow'), true) ? $atts['effect'] : '';
 	if ($effect) {
 		wp_enqueue_style('silver-effects');
@@ -196,10 +153,11 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 
 	ob_start();
 ?>
-	<div id="<?php echo esc_attr($id); ?>" class="<?php echo esc_attr(implode(' ', array_filter($classes))); ?>"<?php echo $link ? ' style="position:relative"' : ''; ?>>
+	<div id="<?php echo esc_attr($id); ?>" class="<?php echo esc_attr(implode(' ', array_filter($classes))); ?>" <?php echo $link ? ' style="position:relative"' : ''; ?>>
 		<?php if ($link) : ?>
-			<?php // Stretched link: phủ toàn bộ container, tránh lồng thẻ <a> trong <a>. ?>
-			<a class="ux-container-link" href="<?php echo esc_url($link); ?>"<?php echo $atts['target'] ? ' target="' . esc_attr($atts['target']) . '"' : ''; ?><?php echo $rel ? ' rel="' . esc_attr($rel) . '"' : ''; ?><?php echo $link_label ? ' aria-label="' . esc_attr($link_label) . '"' : ''; ?> style="position:absolute;top:0;right:0;bottom:0;left:0;z-index:2"></a>
+			<?php // Stretched link: phủ toàn bộ container, tránh lồng thẻ <a> trong <a>. 
+			?>
+			<a class="ux-container-link" href="<?php echo esc_url($link); ?>" <?php echo $atts['target'] ? ' target="' . esc_attr($atts['target']) . '"' : ''; ?><?php echo $rel ? ' rel="' . esc_attr($rel) . '"' : ''; ?><?php echo $link_label ? ' aria-label="' . esc_attr($link_label) . '"' : ''; ?> style="position:absolute;top:0;right:0;bottom:0;left:0;z-index:2"></a>
 		<?php endif; ?>
 		<?php if ($has_bg) : ?>
 			<div class="ux-container-bg" aria-hidden="true">
@@ -213,7 +171,8 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 			<div class="ux-container-effect effect-<?php echo esc_attr($effect); ?>" aria-hidden="true"></div>
 		<?php endif; ?>
 		<div class="ux-container-content"><?php echo do_shortcode($content ?? ''); ?></div>
-		<?php // Render alignment before any explicit Margin setting. ?>
+		<?php // Render alignment before any explicit Margin setting. 
+		?>
 		<?php echo silver_ux_container_responsive_style($id, $atts); ?>
 		<?php echo ux_builder_element_style_tag($id, array(
 			'padding' => array(
@@ -244,37 +203,7 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 }
 
 /**
- * Whether the content is a flex column (.ux-container-aligned) on any screen:
- * the container fills its parent's height, a Justify / Align items value is
- * set, or the Display is Flex / Grid. Otherwise the content is a plain block.
- *
- * @param array $atts
- * @return bool
- */
-function silver_ux_container_is_aligned($atts)
-{
-	foreach (silver_responsive_filled($atts, 'v_align', 'equal') as $value) {
-		if ('top' !== $value) return true;
-	}
-	foreach (silver_responsive_filled($atts, 'justify', 'stretch') as $value) {
-		if (! in_array($value, array('stretch', 'start'), true)) return true;
-	}
-	foreach (silver_responsive_filled($atts, 'align', 'stretch') as $value) {
-		if ('stretch' !== $value) return true;
-	}
-	foreach (silver_responsive_filled($atts, 'layout', 'block') as $value) {
-		if ('block' !== $value) return true;
-	}
-	return false;
-}
-
-/**
- * Responsive width, container alignment and height.
- *
- * Mirrors the classes used for the base value: container / ux-container-full
- * and ux-container-v-equal (assets/css/silver.css). The height only changes
- * the --ux-height variable, so `display` (and the visibility classes) are
- * never touched.
+ * Responsive width, container alignment and item placement.
  *
  * @param string $id
  * @param array  $atts
@@ -284,24 +213,40 @@ function silver_ux_container_responsive_style($id, $atts)
 {
 	$rules = array();
 
-	// Width + Custom width, combined per breakpoint. The base value is the
-	// class (container / ux-container-full) unless it is Custom, whose max
-	// width only exists here.
+	// Combine width and its optional limits per breakpoint. The Container and
+	// Full width modes get their base width from CSS classes.
 	$widths = silver_responsive_filled($atts, 'width', 'container');
-	if ('custom' === $widths[0] || silver_responsive_any_overrides($atts, array('width', 'custom_width'))) {
+	if ('custom' === $widths[0] || silver_responsive_any_overrides($atts, array('width', 'custom_width', 'custom_min_width', 'custom_max_width'))) {
 		$custom_widths = silver_responsive_filled($atts, 'custom_width', '');
-		$side          = 'padding-left: var(--fs-container-padding); padding-right: var(--fs-container-padding)';
+		$custom_mins   = silver_responsive_filled($atts, 'custom_min_width', 'none');
+		$custom_limits = silver_responsive_filled($atts, 'custom_max_width', 'none');
+		$css_keywords  = array('inherit', 'initial', 'unset', 'revert', 'normal');
 		$values        = array();
+		$min_values    = array();
+		$previous_min  = '';
+		$previous_full = 'full-width' === $widths[0];
 
 		foreach ($widths as $index => $width) {
 			$custom = 'custom' === $width ? silver_builder_css_value($custom_widths[$index], 'px') : '';
-			if ('full-width' === $width) {
-				$values[$index] = 'max-width: none; padding-left: 0; padding-right: 0';
-			} elseif ('' !== $custom) {
-				$values[$index] = 'max-width: ' . $custom . '; ' . $side;
-			} else {
-				// Container, or Custom without a width.
-				$values[$index] = 'max-width: ' . silver_responsive_container_width() . '; ' . $side;
+			$limit = 'custom' === $width ? silver_builder_css_value($custom_limits[$index], 'px') : '';
+			if ($limit !== '') {
+				$custom = $custom !== '' && ! in_array($custom, $css_keywords, true) && ! in_array($limit, $css_keywords, true)
+					? 'min(' . $custom . ', ' . $limit . ')'
+					: $limit;
+			}
+			$is_full = 'full-width' === $width;
+			$max_width = $is_full ? 'none' : ($custom ?: silver_responsive_container_width());
+			$values[$index] = 'max-width: ' . $max_width;
+			$minimum = 'custom' === $width ? silver_builder_css_value($custom_mins[$index], 'px') : '';
+			if ($minimum !== $previous_min) {
+				$min_values[$index] = $minimum ?: 'auto';
+				$previous_min = $minimum;
+			}
+			// The CSS controls the padding, including nested containers. Only
+			// switch its value when the responsive width crosses Full width.
+			if ($is_full !== $previous_full) {
+				$values[$index] .= '; --ux-container-width-padding: ' . ($is_full ? '0px' : 'var(--container-side-padding)');
+				$previous_full = $is_full;
 			}
 		}
 
@@ -317,6 +262,14 @@ function silver_ux_container_responsive_style($id, $atts)
 				return $declarations;
 			},
 		);
+		if ($min_values) {
+			// The selected minimum takes precedence over Item width's min-width reset.
+			$rules['custom_min_width'] = array(
+				'selector' => '&.ux-container',
+				'property' => 'min-width',
+				'values'   => $min_values,
+			);
+		}
 	}
 
 	$alignment_margins = array(
@@ -343,20 +296,6 @@ function silver_ux_container_responsive_style($id, $atts)
 		'values'    => $alignment_values,
 		'important' => false,
 		'map'       => $alignment_margins,
-	);
-
-	// No !important: the ID already beats the ux-container-v-equal class.
-	$rules['v_align'] = array(
-		'selector'       => '',
-		'only_overrides' => true,
-		'default'        => 'equal',
-		'important'      => false,
-		'map'            => array(
-			'top'    => '--ux-height: auto',
-			'equal'  => '--ux-height: 100%',
-			'middle' => '--ux-height: 100%',
-			'bottom' => '--ux-height: 100%',
-		),
 	);
 
 	return silver_responsive_style_tag($id, $atts, array_merge($rules, silver_ux_container_item_rules()));
@@ -553,7 +492,6 @@ function silver_ux_container_layout_style($id, $atts)
 	$aligns     = silver_responsive_filled($atts, 'align', 'stretch');
 	$gap_rows   = silver_responsive_filled($atts, 'gap_row', '');
 	$gap_cols   = silver_responsive_filled($atts, 'gap_column', '');
-	$aligned    = silver_ux_container_is_aligned($atts);
 
 	$align_map = array('stretch' => 'stretch', 'start' => 'flex-start', 'center' => 'center', 'end' => 'flex-end', 'baseline' => 'baseline');
 	$flex_justify = array('start' => 'flex-start', 'center' => 'center', 'end' => 'flex-end', 'stretch' => 'flex-start', 'between' => 'space-between', 'around' => 'space-around', 'evenly' => 'space-evenly');
@@ -586,7 +524,7 @@ function silver_ux_container_layout_style($id, $atts)
 		}
 
 		if ($layout !== 'flex' && $layout !== 'grid') {
-			// Block: the content is a column (.ux-container-aligned), Justify
+			// Block: the content is a flex column, Justify
 			// places it vertically, Align items horizontally.
 			$justify = isset($flex_justify[$justifies[$index]]) ? $flex_justify[$justifies[$index]] : 'flex-start';
 			$align   = isset($align_map[$aligns[$index]]) ? $align_map[$aligns[$index]] : 'stretch';
@@ -594,9 +532,7 @@ function silver_ux_container_layout_style($id, $atts)
 
 			if ($changed) {
 				// Block after a Flex / Grid screen: back to the default content box.
-				$values[$index] = $aligned
-					? 'display: flex; flex-direction: column; flex-wrap: nowrap; ' . $place . '; justify-items: normal; gap: normal; grid-template-columns: none; grid-template-rows: none'
-					: 'display: flow-root; gap: normal; grid-template-columns: none; grid-template-rows: none';
+				$values[$index] = 'display: flex; flex-direction: column; flex-wrap: nowrap; ' . $place . '; justify-items: normal; gap: normal; grid-template-columns: none; grid-template-rows: none';
 			} elseif ($block_set || 'flex-start' !== $justify || 'stretch' !== $align) {
 				// The class defaults (top, stretch) need no CSS until a screen differs.
 				$values[$index] = $place;
@@ -636,8 +572,7 @@ function silver_ux_container_layout_style($id, $atts)
 		return $declarations;
 	};
 
-	// No !important: the ID beats .ux-container-aligned > .ux-container-content.
-	return silver_responsive_style_tag($id, $atts, silver_ux_container_child_span_rules($atts) + array(
+	$rules = silver_ux_container_child_span_rules($atts) + array(
 		'layout' => array(
 			'selector'  => '> .ux-container-content',
 			'values'    => $values,
@@ -650,7 +585,32 @@ function silver_ux_container_layout_style($id, $atts)
 			'important' => false,
 			'callback'  => $identity,
 		),
-	));
+	);
+
+	foreach (array('column' => 'column_divided', 'row' => 'row_divided') as $axis => $option) {
+		$settings = silver_responsive_filled($atts, $option, 'false');
+		$states   = array();
+		$previous = false;
+		foreach ($layouts as $index => $layout) {
+			$enabled = ('flex' === $layout || 'grid' === $layout) && 'true' === $settings[$index];
+			if ($enabled !== $previous) {
+				$states[$index] = $enabled ? 'true' : 'false';
+				$previous = $enabled;
+			}
+		}
+		$rules[$option] = array(
+			'selector'  => '> .ux-container-content',
+			'values'    => $states,
+			'important' => false,
+			'map'       => array(
+				'true'  => $axis . '-rule: 1px solid rgba(128, 128, 128, .3); ' . $axis . '-rule-visibility-items: between',
+				'false' => $axis . '-rule: none',
+			),
+		);
+	}
+
+	// The ID overrides the default content layout in the stylesheet.
+	return silver_responsive_style_tag($id, $atts, $rules);
 }
 
 add_shortcode('ux_container', 'silver_render_ux_container_shortcode');

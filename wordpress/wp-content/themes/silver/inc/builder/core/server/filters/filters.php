@@ -190,15 +190,3 @@ add_filter( 'ux_builder_preprocess_array_options', function ( $options, $tag ) {
 
   return $options;
 }, 10, 2 );
-
-/**
- * Container: the removed Align Vertical / Align Horizontal options of old
- * content open as the Justify / Align items options that replaced them.
- */
-add_filter( 'ux_builder_preprocess_array_options', function ( $options, $tag ) {
-  if ( 0 === strpos( (string) $tag, 'ux_container' ) && function_exists( 'silver_ux_container_migrate_align' ) ) {
-    $options = silver_ux_container_migrate_align( $options );
-  }
-
-  return $options;
-}, 10, 2 );

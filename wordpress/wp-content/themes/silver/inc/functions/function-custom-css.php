@@ -32,6 +32,94 @@ function silver_sanitize_css_length( $value ) {
 	return preg_match( '/^\d+(\.\d+)?(px|%|rem|em|vw|ch)$/', $value ) ? $value : '';
 }
 
+/** Default values of the layout spacing CSS variables, in mobile-first order. */
+function silver_layout_spacing_defaults() {
+	return array(
+		'column-gap'        => array( '16px', '24px' ),
+		'row-gap'           => array( '16px', '24px' ),
+		'column-gap-small'  => '20px',
+		'row-gap-small'     => '20px',
+		'column-gap-xsmall' => '4px',
+		'row-gap-xsmall'    => '3px',
+		'column-gap-large'  => '60px',
+		'row-gap-large'     => '30px',
+		'container-padding' => 'var(--fs-column-gap)',
+		'margin'            => array( '20px', '30px' ),
+		'padding'           => array( '20px', '30px' ),
+		'gap'               => array( '20px', '30px' ),
+	);
+}
+
+/** Layout screen tiers shared by the Customizer and the generated CSS. */
+function silver_layout_spacing_screens() {
+	return array( 0 => '', 550 => '_wide', 850 => '_landscape', 1200 => '_desktop' );
+}
+
+/** Keep the old desktop setting at its original 850px breakpoint. */
+function silver_section_padding_settings() {
+	return array(
+		0    => 'section_padding_mobile',
+		550  => 'section_padding_tablet',
+		850  => 'section_padding',
+		1200 => 'section_padding_desktop',
+	);
+}
+
+function silver_layout_spacing_setting( $name, $suffix = '' ) {
+	return 'layout_' . str_replace( '-', '_', $name ) . $suffix;
+}
+
+function silver_sanitize_layout_spacing( $value ) {
+	if ( ! is_scalar( $value ) ) {
+		return '';
+	}
+	$value = silver_sanitize_css_length( $value );
+	return strpos( $value, '-' ) === 0 ? '' : $value;
+}
+
+function silver_get_layout_spacing_setting( $name, $suffix = '' ) {
+	return silver_sanitize_layout_spacing( get_theme_mod( silver_layout_spacing_setting( $name, $suffix ), '' ) );
+}
+
+/** Return CSS spacing declarations grouped by their minimum screen width. */
+function silver_get_layout_spacing() {
+	$spacing = silver_layout_spacing_defaults();
+	foreach ( $spacing as $name => $default ) {
+		$defaults = (array) $default;
+		$mobile   = silver_get_layout_spacing_setting( $name );
+		$portrait = silver_get_layout_spacing_setting( $name, '_wide' );
+		$base     = $mobile ?: $defaults[0];
+		$spacing[ $name ] = $base;
+		// Keep the built-in portrait value until the user sets either tier.
+		if ( $portrait || isset( $defaults[1] ) ) {
+			$spacing[ $name ] = array( $base, $portrait ?: ( $mobile ?: $defaults[1] ) );
+		}
+	}
+
+	// Keep the existing scalar and two-value input format for the filter.
+	$spacing = apply_filters( 'silver_layout_spacing', $spacing );
+	$screens = silver_layout_spacing_screens();
+	$rules   = array_fill_keys( array_keys( $screens ), array() );
+	foreach ( $spacing as $name => $values ) {
+		$values   = array_values( (array) $values );
+		$previous = null;
+		foreach ( $screens as $width => $suffix ) {
+			if ( 0 === $width ) {
+				$value = $values[0] ?? '';
+			} elseif ( 550 === $width ) {
+				$value = $values[1] ?? '';
+			} else {
+				$value = silver_get_layout_spacing_setting( $name, $suffix );
+			}
+			if ( '' !== $value && $value !== $previous ) {
+				$rules[ $width ][ $name ] = $value;
+				$previous = $value;
+			}
+		}
+	}
+	return $rules;
+}
+
 /* CUSTOM CSS */
 function silver_custom_css() {
 if ( ! function_exists( 'fs_color_channels' ) ) {
@@ -94,35 +182,7 @@ $fs_option_vars     = array_filter(
 // Layout spacing. Each entry is printed as the CSS variable --fs-{name}, which
 // the layout classes in assets/css/silver.css read: rows and columns (.row,
 // .col), .container, .section and the margin / padding / gap helpers.
-// A pair is mobile-first: the value for mobile and tablet portrait, then the
-// value from tablet landscape (850px) up.
-$fs_layout_spacing = apply_filters(
-	'silver_layout_spacing',
-	array(
-		'column-gap'        => array( '16px', '24px' ),
-		'row-gap'           => array( '16px', '24px' ),
-		'column-gap-small'  => '19.6px',
-		'row-gap-small'     => '19.6px',
-		'column-gap-xsmall' => '4px',
-		'row-gap-xsmall'    => '3px',
-		'column-gap-large'  => '60px',
-		'row-gap-large'     => '30px',
-		// The side space of the page equals the gap between columns (top-level
-		// rows match it in silver.css).
-		'container-padding' => 'var(--fs-column-gap)',
-		'section-padding'   => array( '20px', '30px' ),
-		'margin'            => array( '20px', '30px' ),
-		'padding'           => array( '20px', '30px' ),
-		'gap'               => array( '20px', '30px' ),
-	)
-);
-$fs_layout_spacing_portial = array();
-foreach ( $fs_layout_spacing as $name => $value ) {
-	if ( is_array( $value ) ) {
-		$fs_layout_spacing[ $name ]           = reset( $value );
-		$fs_layout_spacing_portial[ $name ] = end( $value );
-	}
-}
+$fs_layout_spacing = silver_get_layout_spacing();
 	
 ob_start();
 ?>
@@ -150,20 +210,21 @@ ob_start();
 <?php foreach ( $fs_option_vars as $name => $value ) : ?>
 	--fs-<?php echo esc_attr( $name ); ?>: <?php echo esc_attr( silver_css_var_value( $value ) ); ?>;
 <?php endforeach; ?>
-<?php foreach ( $fs_layout_spacing as $name => $value ) : ?>
+<?php foreach ( $fs_layout_spacing[0] as $name => $value ) : ?>
 	--fs-<?php echo esc_attr( $name ); ?>: <?php echo esc_attr( $value ); ?>;
 <?php endforeach; ?>
 }
 
-<?php if ( $fs_layout_spacing_portial ) : ?>
-@media (min-width: 550px) {
+<?php foreach ( $fs_layout_spacing as $width => $spacing ) : ?>
+<?php if ( ! $width || ! $spacing ) continue; ?>
+@media (min-width: <?php echo (int) $width; ?>px) {
 	:root {
-<?php foreach ( $fs_layout_spacing_portial as $name => $value ) : ?>
+<?php foreach ( $spacing as $name => $value ) : ?>
 		--fs-<?php echo esc_attr( $name ); ?>: <?php echo esc_attr( $value ); ?>;
 <?php endforeach; ?>
 	}
 }
-<?php endif; ?>
+<?php endforeach; ?>
 
 .tooltipster-base {
 	--tooltip-color: <?php echo esc_attr( get_theme_mod( 'tooltip_color', Silver_Default::TOOLTIP_COLOR ) ); ?>;
@@ -496,15 +557,31 @@ if ( '' !== $fs_breadcrumbs_bar_bg ) {
 	echo ':root{--sv-breadcrumbs-bar-bg:' . esc_html( $fs_breadcrumbs_bar_bg ) . ';}';
 }
 
-// Layout > Section padding (desktop / tablet / mobile): --sv-section-pad, the
-// top and bottom padding of .section (silver.css) and of the sections of the
-// theme templates (silver-modern.css). Mobile first.
-$fs_section_pad_mobile  = absint( get_theme_mod( 'section_padding_mobile', 32 ) );
-$fs_section_pad_tablet  = absint( get_theme_mod( 'section_padding_tablet', 32 ) );
-$fs_section_pad_desktop = absint( get_theme_mod( 'section_padding', 48 ) );
-echo ':root{--sv-section-pad:' . $fs_section_pad_mobile . 'px;}';
-echo '@media (min-width:550px){:root{--sv-section-pad:' . $fs_section_pad_tablet . 'px;}}';
-echo '@media (min-width:850px){:root{--sv-section-pad:' . $fs_section_pad_desktop . 'px;}}';
+// Use saved values from the former Layout spacing control until a Section
+// padding slider is saved for that screen. A reset slider inherits instead.
+$fs_section_defaults = array( 0 => '32px', 550 => '32px', 850 => '48px', 1200 => '48px' );
+$section_settings = silver_section_padding_settings();
+$has_section_override = false;
+$previous_section_padding = null;
+foreach ( silver_layout_spacing_screens() as $breakpoint => $suffix ) {
+	$padding = get_theme_mod( $section_settings[ $breakpoint ], null );
+	$value = null === $padding
+		? silver_get_layout_spacing_setting( 'section-padding', $suffix )
+		: silver_sanitize_layout_spacing( $padding );
+	if ( '' !== $value ) {
+		$has_section_override = true;
+	} elseif ( $has_section_override ) {
+		continue;
+	} else {
+		$value = $fs_section_defaults[ $breakpoint ];
+	}
+	if ( $value === $previous_section_padding ) {
+		continue;
+	}
+	$previous_section_padding = $value;
+	$css = ':root{--sv-section-pad:' . $value . ';--fs-section-padding:var(--sv-section-pad);}';
+	echo $breakpoint ? '@media (min-width:' . $breakpoint . 'px){' . $css . '}' : $css;
+}
 
 // Shop > Product Catalog > Category description background
 // (structure-wc-category-description.php).

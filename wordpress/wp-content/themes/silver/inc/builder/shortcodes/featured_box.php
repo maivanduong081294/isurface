@@ -66,6 +66,23 @@ add_ux_builder_shortcode( 'featured_box',
 					'right-center' => 'Right Center',
 				),
 			),
+			'box_align' => array(
+				'type'        => 'select',
+				'heading'     => __( 'Box Alignment', 'silver' ),
+				'description' => __( 'Center the whole icon and text group inside its column.', 'silver' ),
+				'default'     => '',
+				'options'     => array(
+					''       => __( 'Default', 'silver' ),
+					'center' => __( 'Center', 'silver' ),
+				),
+			),
+			'icon_gap' => array(
+				'type'        => 'textfield',
+				'heading'     => __( 'Icon Gap', 'silver' ),
+				'description' => __( 'Space between the icon and the text box. A number is in pixels.', 'silver' ),
+				'default'     => '',
+				'placeholder' => '1em',
+			),
 			'title'       => array(
 				'type'      => 'textfield',
 				'heading'   => 'Title',
@@ -73,6 +90,17 @@ add_ux_builder_shortcode( 'featured_box',
 				'on_change' => array(
 					'selector' => '.icon-box-title',
 					'content'  => '{{ value }}',
+				),
+			),
+			'title_color' => array(
+				'type'      => 'colorpicker',
+				'heading'   => __( 'Title Color', 'silver' ),
+				'format'    => 'rgb',
+				'position'  => 'bottom right',
+				'helpers'   => require( __DIR__ . '/helpers/colors-text.php' ),
+				'on_change' => array(
+					'selector' => '.icon-box-title',
+					'style'    => 'color: {{ value }}',
 				),
 			),
 			// HTML tag of the title / small title: only the meaning changes
@@ -100,6 +128,17 @@ add_ux_builder_shortcode( 'featured_box',
 				'on_change' => array(
 					'selector' => '.icon-box-title-small',
 					'content'  => '{{ value }}',
+				),
+			),
+			'title_small_color' => array(
+				'type'      => 'colorpicker',
+				'heading'   => __( 'Title Small Color', 'silver' ),
+				'format'    => 'rgb',
+				'position'  => 'bottom right',
+				'helpers'   => require( __DIR__ . '/helpers/colors-text.php' ),
+				'on_change' => array(
+					'selector' => '.icon-box-title-small',
+					'style'    => 'color: {{ value }}',
 				),
 			),
 			'title_small_tag' => array(
@@ -188,6 +227,7 @@ add_ux_builder_shortcode( 'featured_box',
 				'description' => __( 'Works for font icons and simple SVG icons' ),
 				'format'      => 'rgb',
 				'position'    => 'bottom right',
+				'helpers'     => require( __DIR__ . '/helpers/colors.php' ),
 				'on_change'   => array(
 					'selector' => '.icon-inner',
 					'style'    => 'color: {{ value }}',

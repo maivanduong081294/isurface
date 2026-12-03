@@ -135,52 +135,6 @@ Silver_Option::add_field( 'option', array(
 	],
 ) );
 
-// Default top and bottom padding of the sections (.section: the Section
-// element when its Padding is empty, and the sections of the product, product
-// category, post and blog pages), per screen. Printed as --sv-section-pad
-// (silver_custom_css()), mobile first.
-Silver_Option::add_field( 'option', array(
-	'type'        => 'slider',
-	'settings'    => 'section_padding',
-	'label'       => __( 'Section padding: desktop (px)', 'silver' ),
-	'description' => __( 'Top and bottom of the sections, from 850px. Sections with their own padding keep it.', 'silver' ),
-	'section'     => 'layout',
-	'default'     => 48,
-	'choices'     => array(
-		'min'  => 0,
-		'max'  => 200,
-		'step' => 1,
-	),
-) );
-
-Silver_Option::add_field( 'option', array(
-	'type'        => 'slider',
-	'settings'    => 'section_padding_tablet',
-	'label'       => __( 'Section padding: tablet (px)', 'silver' ),
-	'description' => __( 'From 550px to 849px.', 'silver' ),
-	'section'     => 'layout',
-	'default'     => 32,
-	'choices'     => array(
-		'min'  => 0,
-		'max'  => 200,
-		'step' => 1,
-	),
-) );
-
-Silver_Option::add_field( 'option', array(
-	'type'        => 'slider',
-	'settings'    => 'section_padding_mobile',
-	'label'       => __( 'Section padding: mobile (px)', 'silver' ),
-	'description' => __( 'Below 550px.', 'silver' ),
-	'section'     => 'layout',
-	'default'     => 32,
-	'choices'     => array(
-		'min'  => 0,
-		'max'  => 200,
-		'step' => 1,
-	),
-) );
-
 Silver_Option::add_field( 'option', array(
 	'type'        => 'radio-image',
 	'settings'     => 'content_color',
@@ -204,3 +158,81 @@ Silver_Option::add_field( 'option',  array(
 	'default'     => "",
 	'transport' => silver_customizer_transport(),
 ));
+
+$spacing_screen_labels = array(
+	0    => __( 'Mobile (below 550px)', 'silver' ),
+	550  => __( 'Tablet portrait (550–849px)', 'silver' ),
+	850  => __( 'Tablet landscape (850–1199px)', 'silver' ),
+	1200 => __( 'Desktop (1200px and wider)', 'silver' ),
+);
+
+$spacing_slider_choices = array( 'min' => -1, 'max' => 200, 'step' => 1, 'suffix' => 'px' );
+$spacing_inherit_note   = esc_html__( 'Reset or set the slider to −1 to inherit from a smaller screen or use the theme default. Set it to 0 for no spacing.', 'silver' );
+
+Silver_Option::add_field( '', array(
+	'type'     => 'custom',
+	'settings' => 'custom_title_section_padding',
+	'section'  => 'layout',
+	'default'  => '<div class="options-title-divider">' . esc_html__( 'Section padding', 'silver' ) . '</div><p>' . $spacing_inherit_note . '</p>',
+) );
+
+foreach ( silver_section_padding_settings() as $width => $setting ) {
+	Silver_Option::add_field( 'option', array(
+		'type'      => 'slider',
+		'settings'  => $setting,
+		'label'     => $spacing_screen_labels[ $width ],
+		'section'   => 'layout',
+		'default'   => -1,
+		'transport' => 'refresh',
+		'choices'   => $spacing_slider_choices,
+	) );
+}
+
+Silver_Option::add_field( '', array(
+	'type'     => 'custom',
+	'settings' => 'custom_title_layout_spacing',
+	'section'  => 'layout',
+	'default'  => '<div class="options-title-divider">' . esc_html__( 'Layout spacing', 'silver' ) . '</div><p>' . $spacing_inherit_note . '</p>',
+) );
+
+$spacing_labels = array(
+	'column-gap'        => __( 'Column gap', 'silver' ),
+	'row-gap'           => __( 'Row gap', 'silver' ),
+	'column-gap-small'  => __( 'Small column gap', 'silver' ),
+	'row-gap-small'     => __( 'Small row gap', 'silver' ),
+	'column-gap-xsmall' => __( 'Extra small column gap', 'silver' ),
+	'row-gap-xsmall'    => __( 'Extra small row gap', 'silver' ),
+	'column-gap-large'  => __( 'Large column gap', 'silver' ),
+	'row-gap-large'     => __( 'Large row gap', 'silver' ),
+	'container-padding' => __( 'Container side padding', 'silver' ),
+	'margin'            => __( 'Margin', 'silver' ),
+	'padding'           => __( 'Padding', 'silver' ),
+	'gap'               => __( 'Gap', 'silver' ),
+);
+
+foreach ( $spacing_labels as $name => $label ) {
+	Silver_Option::add_field( '', array(
+		'type'     => 'custom',
+		'settings' => 'custom_title_' . silver_layout_spacing_setting( $name ),
+		'section'  => 'layout',
+		'default'  => '<div class="options-title-divider">' . esc_html( $label ) . '</div>',
+	) );
+
+	foreach ( silver_layout_spacing_screens() as $width => $suffix ) {
+		$setting = silver_layout_spacing_setting( $name, $suffix );
+		// Show pixel values stored by the former text controls as slider numbers.
+		add_filter( 'theme_mod_' . $setting, static function ( $value ) {
+			return is_string( $value ) ? preg_replace( '/^(\d+(?:\.\d+)?)px$/i', '$1', $value ) : $value;
+		} );
+		Silver_Option::add_field( 'option', array(
+			'type'        => 'slider',
+			'settings'    => $setting,
+			'label'       => $spacing_screen_labels[ $width ],
+			'description' => 0 === $width && 'container-padding' === $name ? __( 'Uses the column gap when reset.', 'silver' ) : '',
+			'section'     => 'layout',
+			'default'     => -1,
+			'transport'   => 'refresh',
+			'choices'     => $spacing_slider_choices,
+		) );
+	}
+}

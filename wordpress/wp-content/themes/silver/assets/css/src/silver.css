@@ -15,7 +15,6 @@ p:last-child {
 }
 .ux-container > .ux-container-content {
   position: relative;
-  display: flow-root;
   min-height: 1px;
   z-index: 1;
 }
@@ -56,21 +55,16 @@ p:last-child {
 .ux-container > .ux-container-effect {
   z-index: 0;
 }
-/*
- * Container alignment (v_align / h_align).
- * .ux-container-aligned turns the container and its content into flex
- * columns; the alignment itself only comes from variables, so a breakpoint
- * (style tag of the shortcode) just changes the variables:
- *   --ux-v      justify-content of the content (vertical)
- *   --ux-h      align-items of the content (horizontal)
- *   --ux-height height of the container (100% = fill the parent, needed for
- *               the vertical alignment to have room)
- */
+/* Let the content fill the container even when its layout changes. */
+.ux-container,
 .ux-container-aligned {
   display: flex;
   flex-direction: column;
+}
+.ux-container-aligned {
   height: var(--ux-height, auto);
 }
+.ux-container > .ux-container-content,
 .ux-container-aligned > .ux-container-content {
   display: flex;
   flex: 1 1 auto;
@@ -868,9 +862,26 @@ body.framed {
   margin-right: auto;
   width: 100%;
 }
+.container,
+.ux-container-full {
+  --container-side-padding: var(--fs-container-padding);
+}
+.container .container,
+.container .ux-container-full {
+  --container-side-padding: 0px;
+}
 .container {
-  padding-left: var(--fs-container-padding);
-  padding-right: var(--fs-container-padding);
+  padding-inline: var(--container-side-padding);
+}
+.ux-container.container,
+.ux-container-full {
+  padding-inline: var(--ux-container-width-padding);
+}
+.ux-container.container {
+  --ux-container-width-padding: var(--container-side-padding);
+}
+.ux-container-full {
+  --ux-container-width-padding: 0px;
 }
 .container,
 .container-width,
