@@ -1,6 +1,6 @@
 <?php
 /**
- * Lean markup helpers: no empty wrappers, one <style> tag per shortcode tree.
+ * Markup wrappers and shortcode style collection.
  *
  * @package Silver
  */
@@ -32,7 +32,7 @@ function silver_action_wrapper( $hook, $class ) {
 }
 
 /**
- * Whether element styles are merged into one <style> tag per shortcode tree.
+ * Whether element styles are merged on the front end.
  *
  * Off in UX Builder: the editor re-renders a single element and needs its
  * styles next to it.
@@ -48,7 +48,7 @@ function silver_merge_inline_styles() {
 			&& ! ( function_exists( 'ux_builder_is_iframe' ) && ux_builder_is_iframe() );
 
 		/**
-		 * Filters whether element <style> tags are merged per shortcode tree.
+		 * Filters whether element styles are merged.
 		 *
 		 * @param bool $enabled
 		 */
@@ -67,6 +67,7 @@ function &silver_inline_style_state() {
 	static $state = array(
 		'depth' => 0,
 		'css'   => array(),
+		'page_css' => null,
 	);
 
 	return $state;
@@ -75,9 +76,8 @@ function &silver_inline_style_state() {
 /**
  * Wrap element CSS in a <style> tag, or collect it while a shortcode renders.
  *
- * Collected CSS is printed once, in a single <style> tag right before the
- * outermost shortcode (see silver_inline_style_flush()). The rules are scoped
- * to element IDs, so merging them does not change which rule wins.
+ * Completed shortcode trees contribute their CSS to the page when rendering
+ * a full document. Standalone shortcode output carries its own styles.
  *
  * @param string $css CSS without the <style> tag.
  * @return string The <style> tag, or '' when the CSS was collected.
@@ -116,8 +116,7 @@ function silver_inline_style_enter( $return ) {
 add_filter( 'pre_do_shortcode_tag', 'silver_inline_style_enter', PHP_INT_MAX );
 
 /**
- * When the outermost shortcode is done, print the CSS collected inside it in
- * one <style> tag before its output.
+ * Move a completed shortcode tree's rules into the page or fragment.
  *
  * @param string $output Shortcode output.
  * @return string
@@ -130,13 +129,42 @@ function silver_inline_style_flush( $output ) {
 	}
 
 	if ( 0 === $state['depth'] && $state['css'] ) {
-		$output       = '<style>' . implode( '', $state['css'] ) . '</style>' . $output;
+		$css = implode( '', $state['css'] );
+		if ( null !== $state['page_css'] ) {
+			$state['page_css'][] = $css;
+		} else {
+			$output = '<style>' . $css . '</style>' . $output;
+		}
 		$state['css'] = array();
 	}
 
 	return $output;
 }
 add_filter( 'do_shortcode_tag', 'silver_inline_style_flush', PHP_INT_MAX );
+
+/**
+ * Buffer from the end of wp_head so CSS generated later, even by the footer,
+ * can be printed at this exact position without rendering shortcodes twice.
+ */
+function silver_start_page_styles() {
+	if ( ! silver_merge_inline_styles() || wp_doing_ajax() || wp_is_json_request() || is_feed() ) {
+		return;
+	}
+
+	$state = &silver_inline_style_state();
+	if ( null !== $state['page_css'] ) {
+		return;
+	}
+
+	$state['page_css'] = array();
+	ob_start( static function ( $html ) use ( &$state ) {
+		// If another component flushes early, later trees carry their own CSS.
+		$css = $state['page_css'];
+		$state['page_css'] = null;
+		return $css ? '<style id="silver-shortcode-css">' . implode( "\n", $css ) . '</style>' . $html : $html;
+	} );
+}
+add_action( 'wp_head', 'silver_start_page_styles', PHP_INT_MAX );
 
 /**
  * Close every open shortcode level and return the collected CSS as a <style>

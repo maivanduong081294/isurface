@@ -32,7 +32,7 @@ add_filter( 'body_class', function ( $classes ) {
  * @return string
  */
 add_filter( 'post_content', function ( $content, $post_id, $context ) {
-  if ( array_key_exists( 'edit_post_id', $_GET ) && intval( $_GET['edit_post_id'] ) == $post_id && current_user_can( 'edit_post', $post_id ) ) {
+  if ( array_key_exists( 'edit_post_id', $_GET ) && intval( $_GET['edit_post_id'] ) == $post_id && current_user_can( 'edit_post', $post_id ) && apply_filters( 'ux_builder_can_edit_post', true, get_post( $post_id ) ) ) {
     return '<post-wrapper></post-wrapper>';
   }
   return $content;
@@ -69,7 +69,7 @@ add_filter( 'get_post_metadata', function ( $value, $object_id, $meta_key, $sing
 
   $in_cap_check = true;
   try {
-    $can_edit = current_user_can( 'edit_post', $post_id );
+    $can_edit = current_user_can( 'edit_post', $post_id ) && apply_filters( 'ux_builder_can_edit_post', true, get_post( $post_id ) );
   } finally {
     $in_cap_check = false;
   }
@@ -98,7 +98,7 @@ add_action( 'the_posts', function ( $posts, $query ) {
     }
   }
     // Check if this post is beeing edited in builder.
-  if ( count( $posts ) == 1 && isset( $_GET['post_id'] ) && $posts[0]->ID == intval( $_GET['post_id'] ) ) {
+  if ( count( $posts ) == 1 && isset( $_GET['post_id'] ) && $posts[0]->ID == intval( $_GET['post_id'] ) && apply_filters( 'ux_builder_can_edit_post', true, $posts[0] ) ) {
     // Change post content to an Angular component.
     $posts[0]->post_content = '<post-wrapper></post-wrapper>';
     // Wrap post excerpt to let the excerpt option change its content when changed.

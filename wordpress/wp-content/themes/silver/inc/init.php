@@ -251,6 +251,7 @@ if (is_woocommerce_activated() ) { require get_template_directory() . '/inc/widg
  * Custom Theme Post Types
  */
 require get_template_directory() . '/inc/post-types/post-type-ux-blocks.php';
+require get_template_directory() . '/inc/post-types/content-types.php';
 
 if(is_portfolio_activated()){
   require get_template_directory() . '/inc/post-types/post-type-ux-portfolio.php';

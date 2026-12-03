@@ -10,7 +10,7 @@ class DoShortcode {
 
 	define( 'UX_BUILDER_DOING_AJAX', true );
 
-    if ( ! wp_verify_nonce( $nonce, 'ux-builder-' . $post_id ) ) {
+    if ( ! wp_verify_nonce( $nonce, 'ux-builder-' . $post_id ) || ( $post_id && ! apply_filters( 'ux_builder_can_edit_post', true, get_post( $post_id ) ) ) ) {
       echo '<div class="uxb-error">';
       echo __( 'Sorry, an error occurred while rendering this element.', 'silver' );
       echo '</div>';

@@ -67,6 +67,30 @@ require_once __DIR__ . '/shortcodes/ux_readmore.php';
 require_once __DIR__ . '/shortcodes/ux_terms.php';
 require_once __DIR__ . '/shortcodes/ux_stack_spacer.php';
 
+foreach ( array(
+	'ux_content_taxonomy_posts'  => __( 'Bài theo danh mục', 'silver' ),
+	'ux_content_post_type_posts' => __( 'Bài theo archive CPT', 'silver' ),
+) as $archive_tag => $archive_name ) {
+	add_ux_builder_shortcode( $archive_tag, array(
+		'name'      => $archive_name,
+		'category'  => __( 'Content', 'silver' ),
+		'thumbnail' => silver_ux_builder_thumbnail( 'blog_posts' ),
+		'wrap'      => false,
+		'options'   => array(
+			'show_title' => array(
+				'type'    => 'checkbox',
+				'heading' => __( 'Hiện tiêu đề trang danh sách', 'silver' ),
+				'default' => 'true',
+			),
+			'show_description' => array(
+				'type'    => 'checkbox',
+				'heading' => __( 'Hiện mô tả trang danh sách', 'silver' ),
+				'default' => 'true',
+			),
+		),
+	) );
+}
+
 if ( get_theme_mod( 'fl_portfolio', 1 ) ) {
 	require_once __DIR__ . '/shortcodes/ux_portfolio.php';
 }

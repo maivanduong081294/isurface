@@ -87,8 +87,8 @@ class Application {
       ) );
     } );
 
-    // Stop here if user cannot edit post.
-    if ( ! current_user_can( 'edit_post', $this->container->resolve( 'editing-post' )->post()->ID )) {
+    $post = $this->container->resolve( 'editing-post' )->post();
+    if ( ! current_user_can( 'edit_post', $post->ID ) || ! apply_filters( 'ux_builder_can_edit_post', true, $post ) ) {
       wp_die( __( 'Sorry, you are not allowed to edit this item.', 'wordpress' ) );
     }
 
