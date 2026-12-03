@@ -167,6 +167,7 @@ function silver_ux_banner( $atts, $content = null ){
      <?php if($loading) echo '<div class="loading-spin dark centered"></div>'; ?>
      <div class="banner-inner fill">
         <div class="banner-bg fill" <?php echo $parallax; ?>>
+            <?php $bg_srcset = true; // The banner image covers the banner: srcset with sizes="100vw". ?>
             <?php require __DIR__ . '/commons/background-image.php'; ?>
             <?php require( __DIR__ . '/commons/video.php' ) ;?>
             <?php if(silver_responsive_values($atts, 'bg_overlay')) echo '<div class="overlay"></div>' ?>
@@ -178,7 +179,7 @@ function silver_ux_banner( $atts, $content = null ){
             <?php if ( $start_link ) { echo $start_link; ?><div class="fill banner-link"></div><?php echo $end_link; } ?>
             <?php
             // Get Layers
-            if (!get_theme_mod('flatsome_fallback', 1) || (has_shortcode( $content, 'text_box' ) || has_shortcode( $content, 'ux_hotspot' ) || has_shortcode( $content, 'ux_image' ))) {
+            if (!get_theme_mod('flatsome_fallback', 1) || (has_shortcode( $content, 'text_box' ) || has_shortcode( $content, 'ux_hotspot' ) || has_shortcode( $content, 'ux_image' ) || has_shortcode( $content, 'ux_container' ))) {
               echo do_shortcode( $content );
             } else {
               $x = '50'; $y = '50';

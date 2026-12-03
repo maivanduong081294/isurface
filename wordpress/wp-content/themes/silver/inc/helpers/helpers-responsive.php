@@ -202,8 +202,6 @@ function silver_responsive_any_overrides($atts, $names)
 function silver_responsive_container_width($row_style = '')
 {
 	$site_width = (int) get_theme_mod('site_width');
-	$offsets    = array('' => 30, 'collapse' => 60, 'small' => 37.5, 'large' => 0);
-	$offset     = isset($offsets[$row_style]) ? $offsets[$row_style] : 30;
 
 	if (! $site_width) {
 		// Defaults from assets/css/silver.css.
@@ -211,18 +209,26 @@ function silver_responsive_container_width($row_style = '')
 		return (isset($defaults[$row_style]) ? $defaults[$row_style] : 1080) . 'px';
 	}
 
-	return ($site_width - $offset) . 'px';
+	// Same as the Site Width CSS of function-custom-css.php: the site width is
+	// the content width, a collapsed row has no side space. A large row only
+	// gets its wider box from 1200px (CSS there), so it shares the default one.
+	return 'collapse' === $row_style ? 'var(--fs-site-width)' : 'var(--fs-container-width)';
 }
 
 /**
  * Background <img> for a background image option (bg + bg_size).
  *
- * @param mixed  $bg    Attachment ID or URL.
- * @param string $size  Image size.
- * @param array  $attrs Extra attributes.
+ * Without srcset by default. With $srcset the browser picks the file that
+ * fits the screen among the sizes of the image (sizes="100vw": the image
+ * covers a box as wide as the screen at most, e.g. a banner).
+ *
+ * @param mixed  $bg     Attachment ID or URL.
+ * @param string $size   Image size (the src, and the fallback without srcset).
+ * @param array  $attrs  Extra attributes.
+ * @param bool   $srcset Print srcset / sizes.
  * @return string
  */
-function silver_responsive_background_image($bg, $size, $attrs = array())
+function silver_responsive_background_image($bg, $size, $attrs = array(), $srcset = false)
 {
 	if (empty($bg)) return '';
 
@@ -231,6 +237,10 @@ function silver_responsive_background_image($bg, $size, $attrs = array())
 
 	if ($image_id) {
 		$attrs['class'] = "bg attachment-{$size} size-{$size}" . $extra_class;
+		if ($srcset) {
+			$attrs['sizes'] = '100vw';
+			return wp_get_attachment_image($image_id, $size, false, $attrs);
+		}
 		return silver_get_attachment_image_no_srcset($image_id, $size, false, $attrs);
 	}
 
@@ -283,10 +293,11 @@ function silver_responsive_background_is_responsive($atts)
  * and size; CSS shows the right one. Hidden images are lazy loaded so the
  * browser does not download them.
  *
- * @param array $atts Parsed shortcode attributes.
+ * @param array $atts   Parsed shortcode attributes.
+ * @param bool  $srcset Print srcset / sizes (silver_responsive_background_image()).
  * @return string
  */
-function silver_responsive_background_images($atts)
+function silver_responsive_background_images($atts, $srcset = false)
 {
 	$images = silver_responsive_background_values($atts);
 	$sizes  = silver_responsive_filled($atts, 'bg_size', ! empty($atts['bg_size']) ? $atts['bg_size'] : 'large');
@@ -304,7 +315,7 @@ function silver_responsive_background_images($atts)
 	}
 
 	if (count($groups) === 1) {
-		return silver_responsive_background_image($groups[0]['bg'], $groups[0]['size']);
+		return silver_responsive_background_image($groups[0]['bg'], $groups[0]['size'], array(), $srcset);
 	}
 
 	$breakpoints = array_values(get_ux_builder_breakpoints());
@@ -321,7 +332,7 @@ function silver_responsive_background_images($atts)
 		$attrs = array('class' => $class);
 		if ($group['from'] > 0) $attrs['loading'] = 'lazy';
 
-		$html .= silver_responsive_background_image($group['bg'], $group['size'], $attrs);
+		$html .= silver_responsive_background_image($group['bg'], $group['size'], $attrs, $srcset);
 
 		$media = array();
 		if ($group['from'] > 0) $media[] = '(min-width:' . (int) $breakpoints[$group['from'] - 1]['width'] . 'px)';

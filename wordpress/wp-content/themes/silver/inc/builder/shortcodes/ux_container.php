@@ -46,31 +46,186 @@ add_ux_builder_shortcode('ux_container', array(
 			'default' => 'full-width',
 			'options' => array('container' => 'Container', 'full-width' => 'Full width'),
 		),
-		// Every choice has an explicit value: an empty value at a larger
-		// breakpoint means "inherit" in UX Builder.
-		'v_align' => array(
-			'type' => 'radio-buttons',
-			'heading' => __('Align Vertical', 'silver'),
-			'full_width' => true,
-			'responsive' => true,
-			'default' => 'equal',
+		// Layout of the content (the direct children of the container):
+		// shortcodes/ux_container.php → silver_ux_container_layout_style().
+		'layout_options' => array(
+			'type' => 'group',
+			'heading' => __('Layout', 'silver'),
 			'options' => array(
-				'top' => array('title' => 'Top'),
-				'equal' => array('title' => 'Equal'),
-				'middle' => array('title' => 'Middle'),
-				'bottom' => array('title' => 'Bottom'),
+				'layout' => array(
+					'type' => 'radio-buttons',
+					'heading' => __('Display', 'silver'),
+					'full_width' => true,
+					'responsive' => true,
+					'default' => 'block',
+					'options' => array(
+						'block' => array('title' => 'Block'),
+						'flex' => array('title' => 'Flex'),
+						'grid' => array('title' => 'Grid'),
+					),
+				),
+				'grid_columns' => array(
+					'type' => 'textfield',
+					'heading' => __('Columns', 'silver'),
+					'placeholder' => '3 hoặc 1fr 2fr',
+					'responsive' => true,
+					'conditions' => 'layout === "grid"',
+					'default' => '',
+				),
+				'grid_rows' => array(
+					'type' => 'textfield',
+					'heading' => __('Rows', 'silver'),
+					'placeholder' => 'Trống = tự động',
+					'responsive' => true,
+					'conditions' => 'layout === "grid"',
+					'default' => '',
+				),
+				// Spans of the direct children in order (any element), see
+				// silver_ux_container_child_span_rules().
+				'item_spans_mode' => array(
+					'type' => 'radio-buttons',
+					'heading' => __('Item spans', 'silver'),
+					'conditions' => 'layout === "grid"',
+					'default' => 'loop',
+					'options' => array(
+						'loop' => array('title' => 'Loop'),
+						'number' => array('title' => 'Number'),
+					),
+				),
+				'item_col_spans' => array(
+					'type' => 'textfield',
+					'heading' => __('Item column spans', 'silver'),
+					'placeholder' => '1, 2, full',
+					'responsive' => true,
+					'conditions' => 'layout === "grid"',
+					'default' => '',
+				),
+				'item_row_spans' => array(
+					'type' => 'textfield',
+					'heading' => __('Item row spans', 'silver'),
+					'placeholder' => '2, 1',
+					'responsive' => true,
+					'conditions' => 'layout === "grid"',
+					'default' => '',
+				),
+				'direction' => array(
+					'type' => 'select',
+					'heading' => __('Direction', 'silver'),
+					'responsive' => true,
+					'conditions' => 'layout === "flex"',
+					'default' => 'row',
+					'options' => array(
+						'row' => 'Row',
+						'column' => 'Column',
+						'row-reverse' => 'Row reverse',
+						'column-reverse' => 'Column reverse',
+					),
+				),
+				'wrap' => array(
+					'type' => 'radio-buttons',
+					'heading' => __('Wrap', 'silver'),
+					'responsive' => true,
+					'conditions' => 'layout === "flex"',
+					'default' => 'wrap',
+					'options' => array(
+						'wrap' => array('title' => 'Wrap'),
+						'nowrap' => array('title' => 'No wrap'),
+					),
+				),
+				'justify' => array(
+					'type' => 'select',
+					'heading' => __('Justify', 'silver'),
+					'responsive' => true,
+					'default' => 'stretch',
+					'options' => array(
+						'stretch' => 'Stretch',
+						'start' => 'Start',
+						'center' => 'Center',
+						'end' => 'End',
+						'between' => 'Space between',
+						'around' => 'Space around',
+						'evenly' => 'Space evenly',
+					),
+				),
+				'align' => array(
+					'type' => 'select',
+					'heading' => __('Align items', 'silver'),
+					'responsive' => true,
+					'default' => 'stretch',
+					'options' => array(
+						'stretch' => 'Stretch',
+						'start' => 'Start',
+						'center' => 'Center',
+						'end' => 'End',
+						'baseline' => 'Baseline',
+					),
+				),
+				'gap_row' => array(
+					'type' => 'textfield',
+					'heading' => __('Row gap', 'silver'),
+					'placeholder' => 'px, rem...',
+					'responsive' => true,
+					'conditions' => 'layout === "flex" || layout === "grid"',
+					'default' => '',
+				),
+				'gap_column' => array(
+					'type' => 'textfield',
+					'heading' => __('Column gap', 'silver'),
+					'placeholder' => 'px, rem...',
+					'responsive' => true,
+					'conditions' => 'layout === "flex" || layout === "grid"',
+					'default' => '',
+				),
 			),
 		),
-		'h_align' => array(
-			'type' => 'radio-buttons',
-			'heading' => __('Align Horizontal', 'silver'),
-			'full_width' => true,
-			'responsive' => true,
-			'default' => 'left',
+		// This container as an item of a parent container set to Flex / Grid
+		// (shortcodes/ux_container.php → silver_ux_container_responsive_style()).
+		// Empty = nothing printed.
+		'item_options' => array(
+			'type' => 'group',
+			'heading' => __('Item (trong Flex/Grid)', 'silver'),
 			'options' => array(
-				'left' => array('title' => 'Left'),
-				'center' => array('title' => 'Center'),
-				'right' => array('title' => 'Right'),
+				'item_col_span' => array(
+					'type' => 'textfield',
+					'heading' => __('Column span', 'silver'),
+					'placeholder' => 'Grid: 2 hoặc full',
+					'responsive' => true,
+					'default' => '',
+				),
+				'item_row_span' => array(
+					'type' => 'textfield',
+					'heading' => __('Row span', 'silver'),
+					'placeholder' => 'Grid: 2',
+					'responsive' => true,
+					'default' => '',
+				),
+				'item_width' => array(
+					'type' => 'textfield',
+					'heading' => __('Width', 'silver'),
+					'placeholder' => 'Flex: 33.33, 300px, calc(50% - 10px)',
+					'responsive' => true,
+					'default' => '',
+				),
+				'item_order' => array(
+					'type' => 'textfield',
+					'heading' => __('Order', 'silver'),
+					'placeholder' => '-1, 1, 2...',
+					'responsive' => true,
+					'default' => '',
+				),
+				'item_align' => array(
+					'type' => 'select',
+					'heading' => __('Align self', 'silver'),
+					'responsive' => true,
+					'default' => '',
+					'options' => array(
+						'' => 'Theo container cha',
+						'stretch' => 'Stretch',
+						'start' => 'Start',
+						'center' => 'Center',
+						'end' => 'End',
+					),
+				),
 			),
 		),
 		'padding' => array(

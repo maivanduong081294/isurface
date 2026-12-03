@@ -199,12 +199,23 @@ if ( get_theme_mod( 'body_bg' ) ) echo 'html{background-color:' . get_theme_mod(
 
 /* Site Width */
 
+// Site width = the content width: the .col-inner of a full-width column
+// (large-12) in any row variant. Each box adds the side space it keeps
+// inside its max-width (box-sizing: border-box), and the vars follow the
+// column gap per breakpoint:
+// - .container / .row / .row-small: + container padding on each side (the
+//   container's padding, or a row's padding plus its columns' half gap).
+// - .row-collapse: no padding, no column padding, so nothing is added.
+// - .row-large (>= 1200px): no row padding, columns padded by half the large
+//   gap, so the large gap is added.
 if(get_theme_mod('site_width')) {
 $site_width = intval(get_theme_mod('site_width')); ?>
-.container-width, .full-width .ubermenu-nav, .container, .row{max-width: <?php echo $site_width - 30; ?>px}
-.row.row-collapse{max-width: <?php echo $site_width - 60; ?>px}
-.row.row-small{max-width: <?php echo $site_width - 37.5; ?>px}
-.row.row-large{max-width: <?php echo $site_width; ?>px}
+:root{--fs-site-width: <?php echo $site_width; ?>px; --fs-container-width: calc(var(--fs-site-width) + 2 * var(--fs-container-padding))}
+.container-width, .full-width .ubermenu-nav, .container, .row, .row.row-small, .row.row-large{max-width: var(--fs-container-width)}
+.row.row-collapse{max-width: var(--fs-site-width)}
+@media screen and (min-width: <?php echo $medium_screen; ?>){
+.row.row-large{max-width: calc(var(--fs-site-width) + var(--fs-column-gap-large))}
+}
 <?php } ?>
 
 <?php if(get_theme_mod('body_layout') !== 'full-width' && get_theme_mod('site_width_boxed')){ ?>

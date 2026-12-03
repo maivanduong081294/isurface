@@ -52,7 +52,8 @@ add_filter( 'ux_builder_preprocess_array_content', function (  $content, $tag, $
   if ( $tag == 'ux_banner' &&
     ( ! has_shortcode( $content, 'text_box' ) &&
       ! has_shortcode( $content, 'ux_hotspot' ) &&
-      ! has_shortcode( $content, 'ux_image' ) ) ) {
+      ! has_shortcode( $content, 'ux_image' ) &&
+      ! has_shortcode( $content, 'ux_container' ) ) ) {
     // Get options
     extract( wp_parse_args( $options, array(
       'padding' => '',
@@ -185,6 +186,18 @@ add_filter( 'ux_builder_preprocess_array_options', function ( $options, $tag ) {
 
       $options['cat'] = implode(',', $cat_id);
     }
+  }
+
+  return $options;
+}, 10, 2 );
+
+/**
+ * Container: the removed Align Vertical / Align Horizontal options of old
+ * content open as the Justify / Align items options that replaced them.
+ */
+add_filter( 'ux_builder_preprocess_array_options', function ( $options, $tag ) {
+  if ( 0 === strpos( (string) $tag, 'ux_container' ) && function_exists( 'silver_ux_container_migrate_align' ) ) {
+    $options = silver_ux_container_migrate_align( $options );
   }
 
   return $options;

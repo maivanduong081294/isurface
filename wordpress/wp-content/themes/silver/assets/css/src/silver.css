@@ -2925,6 +2925,17 @@ li.hide-title > a {
 .banner-layers > * {
   position: absolute !important;
 }
+/* A Container in a banner covers the whole layer area, so its vertical /
+   horizontal align options place the content inside the banner. A "Container"
+   width one is centered by its auto margins; inside a banner that already has
+   the container width, the banner's padding is the only side space. */
+.banner-layers > .ux-container {
+  inset: 0;
+}
+.banner-layers.container > .ux-container.container {
+  padding-left: 0;
+  padding-right: 0;
+}
 .dark .banner a {
   color: #fff;
 }
@@ -3918,8 +3929,11 @@ input.wpcf7-not-valid {
   padding-left: 3% !important;
   padding-right: 3% !important;
 }
+/* Block: inline, the image sat on the text baseline and the box got the
+   descender space below it (an 18px icon in a 20px box). */
 .icon-box-img img,
 .icon-box-img svg {
+  display: block;
   width: 100%;
 }
 .icon-box-img svg {
@@ -3935,6 +3949,18 @@ input.wpcf7-not-valid {
 .icon-box:hover .has-icon-bg svg,
 .icon-box:hover .has-icon-bg svg path {
   fill: #fff;
+}
+/* Outline SVG icons (fill="none", drawn with stroke): no fill, paths without
+   a fill of their own inherit it. After the hover rule above (same
+   specificity) so they stay unfilled on hover too. */
+.icon-box-img svg[fill="none"] {
+  fill: none;
+}
+.icon-box-img svg[fill="none"] path:not([fill]) {
+  fill: inherit;
+}
+.icon-box-img {
+  line-height: 1;
 }
 .has-icon-bg .icon {
   height: 0;
