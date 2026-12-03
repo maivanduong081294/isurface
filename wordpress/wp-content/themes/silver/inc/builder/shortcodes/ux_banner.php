@@ -139,6 +139,18 @@ add_ux_builder_shortcode( 'ux_banner', array(
           'step' => 1,
           'helpers' => require( __DIR__ . '/helpers/heights.php' ),
         ),
+        // The banner never gets lower than this (e.g. a 16:9 banner on
+        // mobile). A bare number = px.
+        'min_height' => array(
+          'type' => 'scrubfield',
+          'responsive' => true,
+          'heading' => __('Min height'),
+          'default' => '',
+          'placeholder' => __('None'),
+          'min' => 0,
+          'max' => 1000,
+          'step' => 1,
+        ),
       ),
     ),
     'slide_options' =>  require( __DIR__ . '/commons/slide.php' ),

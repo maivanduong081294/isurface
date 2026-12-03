@@ -9,6 +9,9 @@ p:last-child {
 }
 .ux-container-full {
   max-width: none;
+  /* Centered when a larger screen switches it to Custom width. */
+  margin-left: auto;
+  margin-right: auto;
 }
 .ux-container > .ux-container-content {
   position: relative;
@@ -2925,16 +2928,11 @@ li.hide-title > a {
 .banner-layers > * {
   position: absolute !important;
 }
-/* A Container in a banner covers the whole layer area, so its vertical /
-   horizontal align options place the content inside the banner. A "Container"
-   width one is centered by its auto margins; inside a banner that already has
-   the container width, the banner's padding is the only side space. */
+/* A Container in a banner covers the whole layer area, so its Justify /
+   Align items options place the content inside the banner. Its Width option
+   sets the side space ("Container": centered by its auto margins). */
 .banner-layers > .ux-container {
   inset: 0;
-}
-.banner-layers.container > .ux-container.container {
-  padding-left: 0;
-  padding-right: 0;
 }
 .dark .banner a {
   color: #fff;

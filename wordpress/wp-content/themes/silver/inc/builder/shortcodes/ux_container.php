@@ -44,7 +44,28 @@ add_ux_builder_shortcode('ux_container', array(
 			'heading' => __('Width', 'silver'),
 			'responsive' => true,
 			'default' => 'full-width',
-			'options' => array('container' => 'Container', 'full-width' => 'Full width'),
+			'options' => array('container' => 'Container', 'full-width' => 'Full width', 'custom' => 'Custom'),
+		),
+		// Max width of a "Custom" container. A bare number = px.
+		'custom_width' => array(
+			'type' => 'scrubfield',
+			'heading' => __('Custom width', 'silver'),
+			'conditions' => 'width === "custom"',
+			'responsive' => true,
+			'default' => '',
+			'placeholder' => '800px',
+		),
+		'custom_width_align' => array(
+			'type' => 'select',
+			'heading' => __('Container alignment', 'silver'),
+			'conditions' => 'width === "custom"',
+			'responsive' => true,
+			'default' => 'center',
+			'options' => array(
+				'left' => __('Left', 'silver'),
+				'center' => __('Center', 'silver'),
+				'right' => __('Right', 'silver'),
+			),
 		),
 		// Layout of the content (the direct children of the container):
 		// shortcodes/ux_container.php → silver_ux_container_layout_style().

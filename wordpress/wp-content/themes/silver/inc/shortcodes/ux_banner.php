@@ -14,7 +14,7 @@ function silver_ux_banner( $atts, $content = null ){
 		'height'             => '',
 		'height__sm'         => '',
 		'height__md'         => '',
-		'container_width'    => '',
+		'min_height'         => '',
 		'mob_height'         => '', // Deprecated.
 		'tablet_height'      => '', // Deprecated.
 		// Background.
@@ -175,7 +175,7 @@ function silver_ux_banner( $atts, $content = null ){
             <?php if($effect) echo '<div class="effect-' . esc_attr( $effect ) . ' bg-effect fill no-click"></div>'; ?>
         </div>
 		<?php require __DIR__ . '/commons/shape-divider.php'; ?>
-        <div class="banner-layers <?php if($container_width !== 'full-width') echo 'container'; ?>">
+        <div class="banner-layers">
             <?php if ( $start_link ) { echo $start_link; ?><div class="fill banner-link"></div><?php echo $end_link; } ?>
             <?php
             // Get Layers
@@ -220,11 +220,8 @@ function silver_ux_banner( $atts, $content = null ){
       <?php } ?>
       <?php
         // Get custom CSS
+        // Height: silver_ux_banner_height_css() (aspect-ratio / height).
         $args = array(
-          'height' => array(
-            'selector' => '',
-            'property' => 'padding-top',
-          ),
           'bg_overlay' => array(
             'selector' => '.overlay',
             'property' => 'background-color',
@@ -275,6 +272,22 @@ function silver_ux_banner( $atts, $content = null ){
 		  ) );
 	  }
         echo ux_builder_element_style_tag($_id, $args, $atts);
+        echo silver_responsive_style_tag($_id, $atts, array(
+          'height' => array(
+            'selector'  => '',
+            'important' => false,
+            'callback'  => 'silver_ux_banner_height_css',
+          ),
+          // A bare number = px. Beats the 550px of .is-full-height.
+          'min_height' => array(
+            'selector'  => '',
+            'important' => false,
+            'callback'  => static function ( $value ) {
+              $min_height = silver_builder_css_value( $value, 'px' );
+              return '' !== $min_height ? 'min-height: ' . $min_height : '';
+            },
+          ),
+        ));
       ?>
   </div>
 
@@ -282,5 +295,32 @@ function silver_ux_banner( $atts, $content = null ){
   $content = ob_get_contents();
   ob_end_clean();
   return $content;
+}
+
+/**
+ * Banner height option as CSS (was padding-top):
+ * - a percentage (16:9 = 56.25%, 1:1 = 99.99%...): the ratio of the banner,
+ *   aspect-ratio: 100 / 56.25;
+ * - 100% (Full): the screen height (with the is-full-height class);
+ * - a length (500px, 60vh, 30rem; a bare number = px): a fixed height.
+ * The other property is reset, so a breakpoint can switch between them.
+ *
+ * @param string $value Height option value of one breakpoint.
+ * @return string Declarations.
+ */
+function silver_ux_banner_height_css( $value ) {
+  $value = trim( (string) $value );
+
+  if ( '100%' === $value ) {
+    return 'aspect-ratio: auto; height: 100vh';
+  }
+
+  if ( preg_match( '/^(\d+(?:\.\d+)?)%$/', $value, $match ) && (float) $match[1] > 0 ) {
+    return 'height: auto; aspect-ratio: 100 / ' . (float) $match[1];
+  }
+
+  $height = silver_builder_css_value( $value, 'px' );
+
+  return '' !== $height ? 'aspect-ratio: auto; height: ' . $height : '';
 }
 add_shortcode('ux_banner', 'silver_ux_banner');

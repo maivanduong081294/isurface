@@ -1,7 +1,11 @@
 <div id="{{:: shortcode.$id }}" role="banner" class="banner has-hover bg-{{ shortcode.options.hover }} bg-{{ shortcode.options.hoverAlt }} slide-{{ shortcode.options.slideEffect }} {{ shortcode.options.class }} {{ shortcode.options.visibility }}"
   ng-class="{'has-slide-effect' : shortcode.options.slideEffect,
              'has-parallax' :  shortcode.options.parallax, 'uxb-sticky-banner' : shortcode.options.sticky}"
-  ng-style="{'padding-top' : (shortcode.options.height | heightCheck), 'background-color' : shortcode.options.bgColor}">
+  ng-style="{
+    'aspect-ratio' : ((shortcode.options.height + '').indexOf('%') > -1 && shortcode.options.height !== '100%') ? '100 / ' + (shortcode.options.height + '').replace('%', '') : null,
+    'height' : (shortcode.options.height && ((shortcode.options.height + '').indexOf('%') < 0 || shortcode.options.height === '100%')) ? (shortcode.options.height | heightCheck) : null,
+    'min-height' : shortcode.options.minHeight ? (((shortcode.options.minHeight + '') === ((shortcode.options.minHeight * 1) + '')) ? shortcode.options.minHeight + 'px' : shortcode.options.minHeight) : null,
+    'background-color' : shortcode.options.bgColor}">
   <div class="banner-inner fill">
     <div class="banner-bg fill"  data-parallax-container=".banner" data-parallax-background
         ng-attr-data-parallax="-{{ shortcode.options.parallax }}" >
@@ -41,7 +45,7 @@
       <ng-include ng-if="$ctrl.store.silverUrl" src="$ctrl.store.silverUrl + '/assets/img/dividers/' + shortcode.options.divider + '.svg'"></ng-include>
     </div>
 
-    <div class="banner-layers container">
+    <div class="banner-layers">
       <content></content>
     </div><!-- .banner-layers -->
 

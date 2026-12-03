@@ -60,6 +60,8 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		'class' => '',
 		'visibility' => '',
 		'width' => 'container',
+		'custom_width' => '',
+		'custom_width_align' => 'center',
 		// Must match the builder defaults (default values are not saved).
 		// v_align: no builder option any more, only "top" (height of the
 		// content) of old content is read, see silver_ux_container_migrate_align().
@@ -211,6 +213,8 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 			<div class="ux-container-effect effect-<?php echo esc_attr($effect); ?>" aria-hidden="true"></div>
 		<?php endif; ?>
 		<div class="ux-container-content"><?php echo do_shortcode($content ?? ''); ?></div>
+		<?php // Render alignment before any explicit Margin setting. ?>
+		<?php echo silver_ux_container_responsive_style($id, $atts); ?>
 		<?php echo ux_builder_element_style_tag($id, array(
 			'padding' => array(
 				'selector' => '> .ux-container-content',
@@ -233,7 +237,6 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 				'property' => 'object-position',
 			),
 		), $atts); ?>
-		<?php echo silver_ux_container_responsive_style($id, $atts); ?>
 		<?php echo silver_ux_container_layout_style($id, $atts); ?>
 	</div>
 <?php
@@ -266,7 +269,7 @@ function silver_ux_container_is_aligned($atts)
 }
 
 /**
- * Responsive width and height (values for larger screens).
+ * Responsive width, container alignment and height.
  *
  * Mirrors the classes used for the base value: container / ux-container-full
  * and ux-container-v-equal (assets/css/silver.css). The height only changes
@@ -279,16 +282,67 @@ function silver_ux_container_is_aligned($atts)
  */
 function silver_ux_container_responsive_style($id, $atts)
 {
-	$rules = array(
-		'width' => array(
-			'selector'       => '',
-			'only_overrides' => true,
-			'default'        => 'container',
-			'map'            => array(
-				'container'  => 'max-width: ' . silver_responsive_container_width() . '; padding-left: var(--fs-container-padding); padding-right: var(--fs-container-padding)',
-				'full-width' => 'max-width: none; padding-left: 0; padding-right: 0',
-			),
-		),
+	$rules = array();
+
+	// Width + Custom width, combined per breakpoint. The base value is the
+	// class (container / ux-container-full) unless it is Custom, whose max
+	// width only exists here.
+	$widths = silver_responsive_filled($atts, 'width', 'container');
+	if ('custom' === $widths[0] || silver_responsive_any_overrides($atts, array('width', 'custom_width'))) {
+		$custom_widths = silver_responsive_filled($atts, 'custom_width', '');
+		$side          = 'padding-left: var(--fs-container-padding); padding-right: var(--fs-container-padding)';
+		$values        = array();
+
+		foreach ($widths as $index => $width) {
+			$custom = 'custom' === $width ? silver_builder_css_value($custom_widths[$index], 'px') : '';
+			if ('full-width' === $width) {
+				$values[$index] = 'max-width: none; padding-left: 0; padding-right: 0';
+			} elseif ('' !== $custom) {
+				$values[$index] = 'max-width: ' . $custom . '; ' . $side;
+			} else {
+				// Container, or Custom without a width.
+				$values[$index] = 'max-width: ' . silver_responsive_container_width() . '; ' . $side;
+			}
+		}
+
+		// The base Container / Full width is already the class.
+		if ('custom' !== $widths[0]) {
+			$values[0] = null;
+		}
+
+		$rules['width'] = array(
+			'selector' => '',
+			'values'   => $values,
+			'callback' => static function ($declarations) {
+				return $declarations;
+			},
+		);
+	}
+
+	$alignment_margins = array(
+		'left'   => 'margin-left: 0; margin-right: auto',
+		'center' => 'margin-left: auto; margin-right: auto',
+		'right'  => 'margin-left: auto; margin-right: 0',
+	);
+	$alignments         = silver_responsive_filled($atts, 'custom_width_align', 'center');
+	$alignment_values   = array();
+	$previous_alignment = 'center';
+	foreach ($widths as $index => $width) {
+		$alignment = $alignments[$index];
+		if ('custom' !== $width || ! isset($alignment_margins[$alignment])) {
+			$alignment = 'center';
+		}
+		// The width classes already provide the initial centered margins.
+		if ($alignment !== $previous_alignment) {
+			$alignment_values[$index] = $alignment;
+			$previous_alignment = $alignment;
+		}
+	}
+	$rules['custom_width_align'] = array(
+		'selector'  => '',
+		'values'    => $alignment_values,
+		'important' => false,
+		'map'       => $alignment_margins,
 	);
 
 	// No !important: the ID already beats the ux-container-v-equal class.
@@ -556,7 +610,8 @@ function silver_ux_container_layout_style($id, $atts)
 
 		$gap_row = silver_builder_css_value($gap_rows[$index], 'px');
 		$gap_col = silver_builder_css_value($gap_cols[$index], 'px');
-		$gap     = 'row-gap: ' . ($gap_row !== '' ? $gap_row : 'normal') . '; column-gap: ' . ($gap_col !== '' ? $gap_col : 'normal');
+		$gap     = 'row-gap: ' . ($gap_row !== '' ? $gap_row : 'var(--row-gap, var(--fs-row-gap))')
+			. '; column-gap: ' . ($gap_col !== '' ? $gap_col : 'var(--column-gap, var(--fs-column-gap))');
 		$align   = 'align-items: ' . (isset($align_map[$aligns[$index]]) ? $align_map[$aligns[$index]] : 'stretch');
 
 		if ($layout === 'flex') {
