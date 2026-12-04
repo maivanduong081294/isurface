@@ -1,4 +1,3 @@
-
 <?php
 // [logo img="" height="50" link=""]
 function ux_logo($atts, $content = null)
@@ -15,6 +14,7 @@ function ux_logo($atts, $content = null)
     'title'      => '',
     'hover'      => '',
     'link'       => '',
+    'link_label' => '',
     'target'     => '_self',
     'rel'        => '',
     'height'     => '50',
@@ -215,6 +215,7 @@ function ux_logo($atts, $content = null)
 
     $inner_atts .= silver_parse_target_rel($link_atts);
     $inner_atts .= ' href="' . esc_url($link) . '"';
+    $inner_atts .= silver_link_label_attr($args['link_label']);
   }
 
   if ($padding !== '') {
@@ -235,8 +236,10 @@ function ux_logo($atts, $content = null)
     $wrapper_atts .= ' style="' . esc_attr($wrapper_style) . '"';
   }
 
-  return $responsive_style
-    . '<div' . $wrapper_atts . '>'
+  // One root element: UX Builder ("wrap" => false) replaces the element with
+  // the new markup; a <style> sibling would make it duplicate the logo.
+  return '<div' . $wrapper_atts . '>'
+    . $responsive_style
     . '<' . $inner_tag . $inner_atts . '>'
     . $image_html
     . '</' . $inner_tag . '>'

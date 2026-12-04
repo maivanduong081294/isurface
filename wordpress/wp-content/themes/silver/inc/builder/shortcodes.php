@@ -58,11 +58,19 @@ require_once __DIR__ . '/shortcodes/ux_stack.php';
 require_once __DIR__ . '/shortcodes/ux_container.php';
 require_once __DIR__ . '/shortcodes/ux_lottie.php';
 require_once __DIR__ . '/shortcodes/post_item.php';
-require_once __DIR__ . '/shortcodes/ux_posts.php';
+// Posts lists Silver CPTs and taxonomies, which register later on init (priority 20).
+if ( doing_action( 'init' ) ) {
+	add_action( 'init', static function () {
+		require_once __DIR__ . '/shortcodes/ux_posts.php';
+	}, 30 );
+} else {
+	require_once __DIR__ . '/shortcodes/ux_posts.php';
+}
 require_once __DIR__ . '/shortcodes/ux_mega_menu.php';
 require_once __DIR__ . '/shortcodes/ux_shortcode.php';
 require_once __DIR__ . '/shortcodes/ux_counter.php';
 require_once __DIR__ . '/shortcodes/ux_toc.php';
+require_once __DIR__ . '/shortcodes/ux_breadcrumbs.php';
 require_once __DIR__ . '/shortcodes/ux_readmore.php';
 require_once __DIR__ . '/shortcodes/ux_terms.php';
 require_once __DIR__ . '/shortcodes/ux_stack_spacer.php';
@@ -76,6 +84,8 @@ foreach ( array(
 		'category'  => __( 'Content', 'silver' ),
 		'thumbnail' => silver_ux_builder_thumbnail( 'blog_posts' ),
 		'wrap'      => false,
+		// Only UX Blocks and pages chosen as CPT/taxonomy archive layouts.
+		'hidden'    => $post instanceof WP_Post && ! ( function_exists( 'silver_content_is_layout_post' ) && silver_content_is_layout_post( $post ) ),
 		'options'   => array(
 			'show_title' => array(
 				'type'    => 'checkbox',

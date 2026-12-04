@@ -82,7 +82,7 @@ add_ux_builder_shortcode('title', array(
 
 			'default'    => 'custom',
 
-			'conditions' => 'link_type === "post" || link_type === "term" || link_type === "archive"',
+			'conditions' => 'link_type && link_type !== "custom"',
 
 			'options'    => array(
 
@@ -244,11 +244,16 @@ add_ux_builder_shortcode('title', array(
 
 		),
 
+		// Old size in % (one screen): only shown while a title still uses it.
+		// Replaced by Font size → Font size tiêu đề (4 screens, clamp()...).
 		'size'             => array(
 
 			'type'    => 'slider',
 
-			'heading' => __('Size'),
+			'heading' => __('Size (%) — cũ, dùng Font size tiêu đề', 'silver'),
+
+			// Quoted: the condition parser prefixes bare numbers like option names.
+			'conditions' => 'size != "100"',
 
 			'default' => 100,
 
@@ -264,6 +269,7 @@ add_ux_builder_shortcode('title', array(
 
 		'link_options'     => $title_link_options,
 
+		'font_options' => silver_ux_builder_font_size_group( 'title' ),
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 
 	),

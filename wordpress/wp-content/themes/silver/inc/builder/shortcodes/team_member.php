@@ -89,6 +89,7 @@ add_ux_builder_shortcode( 'team_member', array(
             ),
         ),
         'link_group' => require( __DIR__ . '/commons/links.php' ),
+        'font_options' => silver_ux_builder_font_size_group( 'team_member' ),
     ),
     require( __DIR__ . '/commons/box-styles.php' ) ),
 ) );

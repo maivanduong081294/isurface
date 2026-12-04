@@ -58,6 +58,9 @@ function silver_render_ux_text_shortcode($atts, $content, $tag)
 				),
 				'line_height' => array(
 					'property' => 'line-height',
+					// Any CSS value (Font group); a bare number stays unitless.
+					'unit'      => '',
+					'css_value' => true,
 				),
 				'text_align'  => array(
 					'property' => 'text-align',

@@ -27,6 +27,34 @@ Silver_Option::add_field( 'option', array(
 	'default'     => 0,
 ) );
 
+// CPTs of Công cụ > Loại nội dung (silver_content_breadcrumbs_enabled()):
+// "{cpt}:single" = posts, "{cpt}:archive" = archive and its taxonomies.
+// Only layouts printed by the theme templates (sidebar layouts); Page, UX
+// Block and UX Builder layouts place the Breadcrumbs element themselves.
+if ( function_exists( 'silver_content_types_config' ) ) {
+	$silver_breadcrumbs_cpt_choices = array();
+	foreach ( silver_content_types_config()['post_types'] as $silver_cpt_key => $silver_cpt ) {
+		/* translators: %s: CPT name. */
+		$silver_breadcrumbs_cpt_choices[ $silver_cpt_key . ':single' ] = sprintf( __( '%s: bài chi tiết', 'silver' ), $silver_cpt['label'] );
+		if ( ! empty( $silver_cpt['archive'] ) ) {
+			/* translators: %s: CPT name. */
+			$silver_breadcrumbs_cpt_choices[ $silver_cpt_key . ':archive' ] = sprintf( __( '%s: trang danh sách và danh mục', 'silver' ), $silver_cpt['label'] );
+		}
+	}
+	if ( $silver_breadcrumbs_cpt_choices ) {
+		Silver_Option::add_field( 'option', array(
+			'type'        => 'multicheck',
+			'settings'    => 'content_breadcrumbs',
+			'label'       => __( 'Breadcrumbs cho CPT', 'silver' ),
+			'description' => __( 'Chỉ với bố cục mặc định. Bố cục Page, UX Block, UX Builder: dùng phần tử Breadcrumbs.', 'silver' ),
+			'section'     => 'breadcrumbs',
+			'default'     => array(),
+			'choices'     => $silver_breadcrumbs_cpt_choices,
+		) );
+	}
+	unset( $silver_breadcrumbs_cpt_choices, $silver_cpt_key, $silver_cpt );
+}
+
 // Moved from Shop > Product Catalog: same setting, saved values are kept.
 Silver_Option::add_field( 'option', array(
 	'type'            => 'checkbox',

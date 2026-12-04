@@ -50,11 +50,12 @@ add_ux_builder_shortcode('ux_counter', array(
 			'heading' => __('Style', 'silver'),
 			'options' => array(
 				'value_size'  => array(
-					'type'        => 'scrubfield',
+					'type'        => 'css-value',
+					'css_property' => 'font-size',
 					'heading'     => __('Value size', 'silver'),
 					'responsive'  => true,
 					'default'     => '',
-					'placeholder' => '2.25em',
+					'placeholder' => '2.25em, clamp(1.5rem, 4vw, 3rem)',
 				),
 				'value_color' => array(
 					'type'       => 'colorpicker',
@@ -66,11 +67,12 @@ add_ux_builder_shortcode('ux_counter', array(
 					'helpers'    => require __DIR__ . '/helpers/colors-text.php',
 				),
 				'label_size'  => array(
-					'type'        => 'scrubfield',
+					'type'        => 'css-value',
+					'css_property' => 'font-size',
 					'heading'     => __('Label size', 'silver'),
 					'responsive'  => true,
 					'default'     => '',
-					'placeholder' => '0.85em',
+					'placeholder' => '0.85em, clamp(0.8rem, 1.5vw, 1rem)',
 				),
 				'label_color' => array(
 					'type'       => 'colorpicker',

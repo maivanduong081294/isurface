@@ -2,19 +2,8 @@
 
 /** Registers the Container element in UX Builder. */
 
-// Link group + a label used as the accessible name (aria-label) of the link.
-$container_link_options            = require __DIR__ . '/commons/links.php';
-$container_link_options['options'] = array_merge(
-	array(
-		'link_label' => array(
-			'type'        => 'textfield',
-			'heading'     => __('Label', 'silver'),
-			'description' => __('Mô tả đích đến của link (aria-label), giúp SEO và trình đọc màn hình. Ví dụ: Xem chi tiết bài viết ABC.', 'silver'),
-			'default'     => '',
-		),
-	),
-	$container_link_options['options']
-);
+// Link group (includes the Label used as the link's aria-label).
+$container_link_options = require __DIR__ . '/commons/links.php';
 
 add_ux_builder_shortcode('ux_container', array(
 	'type'      => 'container',
@@ -377,6 +366,7 @@ add_ux_builder_shortcode('ux_container', array(
 			),
 		),
 		'link_options' => $container_link_options,
+		'font_options' => silver_ux_builder_font_size_group( 'ux_container' ),
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ));

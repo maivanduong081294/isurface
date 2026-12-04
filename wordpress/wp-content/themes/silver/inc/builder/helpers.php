@@ -71,3 +71,80 @@ function silver_ux_builder_array_insert_after( $array, $key, $new ) {
 
 	return array_merge( array_slice( $array, 0, $pos ), $new, array_slice( $array, $pos ) );
 }
+
+/**
+ * "Font" group of an element: the common font (base_*, root element), plus
+ * the own font of each text part (silver_font_size_parts()). Each one has a
+ * size (per screen, clamp() / calc() / min() / max() / var()), a weight and
+ * a style. Empty fields print no CSS (silver_shortcode_base_font_size()).
+ *
+ * @param string $tag Shortcode tag.
+ * @return array
+ */
+function silver_ux_builder_font_size_group( $tag ) {
+  $size   = require __DIR__ . '/shortcodes/commons/font-size.php';
+  $weight = array(
+    'type'       => 'select',
+    'responsive' => true,
+    'default' => '',
+    'options' => array(
+      ''    => __( 'Mặc định', 'silver' ),
+      '300' => '300 — Light',
+      '400' => '400 — Normal',
+      '500' => '500 — Medium',
+      '600' => '600 — Semi bold',
+      '700' => '700 — Bold',
+      '800' => '800 — Extra bold',
+      '900' => '900 — Black',
+    ),
+  );
+  $style = array(
+    'type'       => 'radio-buttons',
+    'responsive' => true,
+    'default' => '',
+    'options' => array(
+      ''       => array( 'title' => __( 'Mặc định', 'silver' ) ),
+      'normal' => array( 'title' => __( 'Thường', 'silver' ) ),
+      'italic' => array( 'title' => __( 'Nghiêng', 'silver' ) ),
+    ),
+  );
+
+  $parts = function_exists( 'silver_font_size_parts' ) ? silver_font_size_parts( $tag ) : array();
+  $groups = array( 'base' => $parts ? __( 'Chung', 'silver' ) : '' );
+  foreach ( $parts as $part => $data ) {
+    $groups[ $part ] = $data[1];
+  }
+
+  $line_height = array_merge( $size, array(
+    'css_property' => 'line-height',
+    'description'  => '',
+    'placeholder'  => '1.5, 24px, clamp(1.4, 1.2 + 0.5vw, 1.8)',
+  ) );
+
+  // Text keeps its own attributes for the common size and line height
+  // (font_size / line_height, printed by the element), so saved texts keep them.
+  $own = array( 'text' => array( 'font_size' => 'font_size', 'line_height' => 'line_height' ) )[ $tag ] ?? array();
+
+  $options = array();
+  foreach ( $groups as $part => $label ) {
+    // "Tiêu đề: Font size"; the common font of an element without parts has no prefix.
+    $prefix = '' === $label ? '' : $label . ': ';
+    $key    = static function ( $suffix ) use ( $part, $own ) {
+      return 'base' === $part && isset( $own[ $suffix ] ) ? $own[ $suffix ] : $part . '_' . $suffix;
+    };
+    $options[ $key( 'font_size' ) ]   = array_merge( $size, array(
+      'heading'     => $prefix . __( 'Font size', 'silver' ),
+      'description' => 'base' === $part ? $size['description'] : '',
+    ) );
+    $options[ $key( 'line_height' ) ] = $line_height + array();
+    $options[ $key( 'line_height' ) ]['heading'] = $prefix . __( 'Line height', 'silver' );
+    $options[ $key( 'font_weight' ) ] = $weight + array( 'heading' => $prefix . __( 'Font weight', 'silver' ) );
+    $options[ $key( 'font_style' ) ]  = $style + array( 'heading' => $prefix . __( 'Font style', 'silver' ) );
+  }
+
+  return array(
+    'type'    => 'group',
+    'heading' => __( 'Font', 'silver' ),
+    'options' => $options,
+  );
+}

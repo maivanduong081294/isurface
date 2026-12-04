@@ -32,6 +32,7 @@ function silver_team_member($atts, $content = null, $tag = ''){
       'depth' => '',
       'depth_hover' => '',
       'link' => '',
+      'link_label' => '',
       'target' => '',
       'rel' => '',
       // Box styles
@@ -81,7 +82,7 @@ function silver_team_member($atts, $content = null, $tag = ''){
     if($depth) $classes_box[] = 'box-shadow-'.$depth;
     if($depth_hover) $classes_box[] = 'box-shadow-'.$depth_hover.'-hover';
 
-	$link_start = '<a href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . '>';
+	$link_start = '<a href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . silver_link_label_attr( $link_label ) . '>';
 	$link_end   = '</a>';
 
     if($style) $classes_box[] = 'box-'.$style;

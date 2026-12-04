@@ -192,6 +192,7 @@ add_ux_builder_shortcode( 'button', array(
 			),
 		),
 		'link_options'     => require __DIR__ . '/commons/links.php',
+		'font_options' => silver_ux_builder_font_size_group( 'button' ),
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ) );

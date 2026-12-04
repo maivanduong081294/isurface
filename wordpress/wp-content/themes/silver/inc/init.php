@@ -157,6 +157,7 @@ require get_template_directory() . '/inc/shortcodes/ux_mega_menu.php';
 require get_template_directory() . '/inc/shortcodes/ux_shortcode.php';
 require get_template_directory() . '/inc/shortcodes/ux_counter.php';
 require get_template_directory() . '/inc/shortcodes/ux_toc.php';
+require get_template_directory() . '/inc/shortcodes/ux_breadcrumbs.php';
 require get_template_directory() . '/inc/shortcodes/ux_readmore.php';
 require get_template_directory() . '/inc/shortcodes/ux_terms.php';
 require get_template_directory() . '/inc/shortcodes/ux_stack_spacer.php';

@@ -51,12 +51,7 @@ class Posts {
       'suppress_filters' => false
 	) ) );
 
-      // Get relative url's for all found posts.
-      foreach ( $posts as &$post) {
-        $link = parse_url( get_permalink( $post ) );
-        $post->permalink = $link['path'];
-      }
-
+      // Only the ID and title are sent: no permalinks (25 link builds per search).
       $items = array_map( function ( $post ) {
         return array(
           'id' => $post->ID,

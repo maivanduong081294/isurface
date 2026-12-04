@@ -15,6 +15,7 @@ add_ux_builder_shortcode( 'accordion-item', array(
             'default' => __( 'Accordion Panel Title' ),
             'auto_focus' => true,
         ),
+        'font_options' => silver_ux_builder_font_size_group( 'accordion-item' ),
         'anchor' => array(
             'type' => 'textfield',
             'heading' => __( 'Anchor' ),

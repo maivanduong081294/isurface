@@ -1,0 +1,85 @@
+/* global jQuery, silverContentTypes */
+jQuery(function ($) {
+	const $screen = $('.silver-content-types');
+	const $editor = $screen.find('.silver-content-editor');
+
+	$editor.find('[data-layout][data-layout-values]').each(function () {
+		const field = this;
+		const $layout = $editor.find('#silver-content-' + field.dataset.layout);
+		const values = field.dataset.layoutValues.split(' ');
+
+		function updateVisibility() {
+			field.hidden = !values.includes($layout.val());
+		}
+
+		$layout.on('change', updateVisibility);
+		updateVisibility();
+	});
+
+	// The full-width builder layout needs UX Builder access.
+	const $access = $editor.find('#silver-content-builder_access');
+	const $single = $editor.find('#silver-content-single_layout');
+	const builderOption = $single.find('option[value="builder"]')[0];
+
+	if ($access.length && builderOption && !builderOption.disabled) {
+		const syncBuilderLayout = function () {
+			builderOption.disabled = !$access.val() && $single.val() !== 'builder';
+			$single.trigger('change.select2');
+		};
+
+		$access.add($single).on('change', syncBuilderLayout);
+		syncBuilderLayout();
+	}
+
+	if (!$.fn.selectWoo) {
+		return;
+	}
+
+	$editor.find('select').each(function () {
+		const $select = $(this);
+		const label = this.labels[0];
+		const description = $select.attr('aria-describedby');
+		const options = {
+			width: '100%',
+			dropdownParent: $screen,
+			language: {
+				noResults: () => silverContentTypes.noResults,
+			},
+		};
+
+		if (this.id === 'silver-content-associations') {
+			const filter = $editor.find('#silver-content-all-post-types')[0];
+			const defaultMatcher = $.fn.selectWoo.defaults.defaults.matcher;
+
+			options.matcher = function (params, group) {
+				if (filter.checked) {
+					return defaultMatcher(params, group);
+				}
+
+				const children = group.children.filter(({ element }) => element.selected || element.hasAttribute('data-primary'));
+				return children.length ? defaultMatcher(params, { ...group, children }) : null;
+			};
+			filter.closest('label').hidden = false;
+		}
+
+		$select.selectWoo(options);
+
+		const $selection = $select.next('.select2-container').find('.select2-selection');
+		const $control = this.multiple ? $selection.find('.select2-search__field') : $selection;
+
+		label.id = this.id + '-label';
+		$control.attr('aria-labelledby', [label.id, $control.attr('aria-labelledby')].filter(Boolean).join(' '));
+		if (description) {
+			$control.attr('aria-describedby', description);
+		}
+
+		$(label).on('click', function (event) {
+			event.preventDefault();
+			$control.trigger('focus');
+		});
+
+		$select.on('select2:open', function () {
+			$screen.find('.select2-search--dropdown .select2-search__field').attr('aria-label', silverContentTypes.search);
+		});
+	});
+});

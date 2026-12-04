@@ -32,6 +32,7 @@ function ux_image($atts, $content = null)
 		'parallax'            => '',
 		'depth_hover'         => '',
 		'link'                => '',
+		'link_label'          => '',
 		'target'              => '_self',
 		'rel'                 => '',
 	), $atts));
@@ -85,7 +86,7 @@ function ux_image($atts, $content = null)
 				$image_overlay = 'rgba(0,0,0,.2)';
 			}
 		}
-		$link_start = '<a class="' . esc_attr($link_class) . '" href="' . esc_url($link) . '"' . silver_parse_target_rel($link_atts) . '>';
+		$link_start = '<a class="' . esc_attr($link_class) . '" href="' . esc_url($link) . '"' . silver_parse_target_rel($link_atts) . silver_link_label_attr($link_label) . '>';
 		$link_end   = '</a>';
 	} elseif ($lightbox) {
 		$title      = $lightbox_caption ? $image_meta['caption'] : '';

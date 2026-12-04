@@ -60,6 +60,7 @@ add_ux_builder_shortcode( 'text', array(
         'full_width' => true,
         'height'     => 'calc(100vh - 691px)',
       ),
+      'font_options'       => silver_ux_builder_font_size_group( 'text' ),
       'typography_options' => require( __DIR__ . '/commons/typography.php'),
       'advanced_options'   => require( __DIR__ . '/commons/advanced.php'),
     )

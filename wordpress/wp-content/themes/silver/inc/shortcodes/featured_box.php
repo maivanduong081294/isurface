@@ -41,9 +41,8 @@ function featured_box( $atts, $content = null ) {
 	$classes_img = array( 'icon-box-img' );
 	
 	if( $class ) $classes[] = $class;
-	// Visibility goes on the outermost element: the link around the box when
-	// there is one, otherwise the box itself.
-	if( $visibility && ! $link ) $classes[] = $visibility;
+	if( $visibility ) $classes[] = $visibility;
+	if( $link ) $classes[] = 'featured-box-has-link';
 
 	$classes[] = 'icon-box-' . $pos;
 	if ( $pos == 'left-center' ) $classes[] = 'icon-box-left';
@@ -123,21 +122,18 @@ function featured_box( $atts, $content = null ) {
 			'value'     => $margin,
 		),
 	);
-	$link_style = '';
 	if ( 'center' === $box_align ) {
-		$alignment_css = array(
+		$css_args_out += array(
 			'width'        => array( 'attribute' => 'width', 'value' => 'fit-content' ),
 			'max_width'    => array( 'attribute' => 'max-width', 'value' => '100%' ),
 			'justify_self' => array( 'attribute' => 'justify-self', 'value' => 'center' ),
 			'margin_inline' => array( 'attribute' => 'margin-inline', 'value' => 'auto' ),
 		);
-		// A link wrapping the box is the item positioned by the parent layout.
-		if ( $link ) {
-			$alignment_css['display'] = array( 'attribute' => 'display', 'value' => 'block' );
-			$link_style = ' ' . get_shortcode_inline_css( $alignment_css );
-		} else {
-			$css_args_out += $alignment_css;
-		}
+	}
+	// Stretched link (like ux_container): it covers the box instead of
+	// wrapping it, so links inside the content are never nested in it.
+	if ( $link ) {
+		$css_args_out['link_position'] = array( 'attribute' => 'position', 'value' => 'relative' );
 	}
 
 	$css_args = array(
@@ -158,13 +154,20 @@ function featured_box( $atts, $content = null ) {
 		'target' => $target,
 		'rel'    => array( $rel ),
 	);
+	// The link has no text of its own: Label, else the linked item's name, else the box title.
+	$link_label = $link ? silver_get_link_label( $atts, true ) : '';
+	if ( $link && '' === $link_label ) {
+		$link_label = trim( wp_strip_all_tags( $title ) );
+	}
 
 	ob_start();
 	?>
 
-	<?php if ( $link ) echo '<a class="' . esc_attr( trim( 'plain ' . $visibility ) ) . '" href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . $link_style . '>'; ?>
 	<div<?php if ( $_id ) : ?> id="<?php echo esc_attr( $_id ); ?>"<?php endif; ?> class="icon-box <?php echo esc_attr( $classes ); ?>" <?php if ( $tooltip )
 		echo 'title="' . esc_attr( $tooltip ) . '"' ?> <?php echo get_shortcode_inline_css( $css_args_out ); ?>>
+		<?php if ( $link ) : ?>
+			<a class="featured-box-link" href="<?php echo esc_url( $link ); ?>"<?php echo silver_parse_target_rel( $link_atts ); ?><?php echo $link_label ? ' aria-label="' . esc_attr( $link_label ) . '"' : ''; ?> style="position:absolute;top:0;right:0;bottom:0;left:0;z-index:2"></a>
+		<?php endif; ?>
 		<?php if ( $img || $use_icon ) { ?>
 			<div class="<?php echo esc_attr( $classes_img ); ?>" style="<?php echo esc_attr( implode( '; ', $img_styles ) ); ?>">
 				<div class="icon">
@@ -188,7 +191,6 @@ function featured_box( $atts, $content = null ) {
 			<?php echo do_shortcode( $content ); ?>
 		</div>
 	</div>
-	<?php if ( $link ) echo '</a>'; ?>
 
 	<?php
 	$content = ob_get_contents();

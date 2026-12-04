@@ -130,26 +130,7 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 	// Accessible name of the link: the Label option, else derived from the
 	// Link Type: post title, term name, or post type archive name.
 	// Custom links have no known target name, so the label stays empty.
-	$link_label = trim(wp_strip_all_tags((string) $atts['link_label']));
-	if ($link && '' === $link_label) {
-		$link_data = silver_get_link_data($raw_atts);
-
-		switch ($link_data['object_type']) {
-			case 'post_type':
-				$link_label = get_the_title($link_data['object_id']);
-				break;
-			case 'taxonomy':
-				$term       = get_term($link_data['object_id'], $link_data['object_name']);
-				$link_label = ($term && ! is_wp_error($term)) ? $term->name : '';
-				break;
-			case 'post_type_archive':
-				$post_type  = get_post_type_object($link_data['object_name']);
-				$link_label = $post_type ? $post_type->labels->name : '';
-				break;
-		}
-
-		$link_label = trim(wp_strip_all_tags((string) $link_label));
-	}
+	$link_label = $link ? silver_get_link_label($raw_atts, true) : '';
 
 	ob_start();
 ?>

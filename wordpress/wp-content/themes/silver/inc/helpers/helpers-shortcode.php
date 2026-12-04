@@ -63,6 +63,311 @@ function silver_shortcode_order( $output, $tag, $atts ) {
 add_filter( 'do_shortcode_tag', 'silver_shortcode_order', 20, 3 );
 
 /**
+ * Elements with the "Font size" option (builder/shortcodes/commons/font-size.php),
+ * without their _inner / _inner_N suffix.
+ *
+ * @return string[]
+ */
+function silver_base_font_size_tags() {
+  return apply_filters( 'silver_base_font_size_tags', array(
+    // Layouts: the text of every child scales with it.
+    'section', 'row', 'col', 'col_grid', 'ux_container', 'ux_stack', 'text_box', 'ux_banner',
+    // Elements with a title or content.
+    'title', 'ux_text', 'button', 'featured_box', 'ux_image_box', 'team_member', 'testimonial', 'accordion-item', 'tabgroup', 'ux_menu_link', 'ux_menu_title',
+  ) );
+}
+
+/**
+ * Text parts of an element with their own fonts in the "Font" group, next to
+ * the common one (base_*): part => array( selector inside the element, label ).
+ * Attributes: {part}_font_size, {part}_font_weight, {part}_font_style.
+ *
+ * @param string $tag Shortcode tag without its _inner suffix.
+ * @return array
+ */
+function silver_font_size_parts( $tag ) {
+  $parts = array(
+    'title'          => array(
+      'title'    => array( '.section-title-main', __( 'Tiêu đề', 'silver' ) ),
+      'sub_text' => array( '.sub-title', __( 'Phụ đề', 'silver' ) ),
+    ),
+    'team_member'    => array(
+      'name'  => array( '.person-name', __( 'Tên', 'silver' ) ),
+      'title' => array( '.person-title', __( 'Chức danh', 'silver' ) ),
+    ),
+    'testimonial'    => array(
+      'text'    => array( '.testimonial-text', __( 'Nội dung', 'silver' ) ),
+      // Labels like Title: the name and its line (job, company...).
+      'name'    => array( '.testimonial-name', __( 'Tiêu đề', 'silver' ) ),
+      'company' => array( '.testimonial-company', __( 'Phụ đề', 'silver' ) ),
+    ),
+    'featured_box'   => array(
+      'title'       => array( '.icon-box-title', __( 'Tiêu đề', 'silver' ) ),
+      'title_small' => array( '.icon-box-title-small', __( 'Tiêu đề nhỏ', 'silver' ) ),
+    ),
+    'accordion-item' => array(
+      'title'   => array( '.accordion-title', __( 'Tiêu đề', 'silver' ) ),
+      'content' => array( '.accordion-inner', __( 'Nội dung', 'silver' ) ),
+    ),
+    'tabgroup'       => array(
+      'title'   => array( '.nav > li > a', __( 'Tiêu đề tab', 'silver' ) ),
+      'content' => array( '.tab-panels', __( 'Nội dung', 'silver' ) ),
+    ),
+  );
+  return apply_filters( 'silver_font_size_parts', $parts[ $tag ] ?? array(), $tag );
+}
+
+/**
+ * CSS of options set per screen, each screen from its own breakpoint up
+ * (min-width media queries).
+ *
+ * Unlike ux_builder_element_style_tag(), a value set only for a larger
+ * screen does not become the value of the smaller ones: screens below it
+ * keep the element's own style (a default color, the theme font size...).
+ *
+ * @param string $id     Element ID.
+ * @param array  $rules  Attribute => array( 'selector' => '', 'property' => '', 'important' => bool ).
+ * @param array  $values Attributes with their checked values (base and __sm/__md/__ml/__lg).
+ * @return string <style> tag, or ''.
+ */
+function silver_screen_style_tag( $id, $rules, $values ) {
+  $breakpoints = array_values( get_ux_builder_breakpoints() );
+  $media       = array();
+  foreach ( $rules as $name => $rule ) {
+    if ( ! array_key_exists( $name, $values ) ) {
+      $values[ $name ] = '';
+    }
+    foreach ( ux_builder_get_responsive_values( $name, $values ) as $index => $value ) {
+      if ( null === $value || '' === (string) $value ) {
+        continue;
+      }
+      $declaration = $rule['property'] . ':' . $value . ( ! empty( $rule['important'] ) ? ' !important' : '' );
+      foreach ( array_map( 'trim', explode( ',', $rule['selector'] ?? '' ) ) as $selector ) {
+        $media[ $index ][ trim( '#' . $id . ' ' . $selector ) ][] = $declaration;
+      }
+    }
+  }
+  ksort( $media );
+  $css = '';
+  foreach ( $media as $index => $selectors ) {
+    $block = '';
+    foreach ( $selectors as $selector => $declarations ) {
+      $block .= $selector . '{' . implode( ';', $declarations ) . '}';
+    }
+    $css .= $index > 0 && isset( $breakpoints[ $index - 1 ]['width'] )
+      ? '@media (min-width:' . (int) $breakpoints[ $index - 1 ]['width'] . 'px){' . $block . '}'
+      : $block;
+  }
+  if ( '' === $css ) {
+    return '';
+  }
+  return function_exists( 'silver_inline_style_tag' ) ? silver_inline_style_tag( $css ) : '<style>' . $css . '</style>';
+}
+
+/**
+ * Font properties of the "Font" group: attribute suffix => array( CSS
+ * property, value check ). Size is per screen and accepts CSS functions;
+ * weight and style take a fixed list of values.
+ *
+ * @return array
+ */
+function silver_font_properties() {
+  return array(
+    'font_size'   => array( 'font-size', static function ( $value ) {
+      return silver_builder_css_value( $value );
+    } ),
+    'font_weight' => array( 'font-weight', static function ( $value ) {
+      return preg_match( '/^(?:[1-9]00|normal|bold|bolder|lighter)$/D', (string) $value ) ? (string) $value : '';
+    } ),
+    'font_style'  => array( 'font-style', static function ( $value ) {
+      return in_array( $value, array( 'normal', 'italic', 'oblique' ), true ) ? $value : '';
+    } ),
+    // A bare number stays unitless (a multiple of the font size).
+    'line_height' => array( 'line-height', static function ( $value ) {
+      return silver_builder_css_value( $value, '' );
+    } ),
+  );
+}
+
+/**
+ * Prints the "Font" group (common: base_font_size / base_font_weight /
+ * base_font_style on the root element; parts: {part}_font_* on their
+ * selector). Nothing is printed for empty fields.
+ *
+ * @param string       $output Shortcode output.
+ * @param string       $tag    Shortcode tag.
+ * @param array|string $atts   Attributes.
+ * @return string
+ */
+function silver_shortcode_base_font_size( $output, $tag, $atts ) {
+  $tag = preg_replace( '/_inner(?:_\d+)?$/', '', $tag );
+  if ( ! is_array( $atts ) || ! class_exists( 'WP_HTML_Tag_Processor' ) || ! in_array( $tag, silver_base_font_size_tags(), true ) ) {
+    return $output;
+  }
+  $selectors = array( 'base' => '' );
+  foreach ( silver_font_size_parts( $tag ) as $part => $data ) {
+    $selectors[ $part ] = $data[0];
+  }
+  $rules  = array();
+  $checks = array();
+  foreach ( $selectors as $part => $selector ) {
+    foreach ( silver_font_properties() as $suffix => list( $property, $check ) ) {
+      // Values are checked (and given their unit) below.
+      $rule = array( 'selector' => $selector, 'property' => $property );
+      $rules[ $part . '_' . $suffix ]  = $rule;
+      $checks[ $part . '_' . $suffix ] = $check;
+    }
+  }
+  $values = array();
+  foreach ( $atts as $key => $value ) {
+    $name = preg_replace( '/__(?:sm|md|ml|lg)$/', '', (string) $key );
+    if ( isset( $rules[ $name ] ) && '' !== $checks[ $name ]( $value ) ) {
+      $values[ $key ] = $checks[ $name ]( $value );
+      // The style helper reads the screens from the base key (empty = no rule).
+      $values += array( $name => '' );
+    }
+  }
+  // Nothing set: no CSS, the markup stays as it is.
+  if ( ! $values ) {
+    return $output;
+  }
+  $rules = array_intersect_key( $rules, $values );
+  $html  = new WP_HTML_Tag_Processor( $output );
+  while ( $html->next_tag() ) {
+    if ( in_array( $html->get_tag(), array( 'STYLE', 'SCRIPT', 'LINK' ), true ) ) {
+      continue;
+    }
+    $id = $html->get_attribute( 'id' );
+    if ( ! $id ) {
+      $id = wp_unique_id( 'silver-fs-' );
+      $html->set_attribute( 'id', $id );
+    }
+    return $html->get_updated_html() . silver_screen_style_tag( $id, $rules, $values );
+  }
+  return $output;
+}
+
+add_filter( 'do_shortcode_tag', 'silver_shortcode_base_font_size', 20, 3 );
+
+/**
+ * Color options printed per screen (4 screens): tag => attribute =>
+ * array( selector inside the element, CSS property ). The element prints the
+ * base value itself (often inline); silver_shortcode_responsive_colors()
+ * prints every screen, !important so the screens win over the inline style.
+ * Text colors also go to headings and paragraphs (the theme colors headings).
+ *
+ * @param string $tag Shortcode tag without its _inner suffix.
+ * @return array
+ */
+function silver_responsive_color_map( $tag ) {
+  $text    = ', h1, h2, h3, h4, h5, h6, p, li, label, blockquote';
+  $overlay = array( 'image_overlay' => array( '.overlay', 'background-color' ) );
+  $map     = array(
+    // Colors the element only prints for one screen.
+    'col'                   => array( 'border_color' => array( '> .col-inner > .is-border', 'border-color' ) ),
+    'section'               => array( 'border_color' => array( '> .section-bg > .is-border', 'border-color' ) ),
+    'text_box'              => array( 'border_color' => array( '> .text-box-content > .is-border', 'border-color' ) ),
+    // Third item: the option default, which UX Builder does not save; used as
+    // the base when only larger screens are saved (else the smallest saved
+    // screen would become the base, mobile included).
+    'title'                 => array( 'highlight_color' => array( '.section-title-main > .primary-color', 'color', 'var(--fs-color-primary)' ) ),
+    'featured_box'          => array(
+      'title_color'       => array( '.icon-box-title', 'color' ),
+      'title_small_color' => array( '.icon-box-title-small', 'color' ),
+      'icon_color'        => array( '.icon-inner', 'color' ),
+      'icon_bg'           => array( '.icon-box-img', 'background-color' ),
+    ),
+    'search'                => array(
+      'bg_color'     => array( ', .ux-search-box', '--ux-search-bg' ),
+      'border_color' => array( ', .ux-search-box', '--ux-search-border' ),
+      'text_color'   => array( 'input, input::placeholder', 'color' ),
+    ),
+    'testimonial'           => array(
+      'initials_bg'    => array( '.testimonial-initials', 'background-color' ),
+      'initials_color' => array( '.testimonial-initials', 'color' ),
+    ),
+    'ux_image'              => $overlay,
+    'blog_posts'            => $overlay,
+    'team_member'           => $overlay,
+    'ux_image_box'          => $overlay,
+    'ux_product_categories' => $overlay,
+    // Text colors added next to a background color (silver_builder_added_text_colors()).
+    'ux_container'          => array( 'text_color' => array( $text, 'color' ) ),
+    'ux_banner'             => array(
+      'text_color'   => array( $text, 'color' ),
+      'border_color' => array( '> .banner-inner > .banner-bg > .is-border', 'border-color' ),
+    ),
+    'ux_hotspot'            => array( 'text_color' => array( ', .hotspot', 'color' ) ),
+    'map'                   => array( 'content_color' => array( '.map-inner' . str_replace( ', ', ', .map-inner ', $text ), 'color' ) ),
+    'row'                   => array( 'col_color' => array( '> .col > .col-inner' . str_replace( ', ', ', > .col > .col-inner ', $text ), 'color' ) ),
+  );
+  return apply_filters( 'silver_responsive_color_map', $map[ $tag ] ?? array(), $tag );
+}
+
+/**
+ * A color option value safe in a declaration, or ''.
+ *
+ * @param string $value Value.
+ * @return string
+ */
+function silver_css_color_value( $value ) {
+  $value = trim( (string) $value );
+  if ( preg_match( '/^(?:#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla)\([0-9.,%\s\/]+\)|var\(--[a-z0-9_-]+\)|transparent|currentcolor|inherit|[a-z]{3,20})$/iD', $value ) ) {
+    return $value;
+  }
+  return '';
+}
+
+/**
+ * Prints the color options of silver_responsive_color_map() for each screen.
+ * Nothing is printed when the options are empty.
+ *
+ * @param string       $output Shortcode output.
+ * @param string       $tag    Shortcode tag.
+ * @param array|string $atts   Attributes.
+ * @return string
+ */
+function silver_shortcode_responsive_colors( $output, $tag, $atts ) {
+  $map = is_array( $atts ) ? silver_responsive_color_map( preg_replace( '/_inner(?:_\d+)?$/', '', $tag ) ) : array();
+  if ( ! $map || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+    return $output;
+  }
+  $rules  = array();
+  $values = array();
+  foreach ( $atts as $key => $value ) {
+    $name = preg_replace( '/__(?:sm|md|ml|lg)$/', '', (string) $key );
+    if ( isset( $map[ $name ] ) && '' !== silver_css_color_value( $value ) ) {
+      $values[ $key ] = silver_css_color_value( $value );
+      $values += array( $name => '' );
+      $rules[ $name ] = array( 'selector' => $map[ $name ][0], 'property' => $map[ $name ][1], 'important' => true );
+    }
+  }
+  if ( ! $values ) {
+    return $output;
+  }
+  // Base left out because it is the option default: put the default back.
+  foreach ( array_keys( $rules ) as $name ) {
+    if ( '' === $values[ $name ] && ! empty( $map[ $name ][2] ) ) {
+      $values[ $name ] = $map[ $name ][2];
+    }
+  }
+  $html = new WP_HTML_Tag_Processor( $output );
+  while ( $html->next_tag() ) {
+    if ( in_array( $html->get_tag(), array( 'STYLE', 'SCRIPT', 'LINK' ), true ) ) {
+      continue;
+    }
+    $id = $html->get_attribute( 'id' );
+    if ( ! $id ) {
+      $id = wp_unique_id( 'silver-color-' );
+      $html->set_attribute( 'id', $id );
+    }
+    return $html->get_updated_html() . silver_screen_style_tag( $id, $rules, $values );
+  }
+  return $output;
+}
+add_filter( 'do_shortcode_tag', 'silver_shortcode_responsive_colors', 20, 3 );
+
+/**
  * Generate position classes for banner content.
  *
  * @param  string $axis
@@ -744,7 +1049,15 @@ function silver_get_link_data( $atts ) {
 
 	switch ( $type ) {
 		case 'post':
-			$post = ! empty( $atts['link_post'] ) ? get_post( absint( $atts['link_post'] ) ) : null;
+			// Post type chosen first (link_post_{type}), else the "all types"
+			// field (link_post, also used by older shortcodes).
+			$post_type = ! empty( $atts['link_post_type'] ) ? sanitize_key( $atts['link_post_type'] ) : '';
+			$typed     = $post_type && ! empty( $atts[ 'link_post_' . $post_type ] );
+			$post_id   = $typed ? $atts[ 'link_post_' . $post_type ] : ( $atts['link_post'] ?? 0 );
+			$post      = $post_id ? get_post( absint( $post_id ) ) : null;
+			if ( $post && $typed && $post->post_type !== $post_type ) {
+				$post = null;
+			}
 
 			if ( $post && 'publish' === $post->post_status ) {
 				$data['url']         = (string) get_permalink( $post );
@@ -784,12 +1097,90 @@ function silver_get_link_data( $atts ) {
 			}
 			break;
 
+		case 'home':
+			$data['url']         = home_url( '/' );
+			$data['object_type'] = 'home';
+			break;
+
+		case 'current':
+			$data = array_merge( $data, silver_get_current_link_data() );
+			break;
+
 		default:
 			$data['type'] = 'custom';
 			$data['url']  = isset( $atts['link'] ) ? trim( (string) $atts['link'] ) : '';
 	}
 
 	return $data;
+}
+
+/**
+ * Link of what is being shown: the post of a Posts item or of the loop/single
+ * page, else the term, post type archive or blog page that is open.
+ *
+ * @return array url, object_type, object_id and object_name (see silver_get_link_data()).
+ */
+function silver_get_current_link_data() {
+	$post = get_post();
+
+	// On an archive rendered with a layout page, the loop holds the page:
+	// outside a Posts item the current link is the archive's.
+	$page_layout = ! empty( $GLOBALS['silver_content_archive_query'] );
+
+	if ( $post && ( ! empty( $GLOBALS['silver_ux_posts_item'] ) || ( ! $page_layout && ( in_the_loop() || is_singular() ) ) ) ) {
+		return array(
+			'url'         => (string) get_permalink( $post ),
+			'object_type' => 'post_type',
+			'object_id'   => (int) $post->ID,
+			'object_name' => $post->post_type,
+		);
+	}
+
+	$object = get_queried_object();
+
+	if ( $object instanceof WP_Term ) {
+		$url = get_term_link( $object );
+		if ( ! is_wp_error( $url ) ) {
+			return array(
+				'url'         => $url,
+				'object_type' => 'taxonomy',
+				'object_id'   => (int) $object->term_id,
+				'object_name' => $object->taxonomy,
+			);
+		}
+	}
+
+	if ( is_post_type_archive() ) {
+		$post_type = get_query_var( 'post_type' );
+		$post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
+		$url       = $post_type ? get_post_type_archive_link( $post_type ) : false;
+		if ( $url ) {
+			return array(
+				'url'         => $url,
+				'object_type' => 'post_type_archive',
+				'object_id'   => 0,
+				'object_name' => $post_type,
+			);
+		}
+	}
+
+	if ( is_home() && get_option( 'page_for_posts' ) ) {
+		$page_id = (int) get_option( 'page_for_posts' );
+		return array(
+			'url'         => (string) get_permalink( $page_id ),
+			'object_type' => 'post_type',
+			'object_id'   => $page_id,
+			'object_name' => 'page',
+		);
+	}
+
+	// Builder previews and other pages fall back to the global post.
+	return $post ? array(
+		'url'         => (string) get_permalink( $post ),
+		'object_type' => 'post_type',
+		'object_id'   => (int) $post->ID,
+		'object_name' => $post->post_type,
+	) : array();
 }
 
 /**
@@ -816,9 +1207,46 @@ function silver_get_link_title( $atts ) {
 			$post_type = get_post_type_object( $data['object_name'] );
 
 			return $post_type ? esc_html( $post_type->labels->name ) : '';
+
+		case 'home':
+			return (string) get_bloginfo( 'name' );
 	}
 
 	return '';
+}
+
+/**
+ * Accessible name (aria-label) of a link from the "Link" options.
+ *
+ * @param array $atts   Raw shortcode attributes (link_label, link_type...).
+ * @param bool  $derive For links without text of their own (stretched links):
+ *                      fall back to the name of the linked post, term,
+ *                      archive or site when the Label option is empty.
+ *
+ * @return string Plain text, empty when there is no label.
+ */
+function silver_get_link_label( $atts, $derive = false ) {
+	$atts  = (array) $atts;
+	$label = isset( $atts['link_label'] ) ? (string) $atts['link_label'] : '';
+
+	if ( '' === trim( $label ) && $derive ) {
+		$label = html_entity_decode( silver_get_link_title( $atts ), ENT_QUOTES, 'UTF-8' );
+	}
+
+	return trim( wp_strip_all_tags( $label ) );
+}
+
+/**
+ * ` aria-label="..."` for the Label option of the "Link" options, or ''.
+ *
+ * @param string $label Value of the link_label attribute.
+ *
+ * @return string
+ */
+function silver_link_label_attr( $label ) {
+	$label = silver_get_link_label( array( 'link_label' => $label ) );
+
+	return '' !== $label ? ' aria-label="' . esc_attr( $label ) . '"' : '';
 }
 
 function silver_to_dashed($className) {

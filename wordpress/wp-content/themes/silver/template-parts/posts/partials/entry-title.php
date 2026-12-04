@@ -6,8 +6,9 @@
  * @silver-version 3.16.0
  */
 
-// Blog Single Post > Breadcrumbs: above the category, aligned with the title.
-if ( is_singular( 'post' ) ) {
+// Blog Single Post > Breadcrumbs (posts) or Breadcrumbs cho CPT: above the
+// category, aligned with the title.
+if ( is_singular() ) {
 	silver_blog_breadcrumbs();
 }
 

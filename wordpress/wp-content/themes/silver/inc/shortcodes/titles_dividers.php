@@ -37,6 +37,8 @@ function title_shortcode($atts, $content = null)
 
     'link' => '',
 
+    'link_label' => '',
+
     'target' => '',
 
     'rel' => '',
@@ -100,6 +102,8 @@ function title_shortcode($atts, $content = null)
 
     'rel'    => array(esc_attr($rel)),
 
+    'aria-label' => esc_attr(trim(wp_strip_all_tags($link_label))),
+
   );
 
   $link_output = '';
@@ -158,7 +162,11 @@ function title_shortcode($atts, $content = null)
 
 
 
-  if ($size !== '100') {
+  // The old size in % gives way to Font size tiêu đề (title_font_size, per
+  // screen): its inline style would override the new rules.
+  $has_title_font_size = is_array($atts) && preg_grep('/^title_font_size(__(sm|md|ml|lg))?$/', array_keys(array_filter($atts, 'strlen')));
+
+  if ($size !== '100' && ! $has_title_font_size) {
 
     $css_args_title[] = array('attribute' => 'font-size', 'value' => $size, 'unit' => '%');
   }

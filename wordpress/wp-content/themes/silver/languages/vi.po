@@ -4396,3 +4396,297 @@ msgstr "Sao chép"
 
 msgid "Copied"
 msgstr "Đã sao chép"
+
+msgid "Taxonomy"
+msgstr "Taxonomy"
+
+msgid "WordPress"
+msgstr "WordPress"
+
+msgid "Slug URL"
+msgstr "Slug URL"
+
+msgid "Applies to the shop, blog and portfolio breadcrumbs."
+msgstr "Áp dụng cho breadcrumbs của cửa hàng, blog và portfolio."
+
+msgid "Show home link in breadcrumb"
+msgstr "Hiện link Trang chủ trong breadcrumbs"
+
+msgid "Breadcrumbs Case"
+msgstr "Kiểu chữ breadcrumbs"
+
+msgid "Divider icon"
+msgstr "Icon phân cách"
+
+msgid "Font Awesome icon between the breadcrumb links. Without an icon the divider is a slash ( / ). Rank Math and SEOPress breadcrumbs keep the separator set in the plugin."
+msgstr "Icon Font Awesome giữa các link breadcrumbs. Không chọn icon thì dùng dấu gạch chéo ( / ). Breadcrumbs của Rank Math và SEOPress giữ dấu phân cách cài trong plugin."
+
+msgid "Slash ( / )"
+msgstr "Gạch chéo ( / )"
+
+msgid "Breadcrumbs position"
+msgstr "Vị trí breadcrumbs"
+
+msgid "Default: above the blog title, in the shop toolbar and above the product title. Below header: in a bar under the header on blog, shop, product category and product pages; on the shop, categories and blog archives the bar also shows the page title. Pages with a transparent header and UX Builder product layouts keep the default."
+msgstr "Mặc định: trên tiêu đề blog, trong thanh công cụ cửa hàng và trên tiêu đề sản phẩm. Dưới header: trong thanh dưới header ở trang blog, cửa hàng, danh mục và sản phẩm; ở cửa hàng, danh mục và trang lưu trữ blog, thanh này hiện cả tiêu đề trang. Trang có header trong suốt và bố cục sản phẩm UX Builder giữ kiểu mặc định."
+
+msgid "Below header"
+msgstr "Dưới header"
+
+msgid "Content"
+msgstr "Nội dung"
+
+msgid "Label"
+msgstr "Nhãn"
+
+msgid "Text color"
+msgstr "Màu chữ"
+
+msgid "Highlighted text"
+msgstr "Chữ nổi bật"
+
+msgid "Highlight color"
+msgstr "Màu nổi bật"
+
+msgid "Heading 1"
+msgstr "Tiêu đề 1"
+
+msgid "Heading 2"
+msgstr "Tiêu đề 2"
+
+msgid "Heading 3"
+msgstr "Tiêu đề 3"
+
+msgid "Heading 4"
+msgstr "Tiêu đề 4"
+
+msgid "Container"
+msgstr "Container"
+
+msgid "Paragraph"
+msgstr "Đoạn văn"
+
+msgid "Custom width"
+msgstr "Chiều rộng tùy chỉnh"
+
+msgid "Min width"
+msgstr "Chiều rộng tối thiểu"
+
+msgid "Use \"none\" to clear an inherited limit."
+msgstr "Nhập \"none\" để bỏ giới hạn kế thừa."
+
+msgid "Max width"
+msgstr "Chiều rộng tối đa"
+
+msgid "Container alignment"
+msgstr "Căn container"
+
+msgid "Center"
+msgstr "Giữa"
+
+msgid "Display"
+msgstr "Hiển thị"
+
+msgid "Columns"
+msgstr "Cột"
+
+msgid "Rows"
+msgstr "Hàng"
+
+msgid "Item spans"
+msgstr "Độ rộng item"
+
+msgid "Item column spans"
+msgstr "Số cột của item"
+
+msgid "Item row spans"
+msgstr "Số hàng của item"
+
+msgid "Direction"
+msgstr "Hướng"
+
+msgid "Wrap"
+msgstr "Xuống dòng"
+
+msgid "Justify"
+msgstr "Căn ngang"
+
+msgid "Align items"
+msgstr "Căn item"
+
+msgid "Row gap"
+msgstr "Khoảng cách hàng"
+
+msgid "Column gap"
+msgstr "Khoảng cách cột"
+
+msgid "Column Divided"
+msgstr "Kẻ chia cột"
+
+msgid "Off"
+msgstr "Tắt"
+
+msgid "On"
+msgstr "Bật"
+
+msgid "Row Divided"
+msgstr "Kẻ chia hàng"
+
+msgid "Column span"
+msgstr "Số cột chiếm"
+
+msgid "Row span"
+msgstr "Số hàng chiếm"
+
+msgid "Order"
+msgstr "Thứ tự"
+
+msgid "Align self"
+msgstr "Căn riêng"
+
+msgid "Padding"
+msgstr "Padding"
+
+msgid "Margin"
+msgstr "Margin"
+
+msgid "Background"
+msgstr "Nền"
+
+msgid "Image"
+msgstr "Hình ảnh"
+
+msgid "Size"
+msgstr "Kích thước"
+
+msgid "Overlay"
+msgstr "Lớp phủ"
+
+msgid "Background effect"
+msgstr "Hiệu ứng nền"
+
+msgid "Lottie"
+msgstr "Lottie"
+
+msgid "Lottie animation URL"
+msgstr "URL animation Lottie"
+
+msgid "Paste animation URL or select file"
+msgstr "Dán URL animation hoặc chọn file"
+
+msgid "Settings"
+msgstr "Cài đặt"
+
+msgid "Loop"
+msgstr "Lặp lại"
+
+msgid "Autoplay"
+msgstr "Tự chạy"
+
+msgid "Trigger"
+msgstr "Kích hoạt"
+
+msgid "Mouse out"
+msgstr "Khi rời chuột"
+
+msgid "Speed"
+msgstr "Tốc độ"
+
+msgid "Reverse"
+msgstr "Chạy ngược"
+
+msgid "Scroll action type"
+msgstr "Kiểu hành động khi cuộn"
+
+msgid "Visibility start"
+msgstr "Bắt đầu hiển thị"
+
+msgid "Visibility end"
+msgstr "Kết thúc hiển thị"
+
+msgid "Frame start"
+msgstr "Khung bắt đầu"
+
+msgid "Frame end"
+msgstr "Khung kết thúc"
+
+msgid "Controls"
+msgstr "Nút điều khiển"
+
+msgid "Select..."
+msgstr "Chọn..."
+
+msgid "Posts"
+msgstr "Bài viết"
+
+msgid "Template"
+msgstr "Template"
+
+msgid "Query"
+msgstr "Query"
+
+msgid "Post type"
+msgstr "Loại nội dung"
+
+msgid "Total Posts"
+msgstr "Tổng số bài"
+
+msgid "Offset"
+msgstr "Bỏ qua"
+
+msgid "Order by"
+msgstr "Sắp xếp theo"
+
+msgid "Include / Exclude"
+msgstr "Bao gồm / Loại trừ"
+
+msgid "Posts In"
+msgstr "Chỉ lấy bài"
+
+msgid "Posts Not In"
+msgstr "Loại trừ bài"
+
+msgid "Tax Query"
+msgstr "Lọc theo phân loại"
+
+msgid "Operator"
+msgstr "Toán tử"
+
+msgid "Include children"
+msgstr "Gồm mục con"
+
+msgid "Meta Query"
+msgstr "Lọc theo meta"
+
+msgid "Meta key"
+msgstr "Meta key"
+
+msgid "Compare"
+msgstr "So sánh"
+
+msgid "Meta value"
+msgstr "Giá trị meta"
+
+msgid "Type"
+msgstr "Kiểu"
+
+msgid "Align"
+msgstr "Căn lề"
+
+msgid "Font size"
+msgstr "Cỡ chữ"
+
+msgid "Value size"
+msgstr "Cỡ chữ giá trị"
+
+msgid "Label size"
+msgstr "Cỡ chữ nhãn"
+
+msgid "Font weight"
+msgstr "Độ đậm"
+
+msgid "Font style"
+msgstr "Kiểu chữ"
+
+msgid "Line height"
+msgstr "Chiều cao dòng"

@@ -1,13 +1,7 @@
 <?php
-$link_options    = require __DIR__ . '/commons/links.php';
-$link_aria_label = array(
-	'link_aria_label' => array(
-		'type'    => 'textfield',
-		'heading' => __( 'Aria label', 'silver' ),
-	),
-);
-
-$link_options['options'] = silver_ux_builder_array_insert_after( $link_options['options'], 'link', $link_aria_label );
+// Link group with the shared Label (link_label). The old "Aria label"
+// (link_aria_label) is still read by the shortcode for existing banners.
+$link_options = require __DIR__ . '/commons/links.php';
 
 
 add_ux_builder_shortcode( 'ux_banner', array(
@@ -159,6 +153,7 @@ add_ux_builder_shortcode( 'ux_banner', array(
     'border_options' => require( __DIR__ . '/commons/border.php' ),
     'link_options' => $link_options,
     'video_options' => require( __DIR__ . '/commons/video.php' ),
+    'font_options' => silver_ux_builder_font_size_group( 'ux_banner' ),
     'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     'sticky' => array(
       'type' => 'radio-buttons',

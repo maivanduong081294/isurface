@@ -189,6 +189,7 @@ function silver_mega_menu_item_shortcode($atts, $content = null, $tag = 'ux_mega
     'show_heading' => 'yes',
     'view_all'     => __('Xem tất cả', 'silver'),
     'link'         => '',
+    'link_label'   => '',
     'target'       => '',
     'rel'          => '',
     // Source of the pane: free content or the child categories of a term.
@@ -265,7 +266,8 @@ function silver_mega_menu_item_shortcode($atts, $content = null, $tag = 'ux_mega
     if ('_blank' === $atts['target'] && false === strpos($rel, 'noopener')) $rel = trim($rel . ' noopener');
     $link_atts = ' href="' . esc_url($link) . '"'
       . ($atts['target'] ? ' target="' . esc_attr($atts['target']) . '"' : '')
-      . ($rel ? ' rel="' . esc_attr($rel) . '"' : '');
+      . ($rel ? ' rel="' . esc_attr($rel) . '"' : '')
+      . silver_link_label_attr($atts['link_label']);
   }
 
   ob_start();

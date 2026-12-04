@@ -5,15 +5,9 @@
  * @package Silver
  */
 
-$link_options    = require __DIR__ . '/commons/links.php';
-$link_aria_label = array(
-	'link_aria_label' => array(
-		'type'    => 'textfield',
-		'heading' => __( 'Aria label', 'silver' ),
-	),
-);
-
-$link_options['options'] = silver_ux_builder_array_insert_after( $link_options['options'], 'link', $link_aria_label );
+// Link group with the shared Label (link_label). The old "Aria label"
+// (link_aria_label) is still read by the shortcode for existing animations.
+$link_options = require __DIR__ . '/commons/links.php';
 
 add_ux_builder_shortcode( 'ux_lottie', array(
 	'name'      => __( 'Lottie', 'silver' ),

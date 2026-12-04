@@ -133,7 +133,7 @@ function silver_inline_style_flush( $output ) {
 		if ( null !== $state['page_css'] ) {
 			$state['page_css'][] = $css;
 		} else {
-			$output = '<style>' . $css . '</style>' . $output;
+			$output = silver_inline_style_prepend( '<style>' . $css . '</style>', $output );
 		}
 		$state['css'] = array();
 	}
@@ -141,6 +141,65 @@ function silver_inline_style_flush( $output ) {
 	return $output;
 }
 add_filter( 'do_shortcode_tag', 'silver_inline_style_flush', PHP_INT_MAX );
+
+/**
+ * UX Builder: one root node per element.
+ *
+ * Element styles are not merged in UX Builder (silver_merge_inline_styles()),
+ * so a shortcode, or a filter such as Order / Font, can return a <style> tag
+ * and whitespace next to its root element. The builder then treats them as
+ * part of the element: the outline fails on the text node
+ * (getBoundingClientRect) and a re-render duplicates the element. Leading and
+ * trailing <style> tags move inside the root element.
+ *
+ * @param string $output Shortcode output.
+ * @return string
+ */
+function silver_builder_single_root( $output ) {
+	if ( ! is_string( $output ) || ! function_exists( 'ux_builder_is_active' ) || ! ux_builder_is_active() ) {
+		return $output;
+	}
+	// Whitespace around the root element is a text node too.
+	if ( false === stripos( $output, '<style' ) ) {
+		return trim( $output );
+	}
+	$styles = '';
+	// [^<]*: a style body never spans markup (".*?" could run from a <style>
+	// deep inside the element to the last </style> and move the markup).
+	if ( preg_match( '/(?:\s*<style\b[^>]*>[^<]*<\/style>)+\s*$/i', $output, $match, PREG_OFFSET_CAPTURE ) && '' !== trim( substr( $output, 0, $match[0][1] ) ) ) {
+		$styles = trim( $match[0][0] );
+		$output = substr( $output, 0, $match[0][1] );
+	}
+
+	return trim( silver_inline_style_prepend( $styles, trim( $output ) ) );
+}
+add_filter( 'do_shortcode_tag', 'silver_builder_single_root', PHP_INT_MAX );
+
+/**
+ * Put a <style> tag inside the root element of standalone shortcode output.
+ *
+ * UX Builder re-renders an element ("wrap" => false) by replacing its node
+ * with the new markup: a <style> sibling makes the element two nodes, and the
+ * next re-render then inserts the markup once per node (duplicated element).
+ * The rules target the element by ID, so their place does not matter.
+ *
+ * @param string $style  <style> tag.
+ * @param string $output Shortcode output.
+ * @return string
+ */
+function silver_inline_style_prepend( $style, $output ) {
+	$void = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'style', 'script' );
+	// <style> tags the shortcode printed before its root element move too.
+	if ( preg_match( '/^(\s*<style\b[^>]*>[^<]*<\/style>)+/i', $output, $leading ) ) {
+		$style .= trim( $leading[0] );
+		$output = ltrim( substr( $output, strlen( $leading[0] ) ) );
+	}
+	if ( preg_match( '/^\s*<([a-z][a-z0-9-]*)\b[^>]*>/i', $output, $match ) && ! in_array( strtolower( $match[1] ), $void, true ) ) {
+		return $match[0] . $style . substr( $output, strlen( $match[0] ) );
+	}
+
+	return $style . $output;
+}
 
 /**
  * Buffer from the end of wp_head so CSS generated later, even by the footer,

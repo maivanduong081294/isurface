@@ -37,6 +37,21 @@ function silver_breadcrumbs_field_objects() {
 		$taxonomies[] = 'product_cat';
 	}
 
+	// CPTs and taxonomies of Công cụ > Loại nội dung.
+	if ( function_exists( 'silver_content_types_config' ) ) {
+		$config = silver_content_types_config();
+		foreach ( array_keys( $config['post_types'] ) as $post_type ) {
+			if ( post_type_exists( $post_type ) ) {
+				$post_types[] = $post_type;
+			}
+		}
+		foreach ( $config['taxonomies'] as $taxonomy => $settings ) {
+			if ( ! empty( $settings['public'] ) && taxonomy_exists( $taxonomy ) ) {
+				$taxonomies[] = $taxonomy;
+			}
+		}
+	}
+
 	return apply_filters( 'silver_breadcrumbs_field_objects', array(
 		'post_types' => $post_types,
 		'taxonomies' => $taxonomies,
@@ -96,6 +111,159 @@ function silver_breadcrumbs_blog_override( $enabled ) {
 	return $enabled;
 }
 add_filter( 'silver_blog_breadcrumbs_enabled', 'silver_breadcrumbs_blog_override' );
+
+/**
+ * The CPT view of Công cụ > Loại nội dung being shown.
+ *
+ * @return array{post_type: string, view: string, layout: string}|null view is
+ *         "single" (a post) or "archive" (the CPT archive, or a taxonomy of
+ *         the CPT); layout is the layout chosen in the tool ('' = theme).
+ */
+function silver_content_breadcrumbs_view() {
+	if ( ! function_exists( 'silver_content_types_config' ) ) {
+		return null;
+	}
+	$config = silver_content_types_config();
+	$object = get_queried_object();
+
+	if ( is_singular() && $object instanceof WP_Post && isset( $config['post_types'][ $object->post_type ] ) ) {
+		return array(
+			'post_type' => $object->post_type,
+			'view'      => 'single',
+			'layout'    => $config['post_types'][ $object->post_type ]['single_layout'] ?? '',
+		);
+	}
+	if ( is_post_type_archive() && $object instanceof WP_Post_Type && isset( $config['post_types'][ $object->name ] ) ) {
+		return array(
+			'post_type' => $object->name,
+			'view'      => 'archive',
+			'layout'    => $config['post_types'][ $object->name ]['archive_layout'] ?? '',
+		);
+	}
+	if ( is_tax() && $object instanceof WP_Term && isset( $config['taxonomies'][ $object->taxonomy ] ) ) {
+		$settings = $config['taxonomies'][ $object->taxonomy ];
+		// The first CPT of the taxonomy that turned its archive breadcrumbs on.
+		$enabled = (array) get_theme_mod( 'content_breadcrumbs', array() );
+		$owners  = array_values( array_intersect( $settings['post_types'], array_keys( $config['post_types'] ) ) );
+		$owner   = $owners[0] ?? '';
+		foreach ( $owners as $post_type ) {
+			if ( in_array( $post_type . ':archive', $enabled, true ) ) {
+				$owner = $post_type;
+				break;
+			}
+		}
+		return '' === $owner ? null : array(
+			'post_type' => $owner,
+			'view'      => 'archive',
+			'layout'    => $settings['archive_layout'] ?? '',
+		);
+	}
+	return null;
+}
+
+/**
+ * CPT posts, archives and taxonomies: Breadcrumbs > Breadcrumbs cho CPT, then
+ * the Breadcrumbs field of the post or term. Page, UX Block and UX Builder
+ * layouts do not use the theme templates (they use the Breadcrumbs element).
+ *
+ * @param bool $enabled Blog option.
+ * @return bool
+ */
+function silver_content_breadcrumbs_enabled( $enabled ) {
+	$view = silver_content_breadcrumbs_view();
+	if ( ! $view ) {
+		return $enabled;
+	}
+	if ( in_array( $view['layout'], array( 'page', 'ux-block', 'ux-block-main', 'builder' ), true ) ) {
+		return false;
+	}
+	$override = silver_breadcrumbs_override();
+	if ( '' !== $override ) {
+		return 'show' === $override;
+	}
+	return in_array( $view['post_type'] . ':' . $view['view'], (array) get_theme_mod( 'content_breadcrumbs', array() ), true );
+}
+add_filter( 'silver_blog_breadcrumbs_enabled', 'silver_content_breadcrumbs_enabled' );
+
+/**
+ * Trail of a CPT view, for silver_blog_breadcrumb_fallback(): CPT archive >
+ * parent terms > term > post.
+ *
+ * @return array|null List of array( name, url ), without Home; null when the
+ *                    view is not a CPT view.
+ */
+function silver_content_breadcrumb_crumbs() {
+	$view = silver_content_breadcrumbs_view();
+	if ( ! $view ) {
+		return null;
+	}
+	$type   = get_post_type_object( $view['post_type'] );
+	$crumbs = array();
+	$object = get_queried_object();
+	$is_archive = 'archive' === $view['view'] && is_post_type_archive();
+
+	if ( $type && $type->has_archive ) {
+		$crumbs[] = array( $type->labels->name, $is_archive ? '' : get_post_type_archive_link( $type->name ) );
+	} elseif ( $type && $is_archive ) {
+		$crumbs[] = array( $type->labels->name, '' );
+	}
+
+	if ( $object instanceof WP_Term ) {
+		$crumbs = array_merge( $crumbs, silver_blog_breadcrumb_terms( $object ) );
+	} elseif ( $object instanceof WP_Post ) {
+		$term = silver_content_breadcrumb_term( $object );
+		if ( $term ) {
+			$crumbs = array_merge( $crumbs, silver_blog_breadcrumb_terms( $term ) );
+		}
+		$crumbs[] = array( single_post_title( '', false ), '' );
+	}
+	return $crumbs;
+}
+
+/**
+ * WooCommerce breadcrumbs of a CPT view: its Home crumb, then the CPT trail
+ * (WooCommerce has no terms for custom post types).
+ *
+ * @param array $crumbs List of array( name, url ).
+ * @return array
+ */
+function silver_content_woocommerce_breadcrumb( $crumbs ) {
+	$content = silver_content_breadcrumb_crumbs();
+	if ( null === $content ) {
+		return $crumbs;
+	}
+	$home = isset( $crumbs[0][1] ) && untrailingslashit( $crumbs[0][1] ) === untrailingslashit( home_url() ) ? array( $crumbs[0] ) : array();
+
+	return array_merge( $home, $content );
+}
+add_filter( 'woocommerce_get_breadcrumb', 'silver_content_woocommerce_breadcrumb', 20 );
+
+/**
+ * Main term of a CPT post: the taxonomy used in its URLs, else its first
+ * public taxonomy of the tool (Rank Math primary term first).
+ *
+ * @param WP_Post $post Post.
+ * @return WP_Term|null
+ */
+function silver_content_breadcrumb_term( $post ) {
+	$config     = silver_content_types_config();
+	$taxonomies = array();
+	if ( ! empty( $config['post_types'][ $post->post_type ]['url_taxonomy'] ) ) {
+		$taxonomies[] = $config['post_types'][ $post->post_type ]['url_taxonomy'];
+	}
+	foreach ( $config['taxonomies'] as $taxonomy => $settings ) {
+		if ( ! empty( $settings['public'] ) && in_array( $post->post_type, $settings['post_types'], true ) ) {
+			$taxonomies[] = $taxonomy;
+		}
+	}
+	foreach ( array_unique( $taxonomies ) as $taxonomy ) {
+		$term = taxonomy_exists( $taxonomy ) ? silver_content_url_term( $post->ID, $taxonomy ) : null;
+		if ( $term ) {
+			return $term;
+		}
+	}
+	return null;
+}
 
 /**
  * Whether the page being shown is a page with its breadcrumbs on.
@@ -170,6 +338,12 @@ function silver_breadcrumbs_field_help( $object ) {
 		case 'page':
 			return __( 'Default: Breadcrumbs > Show breadcrumbs on pages. The shop page: shown.', 'silver' );
 		default:
+			if ( function_exists( 'silver_content_types_config' ) ) {
+				$config = silver_content_types_config();
+				if ( isset( $config['post_types'][ $object ] ) || isset( $config['taxonomies'][ $object ] ) ) {
+					return __( 'Mặc định: Giao diện → Tùy biến → Breadcrumbs → Breadcrumbs cho CPT.', 'silver' );
+				}
+			}
 			return __( 'Default: shown.', 'silver' );
 	}
 }

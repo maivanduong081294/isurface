@@ -217,9 +217,10 @@ function ux_builder_parse_value($value, $use_indexes = false)
 }
 
 /**
- * Prepare responsive values for mobile-first CSS: explicit values stay at
- * their own tier, CSS inherits upwards, and the lowest configured tier is
- * used as the base so smaller screens never end up without a value.
+ * Prepare responsive values for mobile-first CSS: each value stays at the
+ * screen it was set for and applies from that screen up (min-width media
+ * query); CSS inherits upwards. A value set only for a larger screen does not
+ * apply to smaller ones: they keep the element's own style.
  *
  * @param  array $values
  * @return array
@@ -230,18 +231,7 @@ function ux_builder_process_breakpoint_values($values)
     return $value !== null && $value !== '';
   });
 
-  if (empty($values)) {
-    return $values;
-  }
-
-  // Mobile-first: the lowest configured tier becomes the base value (no media
-  // query) so a value set only for desktop still applies to smaller screens.
-  $lowest = min(array_keys($values));
-  if ($lowest > 0) {
-    $values[0] = $values[$lowest];
-    unset($values[$lowest]);
-    ksort($values);
-  }
+  ksort($values);
 
   return $values;
 }

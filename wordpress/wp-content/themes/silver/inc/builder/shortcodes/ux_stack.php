@@ -81,6 +81,7 @@ add_ux_builder_shortcode( 'ux_stack', array(
 			),
 		),
 		'slider_options' => require( __DIR__ . '/commons/repeater-slider.php' ),
+		'font_options' => silver_ux_builder_font_size_group( 'ux_stack' ),
 		'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
 	),
 ) );

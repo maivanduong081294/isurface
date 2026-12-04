@@ -1,6 +1,7 @@
 <?php
 // [ux_banner]
 function silver_ux_banner( $atts, $content = null ){
+	$raw_atts = (array) $atts;
 
 	extract( $atts = ux_builder_shortcode_atts( array(
 		'_id'                => 'banner-' . rand(),
@@ -140,10 +141,15 @@ function silver_ux_banner( $atts, $content = null ){
 	/* Links */
 	$start_link = '';
 	$end_link   = '';
+	// The link covers the banner and has no text of its own: Label, then the
+	// old "Aria label" of existing banners, then the linked item's name.
+	$link_label = silver_get_link_label( $raw_atts );
+	if ( '' === $link_label ) $link_label = trim( wp_strip_all_tags( (string) $link_aria_label ) );
+	if ( '' === $link_label ) $link_label = silver_get_link_label( $raw_atts, true );
 	$link_atts  = array(
 		'class'      => 'fill',
 		'href'       => esc_url( $link ),
-		'aria-label' => esc_attr( $link_aria_label ),
+		'aria-label' => esc_attr( $link_label ),
 		'target'     => esc_attr( $target ),
 		'rel'        => esc_attr( $rel ),
 	);

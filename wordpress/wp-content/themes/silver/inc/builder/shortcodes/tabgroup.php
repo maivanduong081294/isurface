@@ -96,6 +96,7 @@ add_ux_builder_shortcode( 'tabgroup', array(
 		        ),
 	        ),
         ),
+        'font_options' => silver_ux_builder_font_size_group( 'tabgroup' ),
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

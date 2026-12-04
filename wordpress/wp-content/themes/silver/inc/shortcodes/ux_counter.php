@@ -53,9 +53,9 @@ function silver_counter_shortcode($atts, $content = null, $tag = 'ux_counter')
     <?php
     echo silver_responsive_style_tag($id, $atts, array( // phpcs:ignore WordPress.Security.EscapeOutput
       'align'       => array('selector' => '', 'only_overrides' => true, 'default' => 'center', 'map' => silver_responsive_map('text_align')),
-      'value_size'  => array('selector' => '.ux-counter-value', 'property' => 'font-size'),
+      'value_size'  => array('selector' => '.ux-counter-value', 'property' => 'font-size', 'unit' => 'rem', 'css_value' => true),
       'value_color' => array('selector' => '.ux-counter-value', 'property' => 'color'),
-      'label_size'  => array('selector' => '.ux-counter-label', 'property' => 'font-size'),
+      'label_size'  => array('selector' => '.ux-counter-label', 'property' => 'font-size', 'unit' => 'rem', 'css_value' => true),
       'label_color' => array('selector' => '.ux-counter-label', 'property' => 'color'),
       'gap'         => array('selector' => '.ux-counter-label', 'property' => 'margin-top'),
     ));

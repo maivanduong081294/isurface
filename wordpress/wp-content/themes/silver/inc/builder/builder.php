@@ -7,6 +7,7 @@ require_once __DIR__ . '/css-value.php';
 require_once __DIR__ . '/quick-view.php';
 require_once __DIR__ . '/theme-colors.php';
 require_once __DIR__ . '/filters.php';
+require_once __DIR__ . '/option-layout.php';
 
 // Templates
 add_action( 'ux_builder_setup', function () {

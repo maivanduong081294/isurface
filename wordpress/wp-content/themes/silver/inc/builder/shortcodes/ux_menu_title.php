@@ -24,6 +24,7 @@ add_ux_builder_shortcode( 'ux_menu_title', array(
 			'default'    => '',
 			'auto_focus' => true,
 		),
+		'font_options' => silver_ux_builder_font_size_group( 'ux_menu_title' ),
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ) );

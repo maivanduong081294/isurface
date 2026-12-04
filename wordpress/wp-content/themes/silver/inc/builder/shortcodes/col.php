@@ -233,6 +233,7 @@ add_ux_builder_shortcode( 'col', array(
             'min' => 0,
         ),
 	    'border_options' => require( __DIR__ . '/commons/border.php' ),
+        'font_options' => silver_ux_builder_font_size_group( 'col' ),
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

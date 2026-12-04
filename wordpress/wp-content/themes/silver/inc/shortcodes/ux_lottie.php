@@ -45,6 +45,7 @@ function silver_render_ux_lottie_shortcode( $atts, $content, $tag ) {
 			'margin__sm'         => null,
 			'link'               => '',
 			'link_aria_label'    => '',
+			'link_label'         => '',
 			'target'             => '_self',
 			'rel'                => '',
 			'class'              => '',
@@ -70,7 +71,8 @@ function silver_render_ux_lottie_shortcode( $atts, $content, $tag ) {
 		'href'       => esc_url( $atts['link'] ),
 		'target'     => esc_attr( $atts['target'] ),
  		'rel'        => esc_attr( $atts['rel'] ),
-		'aria-label' => esc_attr( $atts['link_aria_label'] ),
+		// Label, else the old "Aria label" of existing animations.
+		'aria-label' => esc_attr( silver_get_link_label( $atts ) ?: silver_get_link_label( array( 'link_label' => $atts['link_aria_label'] ) ) ),
 	);
 
 	$player_atts = array(

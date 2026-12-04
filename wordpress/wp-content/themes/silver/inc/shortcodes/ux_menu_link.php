@@ -32,6 +32,7 @@ function silver_render_ux_menu_link_shortcode( $atts, $content, $tag ) {
 			'post'       => '',
 			'term'       => '',
 			'link'       => '',
+			'link_label' => '',
 			'target'     => '_self',
 			'rel'        => '',
 		),
@@ -57,6 +58,8 @@ function silver_render_ux_menu_link_shortcode( $atts, $content, $tag ) {
 
 		if ( 'post_type_archive' === $link_data['object_type'] ) {
 			$is_active = $wp_query->is_post_type_archive( $link_data['object_name'] );
+		} elseif ( 'home' === $link_data['object_type'] ) {
+			$is_active = is_front_page();
 		} elseif ( $object_id && $queried_object && $queried_object_id === $object_id ) {
 			$is_active = 'post_type' === $link_data['object_type']
 				? $wp_query->is_singular
@@ -117,7 +120,7 @@ function silver_render_ux_menu_link_shortcode( $atts, $content, $tag ) {
 
 	?>
 	<div<?php if ( ! empty( $atts['_id'] ) ) : ?> id="<?php echo esc_attr( $atts['_id'] ); ?>"<?php endif; ?> class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>">
-		<a class="ux-menu-link__link flex" href="<?php echo esc_url( $link ); ?>" <?php echo silver_parse_target_rel( $link_atts, true ); ?>>
+		<a class="ux-menu-link__link flex" href="<?php echo esc_url( $link ); ?>" <?php echo silver_parse_target_rel( $link_atts, true ); ?><?php echo silver_link_label_attr( $atts['link_label'] ); ?>>
 			<?php echo $icon; ?>
 			<span class="ux-menu-link__text">
 				<?php echo esc_html( $atts['text'] ); ?>

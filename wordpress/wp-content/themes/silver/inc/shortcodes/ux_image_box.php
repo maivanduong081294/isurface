@@ -9,6 +9,7 @@ function ux_image_box( $atts, $content = null ) {
 		'depth'           => '',
 		'depth_hover'     => '',
 		'link'            => '',
+		'link_label'      => '',
 		'target'          => '_self',
 		'rel'             => '',
 		// Box styles
@@ -49,8 +50,14 @@ function ux_image_box( $atts, $content = null ) {
 		'rel'    => array( $rel ),
 	);
 
-	$link_start = '<a href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . '>';
-	$link_end   = '</a>';
+	// Stretched link (as ux_container): covers the whole box, image and text,
+	// without wrapping the content in an <a>. Accessible name: the Label
+	// option, else the post title / term name of the Link Type.
+	if ( $link ) {
+		$link_label    = silver_get_link_label( (array) $atts, true );
+		$classes_box[] = 'image-box-has-link';
+	}
+	$link_html = '<a class="image-box-link" href="' . esc_url( $link ) . '"' . silver_parse_target_rel( $link_atts ) . silver_link_label_attr( $link_label ) . ' style="position:absolute;top:0;right:0;bottom:0;left:0;z-index:2"></a>';
 
 	if ( $style ) $classes_box[] = 'box-' . $style;
 	if ( $style == 'overlay' ) $classes_box[] = 'dark';
@@ -144,16 +151,15 @@ function ux_image_box( $atts, $content = null ) {
 
 	?>
 	<?php echo $responsive_style; // phpcs:ignore WordPress.Security.EscapeOutput ?>
-	<div<?php echo $_id ? ' id="' . esc_attr( $_id ) . '"' : ''; ?> class="box has-hover <?php echo esc_attr( implode( ' ', $classes_box ) ); ?>" <?php echo $animate; ?>>
+	<div<?php echo $_id ? ' id="' . esc_attr( $_id ) . '"' : ''; ?> class="box has-hover <?php echo esc_attr( implode( ' ', $classes_box ) ); ?>"<?php echo $link ? ' style="position:relative"' : ''; ?> <?php echo $animate; ?>>
+		<?php if ( $link ) echo $link_html; // phpcs:ignore WordPress.Security.EscapeOutput ?>
 
 		<div class="box-image" <?php echo get_shortcode_inline_css( $css_image ); ?>>
-			<?php if ( $link ) echo $link_start; ?>
 			<div class="<?php echo esc_attr( implode( ' ', $classes_image ) ); ?>" <?php echo get_shortcode_inline_css( $css_image_height ); ?>>
 				<?php echo silver_get_image( $img, $image_size ); ?>
 				<?php if ( $image_overlay ) { ?><div class="overlay" style="<?php echo esc_attr( silver_overlay_style( $image_overlay ) ); ?>"></div><?php } ?>
 				<?php if ( $style == 'shade' ) { ?><div class="shade"></div><?php } ?>
 			</div>
-			<?php if ( $link ) echo $link_end; ?>
 		</div>
 
 		<div class="box-text <?php echo esc_attr( implode( ' ', $classes_text ) ); ?>" <?php echo get_shortcode_inline_css( $css_args ); ?>>

@@ -273,6 +273,7 @@ add_ux_builder_shortcode( 'featured_box',
 				),
 			),
 			'link_group'  => require( __DIR__ . '/commons/links.php' ),
+			'font_options' => silver_ux_builder_font_size_group( 'featured_box' ),
 			'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
 		),
 	)

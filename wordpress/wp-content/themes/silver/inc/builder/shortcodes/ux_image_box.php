@@ -83,6 +83,7 @@ add_ux_builder_shortcode( 'ux_image_box', array(
             )
         ),
         'link_group' => require( __DIR__ . '/commons/links.php' ),
+        'font_options' => silver_ux_builder_font_size_group( 'ux_image_box' ),
     ),
     require( __DIR__ . '/commons/box-styles.php' ) ),
 ) );

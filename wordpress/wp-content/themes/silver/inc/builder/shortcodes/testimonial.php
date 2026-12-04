@@ -88,12 +88,14 @@ add_ux_builder_shortcode( 'testimonial', array(
         ),
        'name' => array(
             "type" => "textfield",
-            "heading" => "Name",
+            "heading" => __( 'Tiêu đề', 'silver' ),
+            "description" => __( 'Tên người đánh giá.', 'silver' ),
             "default" => ""
         ),
         'company' => array(
             "type" => "textfield",
-            "heading" => "Company",
+            "heading" => __( 'Phụ đề', 'silver' ),
+            "description" => __( 'Chức vụ, công ty…', 'silver' ),
             "default" => ""
         ),
 
@@ -110,6 +112,7 @@ add_ux_builder_shortcode( 'testimonial', array(
                'max' => 5,
                'min' => 0,
         ),
+        'font_options' => silver_ux_builder_font_size_group( 'testimonial' ),
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     )
 ) );

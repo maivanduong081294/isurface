@@ -219,7 +219,7 @@ function silver_blog_breadcrumbs( $location = 'title' ) {
 		return;
 	}
 
-	if ( is_singular( 'post' ) ) {
+	if ( is_singular() ) {
 		if ( $single_done || get_the_ID() !== get_queried_object_id() ) {
 			return;
 		}
@@ -255,14 +255,36 @@ function silver_blog_breadcrumb_fallback() {
 		$crumbs[] = array( _x( 'Home', 'breadcrumb', 'silver' ), home_url( '/' ) );
 	}
 
+	// CPTs of Công cụ > Loại nội dung: Home > CPT archive > terms > post.
+	$content_crumbs = function_exists( 'silver_content_breadcrumb_crumbs' ) ? silver_content_breadcrumb_crumbs() : null;
+
 	// Single posts: Home > root category > ... > main category > post, as the
 	// WooCommerce breadcrumbs (no posts page crumb).
 	$page_for_posts = (int) get_option( 'page_for_posts' );
-	if ( $page_for_posts && ! is_home() && ! is_search() && ! is_singular( 'post' ) ) {
+	if ( $page_for_posts && null === $content_crumbs && ! is_home() && ! is_search() && ! is_singular() ) {
 		$crumbs[] = array( get_the_title( $page_for_posts ), get_permalink( $page_for_posts ) );
 	}
 
-	if ( is_singular( 'post' ) ) {
+	if ( null !== $content_crumbs ) {
+		$crumbs = array_merge( $crumbs, $content_crumbs );
+	} elseif ( is_page() && ! is_front_page() ) {
+		// Pages (Breadcrumbs element): Home > parent pages > page.
+		foreach ( array_reverse( get_post_ancestors( get_queried_object_id() ) ) as $ancestor_id ) {
+			$crumbs[] = array( get_the_title( $ancestor_id ), get_permalink( $ancestor_id ) );
+		}
+		$crumbs[] = array( single_post_title( '', false ), '' );
+	} elseif ( is_singular() && ! is_singular( 'post' ) ) {
+		// Other post types (Breadcrumbs element): Home > archive > post.
+		$type = get_post_type_object( get_post_type( get_queried_object_id() ) );
+		if ( $type && $type->has_archive ) {
+			$crumbs[] = array( $type->labels->name, get_post_type_archive_link( $type->name ) );
+		}
+		$crumbs[] = array( single_post_title( '', false ), '' );
+	} elseif ( is_post_type_archive() ) {
+		$crumbs[] = array( post_type_archive_title( '', false ), '' );
+	} elseif ( is_tax() && ! is_tax( 'post_format' ) ) {
+		$crumbs = array_merge( $crumbs, silver_blog_breadcrumb_terms( get_queried_object() ) );
+	} elseif ( is_singular( 'post' ) ) {
 		$category = silver_post_main_category( get_queried_object_id() );
 		if ( $category ) {
 			$crumbs = array_merge( $crumbs, silver_blog_breadcrumb_terms( $category ) );

@@ -14,35 +14,88 @@ if (! function_exists('silver_ux_builder_link_options')) {
 
     if ($group !== null) return $group;
 
-    // Các post type public (trừ attachment): page, post, product, CPT của bạn...
-    $post_types = array_values(array_diff(
-      get_post_types(array('public' => true)),
-      array('attachment')
-    ));
+    // UX Builder dựng option ở init (priority 10), trước khi CPT / taxonomy
+    // của Công cụ → Loại nội dung đăng ký (priority 20): lấy thêm từ cấu hình.
+    $config = function_exists('silver_content_types_config') ? silver_content_types_config() : array('post_types' => array(), 'taxonomies' => array());
 
-    // CPT có trang archive.
-    $archive_options = array('' => __('Select...'));
-    foreach (get_post_types(array('public' => true, 'has_archive' => true), 'objects') as $pt) {
-      $archive_options[$pt->name] = $pt->labels->name;
+    // Post type public (trừ attachment, UX Blocks): page, post, product, CPT...
+    $type_labels   = array();
+    $archive_types = array();
+    foreach (get_post_types(array('public' => true), 'objects') as $pt) {
+      if (in_array($pt->name, array('attachment', 'blocks'), true)) continue;
+      $type_labels[$pt->name] = $pt->labels->name;
+      if ($pt->has_archive) $archive_types[$pt->name] = $pt->labels->name;
+    }
+    foreach ($config['post_types'] as $key => $type) {
+      $type_labels += array($key => $type['label']);
+      if (! empty($type['archive'])) $archive_types += array($key => $type['label']);
     }
 
+    // CPT có trang archive.
+    $archive_options = array('' => __('Select...')) + $archive_types;
+
     // Taxonomy public + 1 field chọn term cho mỗi taxonomy.
-    $taxonomies = get_taxonomies(array('public' => true), 'objects');
-    unset($taxonomies['post_format']);
+    $tax_labels = array();
+    foreach (get_taxonomies(array('public' => true), 'objects') as $tax) {
+      if ('post_format' === $tax->name) continue;
+      $tax_labels[$tax->name] = array($tax->labels->name, $tax->labels->singular_name);
+    }
+    foreach ($config['taxonomies'] as $key => $tax) {
+      if (! empty($tax['public'])) $tax_labels += array($key => array($tax['label'], $tax['singular']));
+    }
 
     $tax_options = array();
     $term_fields = array();
-    foreach ($taxonomies as $tax) {
-      $tax_options[$tax->name] = $tax->labels->name;
+    foreach ($tax_labels as $name => $labels) {
+      $tax_options[$name] = $labels[0];
 
-      $term_fields['link_term_' . $tax->name] = array(
+      $term_fields['link_term_' . $name] = array(
         'type'       => 'select',
-        'heading'    => $tax->labels->singular_name,
-        'conditions' => 'link_type === "term" && link_taxonomy === "' . $tax->name . '"',
+        'heading'    => $labels[1],
+        'conditions' => 'link_type === "term" && link_taxonomy === "' . $name . '"',
         'config'     => array(
           'placeholder' => __('Select...'),
           'termSelect'  => array(
-            'taxonomies' => $tax->name,
+            'taxonomies' => $name,
+          ),
+        ),
+      );
+    }
+
+    // Chọn bài: lọc theo loại nội dung trước, rồi tìm theo tiêu đề / ID / URL
+    // (25 kết quả mỗi lần tìm), nên không phải tải hết bài khi site có nhiều bài.
+    // "Tất cả loại" giữ field link_post cũ; mỗi loại có field link_post_{loại}.
+    $post_fields = array(
+      'link_post_type' => array(
+        'type'       => 'select',
+        'heading'    => __('Post type'),
+        'default'    => '',
+        'conditions' => 'link_type === "post"',
+        'options'    => array('' => __('Tất cả loại', 'silver')) + $type_labels,
+      ),
+      'link_post' => array(
+        'type'        => 'select',
+        'heading'     => __('Post'),
+        'description' => __('Tìm theo tiêu đề, ID hoặc URL.', 'silver'),
+        'conditions'  => 'link_type === "post" && ! link_post_type',
+        'config'      => array(
+          'placeholder' => __('Select...'),
+          'postSelect'  => array(
+            'post_type' => array_keys($type_labels),
+          ),
+        ),
+      ),
+    );
+    foreach ($type_labels as $name => $label) {
+      $post_fields['link_post_' . $name] = array(
+        'type'        => 'select',
+        'heading'     => $label,
+        'description' => __('Tìm theo tiêu đề, ID hoặc URL.', 'silver'),
+        'conditions'  => 'link_type === "post" && link_post_type === "' . $name . '"',
+        'config'      => array(
+          'placeholder' => __('Select...'),
+          'postSelect'  => array(
+            'post_type' => array($name),
           ),
         ),
       );
@@ -62,6 +115,8 @@ if (! function_exists('silver_ux_builder_link_options')) {
               'post'    => __('Post'),
               'term'    => __('Taxonomy'),
               'archive' => __('Archive'),
+              'home'    => __('Trang chủ', 'silver'),
+              'current' => __('Link hiện tại', 'silver'),
             ),
           ),
           'link' => array(
@@ -69,17 +124,9 @@ if (! function_exists('silver_ux_builder_link_options')) {
             'heading'    => __('Link'),
             'conditions' => 'link_type === "custom"',
           ),
-          'link_post' => array(
-            'type'       => 'select',
-            'heading'    => __('Post'),
-            'conditions' => 'link_type === "post"',
-            'config'     => array(
-              'placeholder' => __('Select...'),
-              'postSelect'  => array(
-                'post_type' => $post_types,
-              ),
-            ),
-          ),
+        ),
+        $post_fields,
+        array(
           'link_taxonomy' => array(
             'type'       => 'select',
             'heading'    => __('Taxonomy'),
@@ -98,6 +145,12 @@ if (! function_exists('silver_ux_builder_link_options')) {
             'default'    => '',
             'conditions' => 'link_type === "archive"',
             'options'    => $archive_options,
+          ),
+          'link_label' => array(
+            'type'        => 'textfield',
+            'heading'     => __('Label', 'silver'),
+            'description' => __('aria-label của link. Vd. Xem bài ABC.', 'silver'),
+            'default'     => '',
           ),
           'target' => array(
             'type'    => 'select',

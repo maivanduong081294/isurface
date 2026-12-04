@@ -73,6 +73,7 @@ add_ux_builder_shortcode( 'ux_menu_link', array(
 			'options' => require __DIR__ . '/values/menu-labels.php',
 		),
 		'link_options'     => $silver_ux_menu_link_options,
+		'font_options' => silver_ux_builder_font_size_group( 'ux_menu_link' ),
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ) );

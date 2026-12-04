@@ -4,22 +4,7 @@ return array(
 	'type'    => 'group',
 	'heading' => 'Typography',
 	'options' => array(
-		'font_size'   => array(
-            'type' => 'css-value',
-            'heading' => __( 'Font size', 'silver' ),
-            'responsive' => true,
-            'default' => '',
-            'css_property' => 'font-size',
-            'placeholder' => '16px, 1rem, clamp(1rem, 2vw, 2rem)',
-        ),
-		'line_height' => array(
-			'type'       => 'slider',
-			'heading'    => __( 'Line height', 'silver' ),
-			'responsive' => true,
-			'max'        => 3,
-			'min'        => 0.75,
-			'step'       => 0.05,
-		),
+		// Font size and line height: Font group (silver_ux_builder_font_size_group()).
 		'text_align'  => array(
 			'type'       => 'radio-buttons',
 			'heading'    => __( 'Text align', 'silver' ),

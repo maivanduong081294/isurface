@@ -68,6 +68,15 @@ $ux_posts_layout['options'] = silver_ux_builder_array_insert_after($ux_posts_lay
 	),
 ));
 
+// Query hiện tại dùng phân trang URL của trang danh sách, không có Relay AJAX:
+// mọi kiểu Pagination đều hiển thị dạng số trang, không cần Result count/ID/Class.
+$ux_posts_relay = require __DIR__ . '/commons/relay.php';
+$ux_posts_relay['options']['relay']['description'] = __('Query hiện tại: luôn dùng phân trang /page/2/.', 'silver');
+foreach (array('relay_control_result_count', 'relay_id', 'relay_class') as $ux_posts_relay_field) {
+	$ux_posts_relay['options'][$ux_posts_relay_field]['conditions'] = '(' . $ux_posts_relay['options'][$ux_posts_relay_field]['conditions'] . ') && query !== "current"';
+}
+unset($ux_posts_relay_field);
+
 add_ux_builder_shortcode('ux_posts', array(
 	'name'      => __('Posts', 'silver'),
 	'category'  => __('Content'),
@@ -101,11 +110,22 @@ add_ux_builder_shortcode('ux_posts', array(
 			'type'    => 'group',
 			'heading' => __('Query', 'silver'),
 			'options' => array(
+				'query'     => array(
+					'type'        => 'select',
+					'heading'     => __('Nguồn bài', 'silver'),
+					'description' => __('Query hiện tại: bài và phân trang của trang danh sách đang mở.', 'silver'),
+					'default'     => '',
+					'options'     => array(
+						''        => __('Tùy chỉnh', 'silver'),
+						'current' => __('Query hiện tại', 'silver'),
+					),
+				),
 				'post_type' => array(
-					'type'    => 'select',
-					'heading' => __('Post type', 'silver'),
-					'default' => 'post',
-					'options' => $ux_posts_types,
+					'type'        => 'select',
+					'heading'     => __('Post type', 'silver'),
+					'description' => __('Với Query hiện tại: chỉ dùng để xem trước trong UX Builder.', 'silver'),
+					'default'     => 'post',
+					'options'     => $ux_posts_types,
 				),
 				'posts'     => array(
 					'type'        => 'textfield',
@@ -114,9 +134,10 @@ add_ux_builder_shortcode('ux_posts', array(
 					'default'     => '8',
 				),
 				'offset'    => array(
-					'type'    => 'textfield',
-					'heading' => __('Offset', 'silver'),
-					'default' => '',
+					'type'       => 'textfield',
+					'heading'    => __('Offset', 'silver'),
+					'conditions' => 'query !== "current"',
+					'default'    => '',
 				),
 				'orderby'   => array(
 					'type'    => 'select',
@@ -275,9 +296,9 @@ add_ux_builder_shortcode('ux_posts', array(
 
 		'layout_options'        => $ux_posts_layout,
 		'layout_options_slider' => require __DIR__ . '/commons/repeater-slider.php',
-		'relay_options'         => require __DIR__ . '/commons/relay.php',
+		'relay_options'         => $ux_posts_relay,
 		'advanced_options'      => require __DIR__ . '/commons/advanced.php',
 	),
 ));
 
-unset($ux_posts_layout, $ux_posts_types,$ux_posts_tax, $ux_posts_tax_options, $ux_posts_term_fields);
+unset($ux_posts_layout, $ux_posts_relay, $ux_posts_types,$ux_posts_tax, $ux_posts_tax_options, $ux_posts_term_fields);

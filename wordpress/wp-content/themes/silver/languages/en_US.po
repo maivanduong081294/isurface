@@ -1957,3 +1957,608 @@ msgctxt "Color name"
 msgid "Alert"
 msgstr ""
 
+msgid "Primary Taxonomy trong Rank Math"
+msgstr "Primary taxonomy in Rank Math"
+
+msgid "trang blog"
+msgstr "blog page"
+
+msgid "trang WooCommerce"
+msgstr "WooCommerce page"
+
+msgid "Breadcrumbs cho CPT"
+msgstr "Breadcrumbs for CPTs"
+
+msgid "Item (trong Flex/Grid)"
+msgstr "Item (in Flex/Grid)"
+
+msgid "Loại nội dung"
+msgstr "Content types"
+
+msgid "Không tìm thấy kết quả."
+msgstr "No results found."
+
+msgid "Tìm tùy chọn"
+msgstr "Search options"
+
+msgid "Mã nội bộ không hợp lệ. Dùng tối đa %d ký tự, bắt đầu bằng chữ thường và chỉ dùng a–z, 0–9, dấu gạch ngang hoặc gạch dưới."
+msgstr "Invalid key. Use up to %d characters, starting with a lowercase letter, using only a–z, 0–9, hyphens or underscores."
+
+msgid "Hãy nhập tên danh sách, tên số ít và slug URL."
+msgstr "Enter the plural name, singular name and URL slug."
+
+msgid "Taxonomy dùng trong URL không hợp lệ."
+msgstr "The taxonomy used in the URL is invalid."
+
+msgid "Tuỳ chọn “%s” không hợp lệ."
+msgstr "The “%s” option is invalid."
+
+msgid "Hãy chọn một UX Block làm bố cục dùng chung."
+msgstr "Choose a UX Block as the shared layout."
+
+msgid "Hãy chọn một Page làm bố cục bài chi tiết."
+msgstr "Choose a page as the single post layout."
+
+msgid "Hãy chọn một Page làm bố cục trang danh sách."
+msgstr "Choose a page as the archive layout."
+
+msgid "Bố cục “Toàn chiều rộng cho UX Builder” cần bật quyền sử dụng UX Builder."
+msgstr "The “Full width for UX Builder” layout requires UX Builder access to be enabled."
+
+msgid "CPT được gắn không hợp lệ."
+msgstr "Invalid attached CPT."
+
+msgid "Mã nội bộ “%s” đã được sử dụng."
+msgstr "The key “%s” is already in use."
+
+msgid "Slug URL “%s” đã được dùng trong cấu hình."
+msgstr "The URL slug “%s” is already used in the configuration."
+
+msgid "Taxonomy dùng trong URL của “%s” phải có trang công khai và được gắn với CPT này."
+msgstr "The taxonomy used in the URLs of “%s” must be public and attached to this CPT."
+
+msgid "Hãy gắn “%s” với ít nhất một loại nội dung."
+msgstr "Attach “%s” to at least one content type."
+
+msgid "Loại nội dung gắn với “%1$s” chưa khả dụng trên website này: %2$s."
+msgstr "Content types attached to “%1$s” are not available on this site: %2$s."
+
+msgid "Slug “%s” thuộc CPT khác. Chọn taxonomy này trong mục Taxonomy trong URL bài của CPT để dùng chung tiền tố."
+msgstr "The slug “%s” belongs to another CPT. Choose this taxonomy in the CPT's “Taxonomy in post URLs” to share the prefix."
+
+msgid "Page “/%1$s/” không dùng chung được cho “%2$s” và “%3$s” vì chúng thuộc các CPT khác nhau. Một page chỉ dùng chung cho một CPT và các taxonomy của CPT đó."
+msgstr "The page “/%1$s/” cannot be shared by “%2$s” and “%3$s” because they belong to different CPTs. A page can only be shared by one CPT and its taxonomies."
+
+msgid "Page “/%1$s/” của “%2$s” không tồn tại, chưa được đăng hoặc đang đặt mật khẩu."
+msgstr "The page “/%1$s/” of “%2$s” does not exist, is not published or is password protected."
+
+msgid "Page “%s” đang là trang chủ, trang blog hoặc trang WooCommerce nên không dùng làm bố cục được."
+msgstr "The page “%s” is the front page, the blog page or a WooCommerce page, so it cannot be used as a layout."
+
+msgid "Page “/%1$s/” có page con. Các page con sẽ bị đường dẫn của “%2$s” che mất, hãy chuyển chúng sang page cha khác trước."
+msgstr "The page “/%1$s/” has child pages, which the URLs of “%2$s” would hide. Move them to another parent first."
+
+msgid "JSON không đúng định dạng cấu hình Silver phiên bản 1."
+msgstr "The JSON is not a Silver configuration (version 1)."
+
+msgid "Cấu hình “%s” đã tồn tại và có giá trị khác."
+msgstr "The configuration “%s” already exists with different values."
+
+msgid "Mã nội bộ đã được dùng. Mở mục hiện có để chỉnh sửa."
+msgstr "This key is already in use. Open the existing item to edit it."
+
+msgid "Bố cục này cần UX Builder hoặc UX Block đang khả dụng trên website."
+msgstr "This layout requires UX Builder or UX Blocks to be available on the site."
+
+msgid "Không lưu được cấu hình. Vui lòng thử lại."
+msgstr "The configuration could not be saved. Please try again."
+
+msgid "Mẫu và JSON"
+msgstr "Templates and JSON"
+
+msgid "Bạn không có quyền chỉnh sửa loại nội dung."
+msgstr "You are not allowed to edit content types."
+
+msgid "Mục cần chỉnh sửa không còn tồn tại."
+msgstr "The item to edit no longer exists."
+
+msgid "Cấu hình nội dung"
+msgstr "Content configuration"
+
+msgid "Quản lý loại nội dung, phân loại và bố cục hiển thị."
+msgstr "Manage content types, taxonomies and display layouts."
+
+msgid "Cài đặt loại nội dung"
+msgstr "Content type settings"
+
+msgid "Đã lưu cấu hình."
+msgstr "Configuration saved."
+
+msgid "Cấu hình không còn tồn tại"
+msgstr "The configuration no longer exists"
+
+msgid "Chọn một mục trong danh sách hoặc tạo cấu hình mới."
+msgstr "Choose an item in the list or create a new configuration."
+
+msgid "Quản lý bài"
+msgstr "Manage posts"
+
+msgid "Quản lý mục phân loại"
+msgstr "Manage terms"
+
+msgid "Cấu hình đã lưu"
+msgstr "Saved configurations"
+
+msgid "Thêm loại nội dung"
+msgstr "Add content type"
+
+msgid "Thêm taxonomy"
+msgstr "Add taxonomy"
+
+msgid "Chưa có cấu hình nào."
+msgstr "No configurations yet."
+
+msgid " của %s"
+msgstr " of %s"
+
+msgid "Loại nội dung tùy chỉnh"
+msgstr "Custom content types"
+
+msgid "Tạm không khả dụng"
+msgstr "Temporarily unavailable"
+
+msgid "Tên danh sách"
+msgstr "Plural name"
+
+msgid "Tên số ít"
+msgstr "Singular name"
+
+msgid "Mã nội bộ"
+msgstr "Key"
+
+msgid "Hiện CPT trong menu quản trị"
+msgstr "Show the CPT in the admin menu"
+
+msgid "Bật trang danh sách công khai"
+msgstr "Enable the public archive"
+
+msgid "Cho phép phân cấp cha và con"
+msgstr "Allow parent and child terms"
+
+msgid "Bật trang công khai cho từng mục taxonomy"
+msgstr "Enable a public page for each term"
+
+msgid "Bỏ tiền tố URL"
+msgstr "Remove URL prefix"
+
+msgid "Vd. /loai-cong-trinh/nha-pho/ → /nha-pho/. Trùng URL thì giữ tiền tố."
+msgstr "E.g. /project-type/townhouse/ → /townhouse/. Keeps the prefix when the URL is taken."
+
+msgid "Dùng slug mục cha"
+msgstr "Use parent slugs"
+
+msgid "Vd. /loai-cong-trinh/dan-dung/nha-pho/. Chỉ với taxonomy phân cấp."
+msgstr "E.g. /project-type/residential/townhouse/. Hierarchical taxonomies only."
+
+msgid "Quyền UX Builder"
+msgstr "UX Builder access"
+
+msgid "Trang chi tiết"
+msgstr "Single post"
+
+msgid "Trang danh sách"
+msgstr "Archive"
+
+msgid "Áp dụng cho từng bài."
+msgstr "Applies to each post."
+
+msgid "Áp dụng cho trang danh sách bài."
+msgstr "Applies to the post archive."
+
+msgid "Áp dụng cho trang của từng mục phân loại."
+msgstr "Applies to the page of each term."
+
+msgid "Chỉnh sửa cấu hình"
+msgstr "Edit configuration"
+
+msgid "Thông tin cơ bản"
+msgstr "Basic information"
+
+msgid "Vd. du_an. Không đổi được sau khi tạo."
+msgstr "E.g. project. Cannot be changed after creation."
+
+msgid "URL dùng tiền tố CPT “%s”; slug riêng chỉ để chuyển hướng URL cũ."
+msgstr "URLs use the CPT prefix “%s”; the own slug only redirects old URLs."
+
+msgid "Liên kết và hiển thị"
+msgstr "Links and display"
+
+msgid "Phạm vi áp dụng"
+msgstr "Scope"
+
+msgid "Taxonomy trong URL bài"
+msgstr "Taxonomy in post URLs"
+
+msgid "Chỉ dùng slug CPT và slug bài"
+msgstr "CPT slug and post slug only"
+
+msgid "Không tiền tố — trang chủ/slug-bài"
+msgstr "No prefix — home/post-slug"
+
+msgid "Taxonomy: /cpt/muc/slug-bai/. Không tiền tố: /slug-bai/ (/en/slug-bai/), bài trùng slug giữ /cpt/slug-bai/. Link cũ tự chuyển 301."
+msgstr "Taxonomy: /cpt/term/post-slug/. No prefix: /post-slug/ (/en/post-slug/); posts with a taken slug keep /cpt/post-slug/. Old links redirect with a 301."
+
+msgid "Gắn vào loại nội dung"
+msgstr "Attach to content types"
+
+msgid "Hiện tất cả loại khả dụng"
+msgstr "Show all available types"
+
+msgid "Chọn loại nội dung"
+msgstr "Choose content types"
+
+msgid "Các loại được chọn dùng chung mục phân loại."
+msgstr "The chosen types share the terms."
+
+msgid "Tùy chọn hiển thị"
+msgstr "Display options"
+
+msgid "Đường dẫn taxonomy"
+msgstr "Taxonomy URLs"
+
+msgid "Cần bật đường dẫn tĩnh."
+msgstr "Requires pretty permalinks."
+
+msgid "%s (tạm không khả dụng)"
+msgstr "%s (temporarily unavailable)"
+
+msgid "Lưu cấu hình"
+msgstr "Save configuration"
+
+msgid "%s (chưa có trên site này)"
+msgstr "%s (not on this site yet)"
+
+msgid "UX Block trang danh sách"
+msgstr "Archive UX Block"
+
+msgid "UX Block bài chi tiết"
+msgstr "Single post UX Block"
+
+msgid "Block cần phần tử Post Content."
+msgstr "The block needs the Post Content element."
+
+msgid "Block cần phần tử Bài theo archive CPT."
+msgstr "The block needs the CPT Archive Posts element."
+
+msgid "Block cần phần tử Bài theo danh mục."
+msgstr "The block needs the Term Posts element."
+
+msgid "Chọn UX Block"
+msgstr "Choose a UX Block"
+
+msgid "#main: giữ header, footer."
+msgstr "#main: keeps the header and footer."
+
+msgid "trang chủ"
+msgstr "front page"
+
+msgid "(không tiêu đề)"
+msgstr "(no title)"
+
+msgid "đang dùng cho “%s”"
+msgstr "used by “%s”"
+
+msgid "%s — cần đăng trước"
+msgstr "%s — publish it first"
+
+msgid "đang đặt mật khẩu"
+msgstr "password protected"
+
+msgid "dùng chung với “%s”"
+msgstr "shared with “%s”"
+
+msgid "cùng đường dẫn, khuyên dùng"
+msgstr "same URL, recommended"
+
+msgid "/%s/ (chưa có trên site này)"
+msgstr "/%s/ (not on this site yet)"
+
+msgid "Page “%1$s” trùng đường dẫn /%2$s/ nên bị trang danh sách che. Chọn “Dùng Page” với page này để dùng nó."
+msgstr "The page “%1$s” has the URL /%2$s/, so the archive hides it. Choose “Use page” with this page to use it."
+
+msgid "Page trang danh sách"
+msgstr "Archive page"
+
+msgid "Page bài chi tiết"
+msgstr "Single post page"
+
+msgid "Chọn Page"
+msgstr "Choose a page"
+
+msgid "Dùng template của page. Link page tự chuyển 301 về trang danh sách (trừ người có quyền sửa)."
+msgstr "Uses the page template. The page URL redirects to the archive with a 301 (except for editors)."
+
+msgid "Dùng template và nội dung page; lấy dữ liệu bài bằng Post Title, Post Content… Link page tự chuyển 301 (trừ người có quyền sửa)."
+msgstr "Uses the page template and content; show post data with Post Title, Post Content… The page URL redirects with a 301 (except for editors)."
+
+msgid "Mẫu Dự án"
+msgstr "Projects template"
+
+msgid "Tạo CPT Dự án và taxonomy Loại công trình."
+msgstr "Creates the Projects CPT and the Project types taxonomy."
+
+msgid "Dùng mẫu Dự án"
+msgstr "Use the Projects template"
+
+msgid "Xuất JSON"
+msgstr "Export JSON"
+
+msgid "Nhập JSON"
+msgstr "Import JSON"
+
+msgid "Dán JSON xuất từ Silver. Mã trùng mà cấu hình khác sẽ báo lỗi."
+msgstr "Paste JSON exported from Silver. A key that exists with a different configuration is an error."
+
+msgid "Nhập cấu hình"
+msgstr "Import configuration"
+
+msgid "%s: bài chi tiết"
+msgstr "%s: single posts"
+
+msgid "%s: trang danh sách và danh mục"
+msgstr "%s: archive and terms"
+
+msgid "Chỉ với bố cục mặc định. Bố cục Page, UX Block, UX Builder: dùng phần tử Breadcrumbs."
+msgstr "Default layouts only. Page, UX Block and UX Builder layouts: use the Breadcrumbs element."
+
+msgid "Bài theo danh mục"
+msgstr "Term Posts"
+
+msgid "Bài theo archive CPT"
+msgstr "CPT Archive Posts"
+
+msgid "Hiện tiêu đề trang danh sách"
+msgstr "Show the archive title"
+
+msgid "Hiện mô tả trang danh sách"
+msgstr "Show the archive description"
+
+msgid "Trang chủ"
+msgstr "Home"
+
+msgid "Link hiện tại"
+msgstr "Current link"
+
+msgid "aria-label của link. Vd. Xem bài ABC."
+msgstr "aria-label of the link. E.g. Read the ABC post."
+
+msgid "Query hiện tại: luôn dùng phân trang /page/2/."
+msgstr "Current query: always uses /page/2/ pagination."
+
+msgid "Block dùng làm template cho mỗi item. Dùng các element nhóm \"Post Item\" trong block."
+msgstr "Block used as the template of each item. Use the \"Post Item\" elements in the block."
+
+msgid "Nguồn bài"
+msgstr "Post source"
+
+msgid "Query hiện tại: bài và phân trang của trang danh sách đang mở."
+msgstr "Current query: posts and pagination of the archive being viewed."
+
+msgid "Tùy chỉnh"
+msgstr "Custom"
+
+msgid "Query hiện tại"
+msgstr "Current query"
+
+msgid "Với Query hiện tại: chỉ dùng để xem trước trong UX Builder."
+msgstr "With Current query: only for the UX Builder preview."
+
+msgid "-1 để lấy tất cả."
+msgstr "-1 for all."
+
+msgid "IN / NOT IN / BETWEEN: các giá trị cách nhau bởi dấu phẩy."
+msgstr "IN / NOT IN / BETWEEN: comma-separated values."
+
+msgid "Theo cài đặt theme"
+msgstr "Theme settings"
+
+msgid "Không có sidebar"
+msgstr "No sidebar"
+
+msgid "Sidebar trái"
+msgstr "Left sidebar"
+
+msgid "Sidebar phải"
+msgstr "Right sidebar"
+
+msgid "Dùng UX Block toàn trang"
+msgstr "UX Block, full page"
+
+msgid "Dùng UX Block trong #main"
+msgstr "UX Block inside #main"
+
+msgid "Dùng Page"
+msgstr "Use page"
+
+msgid "Bố cục trang danh sách"
+msgstr "Archive layout"
+
+msgid "Kiểu hiển thị danh sách"
+msgstr "Archive style"
+
+msgid "Bài đầy đủ"
+msgstr "Full posts"
+
+msgid "Danh sách"
+msgstr "List"
+
+msgid "Lưới"
+msgstr "Grid"
+
+msgid "Toàn chiều rộng cho UX Builder"
+msgstr "Full width for UX Builder"
+
+msgid "Quyền sử dụng UX Builder"
+msgstr "UX Builder access"
+
+msgid "Tắt UX Builder"
+msgstr "UX Builder off"
+
+msgid "Người có quyền sửa bài"
+msgstr "Users who can edit posts"
+
+msgid "Người có quyền quản lý cài đặt và sửa bài"
+msgstr "Users who can manage options and edit posts"
+
+msgid "Bố cục bài chi tiết"
+msgstr "Single post layout"
+
+msgid "Sửa template"
+msgstr "Edit template"
+
+msgid "Sửa template với builder"
+msgstr "Edit template with builder"
+
+msgid "Bài và phân trang sẽ hiển thị theo danh mục đang mở."
+msgstr "Posts and pagination of the term being viewed show here."
+
+msgid "Bài và phân trang sẽ hiển thị theo loại nội dung đang mở."
+msgstr "Posts and pagination of the content type being viewed show here."
+
+msgid "Danh mục sản phẩm"
+msgstr "Product categories"
+
+msgid "Danh mục"
+msgstr "Categories"
+
+msgid "Xem tất cả"
+msgstr "View all"
+
+msgid "Không có danh mục con."
+msgstr "No subcategories."
+
+msgid "Posts: chưa chọn template (UX Block)."
+msgstr "Posts: no template (UX Block) chosen."
+
+msgid "Mặc định: Giao diện → Tùy biến → Breadcrumbs → Breadcrumbs cho CPT."
+msgstr "Default: Appearance → Customize → Breadcrumbs → Breadcrumbs for CPTs."
+
+msgid "Theo trang đang mở."
+msgstr "Follows the page being viewed."
+
+msgid "Không thể dùng URL “/%1$s/” cho mục “%2$s” vì đường dẫn đang được sử dụng. Hãy đổi slug của mục hoặc chọn định dạng URL khác."
+msgstr "The URL “/%1$s/” cannot be used for “%2$s” because it is taken. Change the term slug or choose another URL format."
+
+msgid "Trang chủ / … / Trang hiện tại"
+msgstr "Home / … / Current page"
+
+msgid "Tất cả loại"
+msgstr "All types"
+
+msgid "Tìm theo tiêu đề, ID hoặc URL."
+msgstr "Search by title, ID or URL."
+
+msgid "Cỡ chữ gốc: chữ bên trong to/nhỏ theo."
+msgstr "Base size: the text inside scales with it."
+
+msgid "Font size chung"
+msgstr "Common font size"
+
+msgid "Font size tiêu đề"
+msgstr "Title font size"
+
+msgid "Font size phụ đề"
+msgstr "Subtitle font size"
+
+msgid "Font size tên"
+msgstr "Name font size"
+
+msgid "Font size chức danh"
+msgstr "Job title font size"
+
+msgid "Font size nội dung"
+msgstr "Content font size"
+
+msgid "Font size công ty"
+msgstr "Company font size"
+
+msgid "Font size tiêu đề nhỏ"
+msgstr "Small title font size"
+
+msgid "Font size tiêu đề tab"
+msgstr "Tab title font size"
+
+msgid "Size (%) — cũ, dùng Font size tiêu đề"
+msgstr "Size (%) — legacy, use Title font size"
+
+msgid "Mặc định"
+msgstr "Default"
+
+msgid "Thường"
+msgstr "Normal"
+
+msgid "Nghiêng"
+msgstr "Italic"
+
+msgid "Chung"
+msgstr "Common"
+
+msgid "Tiêu đề"
+msgstr "Title"
+
+msgid "Phụ đề"
+msgstr "Subtitle"
+
+msgid "Tên"
+msgstr "Name"
+
+msgid "Chức danh"
+msgstr "Job title"
+
+msgid "Nội dung"
+msgstr "Content"
+
+msgid "Công ty"
+msgstr "Company"
+
+msgid "Tiêu đề nhỏ"
+msgstr "Small title"
+
+msgid "Tiêu đề tab"
+msgstr "Tab title"
+
+msgid "Bố cục"
+msgstr "Layout"
+
+msgid "Màu & Nền"
+msgstr "Colors & background"
+
+msgid "Liên kết"
+msgstr "Link"
+
+msgid "Hiệu ứng"
+msgstr "Effects"
+
+msgid "Màu chữ"
+msgstr "Text color"
+
+msgid "Màu chữ ô tìm kiếm"
+msgstr "Search field text color"
+
+msgid "Màu chữ khung nội dung"
+msgstr "Content box text color"
+
+msgid "Màu chữ cột"
+msgstr "Column text color"
+
+msgid "Font chung"
+msgstr "Common font"
+
+msgid "Font %s"
+msgstr "%s font"
+
+msgid "Tên người đánh giá."
+msgstr "Name of the reviewer."
+
+msgid "Chức vụ, công ty…"
+msgstr "Job title, company…"

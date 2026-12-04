@@ -78,6 +78,7 @@ add_ux_builder_shortcode( 'col_grid', array(
             'max' => 5,
             'min' => 0,
         ),
+        'font_options' => silver_ux_builder_font_size_group( 'col_grid' ),
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

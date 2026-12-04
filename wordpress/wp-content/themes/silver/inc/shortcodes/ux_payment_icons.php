@@ -4,6 +4,7 @@ function ux_payment_icons( $atts ) {
 	extract( ux_builder_shortcode_atts( array(
 		'_id'        => '',
 		'link'       => '',
+		'link_label' => '',
 		'target'     => '',
 		'rel'        => '',
 		'icons'      => get_theme_mod( 'payment_icons', array( 'visa', 'paypal', 'stripe', 'mastercard', 'cashondelivery' ) ),
@@ -31,7 +32,8 @@ function ux_payment_icons( $atts ) {
 		'href'       => esc_url( $link ),
 		'target'     => esc_attr( $target ),
 		'rel'        => esc_attr( $rel ),
-		'aria-label' => $is_custom ? null : esc_attr__( 'Payment icons', 'silver' ), // Use image alt on custom.
+		// Label, else "Payment icons" (custom image: its alt text names the link).
+		'aria-label' => '' !== trim( $link_label ) ? esc_attr( trim( wp_strip_all_tags( $link_label ) ) ) : ( $is_custom ? null : esc_attr__( 'Payment icons', 'silver' ) ),
 	);
 
 	$link_start = $link ? '<a ' . silver_html_atts( $link_atts ) . '>' : '';

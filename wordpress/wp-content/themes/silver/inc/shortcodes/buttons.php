@@ -14,6 +14,7 @@ function button_shortcode($atts, $content = null)
 		'size'        => '',
 		'animate'     => '',
 		'link'        => '',
+		'link_label'  => '',
 		'target'      => '_self',
 		'rel'         => '',
 		'border'      => '',
@@ -110,6 +111,10 @@ function button_shortcode($atts, $content = null)
 		$attributes['href'] = esc_url($link);
 		if ($target) {
 			$attributes['target'] = esc_attr($target);
+		}
+		$link_label = trim(wp_strip_all_tags($link_label));
+		if ($link_label) {
+			$attributes['aria-label'] = esc_attr($link_label);
 		}
 	}
 	if ($tooltip) {

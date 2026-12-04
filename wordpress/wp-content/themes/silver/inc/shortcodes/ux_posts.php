@@ -138,18 +138,11 @@ function silver_ux_posts_query_args($atts, $raw_atts)
   return apply_filters('silver_ux_posts_query_args', $args, $atts, $raw_atts);
 }
 
-// [ux_posts]
-function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
+/** Thuộc tính query mặc định của [ux_posts]. */
+function silver_ux_posts_query_defaults()
 {
-  static $depth = 0;
-
-  $raw_atts = (array) $atts;
-  $atts     = ux_builder_shortcode_atts(array(
-    '_id'        => 'ux-posts-' . wp_rand(),
-    'class'      => '',
-    'visibility' => '',
-
-    // Query.
+  return array(
+    'query'                => '',
     'post_type'            => 'post',
     'posts'                => '8',
     'offset'               => '',
@@ -165,6 +158,71 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
     'meta_compare'         => '=',
     'meta_value'           => '',
     'meta_type'            => 'CHAR',
+  );
+}
+
+/**
+ * Áp tùy chọn của Posts "Query hiện tại" vào main query của trang danh sách:
+ * số bài, sắp xếp, Posts In/Not In, Tax Query, Meta Query.
+ * Post type, Offset và trang lấy theo trang đang mở để giữ phân trang URL.
+ *
+ * @param WP_Query $query    Main query.
+ * @param array    $raw_atts Thuộc tính của [ux_posts].
+ */
+function silver_ux_posts_apply_to_query($query, $raw_atts)
+{
+  $atts = shortcode_atts(silver_ux_posts_query_defaults(), $raw_atts, 'ux_posts');
+  $args = silver_ux_posts_query_args($atts, $raw_atts);
+
+  $query->set('posts_per_page', $args['posts_per_page']);
+  $query->set('orderby', $args['orderby']);
+  $query->set('order', $args['order']);
+  $query->set('ignore_sticky_posts', true);
+  foreach (array('post__in', 'post__not_in', 'meta_query') as $key) {
+    if (! empty($args[$key])) $query->set($key, $args[$key]);
+  }
+  // WordPress gộp tax_query này với taxonomy của trang đang mở.
+  if (! empty($args['tax_query'])) {
+    $query->set('tax_query', array_merge((array) $query->get('tax_query'), $args['tax_query']));
+  }
+}
+
+/**
+ * Thuộc tính của Posts "Query hiện tại" đầu tiên trong nội dung block.
+ *
+ * @return array|null
+ */
+function silver_ux_posts_find_current($content)
+{
+  if (false === strpos($content, '[ux_posts') || ! preg_match_all('/' . get_shortcode_regex(array('ux_posts')) . '/', $content, $matches)) {
+    return null;
+  }
+  foreach ($matches[3] as $atts) {
+    $atts = (array) shortcode_parse_atts($atts);
+    if ('current' === ($atts['query'] ?? '')) return $atts;
+  }
+  return null;
+}
+
+/**
+ * Trang đang mở là trang danh sách (archive, taxonomy, blog, tìm kiếm) hay không.
+ * Khi xem trước block trong UX Builder, main query là block nên trả về false.
+ */
+function silver_ux_posts_is_listing()
+{
+  return ! is_admin() && ! wp_doing_ajax() && (is_archive() || is_home() || is_search());
+}
+
+// [ux_posts]
+function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
+{
+  static $depth = 0;
+
+  $raw_atts = (array) $atts;
+  $atts     = ux_builder_shortcode_atts(silver_ux_posts_query_defaults() + array(
+    '_id'        => 'ux-posts-' . wp_rand(),
+    'class'      => '',
+    'visibility' => '',
 
     // Template.
     'template' => '',
@@ -214,16 +272,29 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
 
   // Tránh lặp vô hạn khi template lại chứa [ux_posts].
   if ($depth >= 3) return '';
+
+  // Query hiện tại: dùng bài và phân trang của trang danh sách đang mở.
+  // Chỉ áp dụng ở cấp ngoài cùng để không làm lệch vòng lặp main query.
+  $use_current = 'current' === $atts['query'] && 0 === $depth && silver_ux_posts_is_listing();
   $depth++;
 
-  $args  = silver_ux_posts_query_args($atts, $raw_atts);
-  $query = new WP_Query($args);
+  if ($use_current) {
+    // Trang danh sách dựng bằng Page: main query đang giữ page, bài nằm ở query lưu riêng.
+    $query = $GLOBALS['silver_content_archive_query'] ?? $GLOBALS['wp_query'];
+    $query->rewind_posts();
+  } else {
+    $args  = silver_ux_posts_query_args($atts, $raw_atts);
+    $query = new WP_Query($args);
 
-  // Trừ offset khỏi tổng số bài để phân trang đúng (giống blog_posts).
-  if (! empty($args['offset']) && absint($atts['offset'])) {
-    $query->found_posts   = max(0, $query->found_posts - absint($atts['offset']));
-    $query->max_num_pages = $args['posts_per_page'] > 0 ? (int) ceil($query->found_posts / $args['posts_per_page']) : 1;
+    // Trừ offset khỏi tổng số bài để phân trang đúng (giống blog_posts).
+    if (! empty($args['offset']) && absint($atts['offset'])) {
+      $query->found_posts   = max(0, $query->found_posts - absint($atts['offset']));
+      $query->max_num_pages = $args['posts_per_page'] > 0 ? (int) ceil($query->found_posts / $args['posts_per_page']) : 1;
+    }
   }
+
+  // Phân trang theo URL (/page/2/) thay cho Relay AJAX khi dùng query hiện tại.
+  $url_pagination = $use_current && $atts['relay'] && ! in_array($atts['type'], array('slider', 'slider-full'), true);
 
   $grid = array();
   if ('grid' === $atts['type']) {
@@ -266,7 +337,11 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
 
   ob_start();
 
-  Silver_Relay::render_container_open($query, $tag, $raw_atts, $atts);
+  if ($url_pagination) {
+    if (in_array($atts['relay_control_position'], array('top', 'top-bottom'), true)) silver_posts_pagination();
+  } elseif (! $use_current) {
+    Silver_Relay::render_container_open($query, $tag, $raw_atts, $atts);
+  }
 
   if ('grid' === $atts['type']) {
     silver_get_grid_height($atts['grid_height'], $atts['_id']);
@@ -289,16 +364,26 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
     }
 
     echo '<div class="' . esc_attr(implode(' ', $col_class)) . '"' . $animate . '><div class="col-inner">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    // Link type "Link hiện tại" trong template trỏ về bài của item này.
+    $GLOBALS['silver_ux_posts_item'] = ($GLOBALS['silver_ux_posts_item'] ?? 0) + 1;
     echo do_shortcode($template_html); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    $GLOBALS['silver_ux_posts_item']--;
     echo '</div></div>';
 
     $index++;
+  }
+  if ($use_current) {
+    $query->rewind_posts();
   }
   wp_reset_postdata();
 
   get_silver_repeater_end($atts);
 
-  Silver_Relay::render_container_close();
+  if ($url_pagination) {
+    if ('top' !== $atts['relay_control_position']) silver_posts_pagination();
+  } elseif (! $use_current) {
+    Silver_Relay::render_container_close();
+  }
 
   $depth--;
 

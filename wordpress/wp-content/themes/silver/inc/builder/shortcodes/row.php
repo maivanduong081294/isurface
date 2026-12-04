@@ -270,6 +270,7 @@ add_ux_builder_shortcode( 'row', array(
             'min' => 0,
         ),
 
+       'font_options' => silver_ux_builder_font_size_group( 'row' ),
        'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );
