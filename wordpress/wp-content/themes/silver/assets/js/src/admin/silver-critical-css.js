@@ -258,18 +258,56 @@
 		return css + new Array(open.length + 1).join('}');
 	}
 
-	function generate(button, status) {
-		var merged = {};
-		Object.keys(config.sheets).forEach(function (handle) {
-			merged[handle] = {};
+	// A copy of a rule (the sets and "all" never share their selector lists).
+	function copyRule(rule) {
+		var copy = {};
+		Object.keys(rule).forEach(function (k) {
+			copy[k] = rule[k];
 		});
+		if (rule.selectors) copy.selectors = rule.selectors.slice();
+		return copy;
+	}
+
+	// Adds the rules of found (handle => id => rule) to target.
+	function mergeInto(target, found) {
+		Object.keys(found).forEach(function (handle) {
+			if (!target[handle]) target[handle] = {};
+			Object.keys(found[handle]).forEach(function (id) {
+				var rule = found[handle][id];
+				var current = target[handle][id];
+				if (current && rule.selectors && current.selectors) {
+					rule.selectors.forEach(function (s) {
+						if (current.selectors.indexOf(s) === -1) current.selectors.push(s);
+					});
+				} else if (!current) {
+					target[handle][id] = copyRule(rule);
+				}
+			});
+		});
+	}
+
+	function generate(button, status) {
+		// Sets of critical CSS (page-12, single-post, tax-category...: see
+		// silver_critical_sample_urls()), each handle => rule id => rule.
+		var sets = {};
+		function emptySet() {
+			var set = {};
+			Object.keys(config.sheets).forEach(function (handle) {
+				set[handle] = {};
+			});
+			return set;
+		}
 
 		// Screen by screen: the pages of a screen add the rules the others
-		// did not need.
+		// did not need. An item: { url, groups }.
 		var jobs = [];
 		config.viewports.forEach(function (viewport) {
-			config.urls.forEach(function (url) {
-				jobs.push({ url: url, viewport: viewport });
+			config.urls.forEach(function (item) {
+				var groups = item.groups && item.groups.length ? item.groups : ['extra'];
+				groups.forEach(function (group) {
+					if (!sets[group]) sets[group] = emptySet();
+				});
+				jobs.push({ url: item.url, groups: groups, viewport: viewport });
 			});
 		});
 
@@ -279,71 +317,125 @@
 		var started = Date.now();
 		button.disabled = true;
 
-		function progress(job) {
-			status.textContent = 'Reading the pages: ' + done + ' / ' + jobs.length
-				+ ' (' + job.viewport.name + ' ' + job.viewport.width + 'px) ' + job.url;
+		// Log: one line per page and screen, "…" while read, then ✓ / ✗.
+		var log = document.getElementById('silver-critical-log');
+		if (!log) {
+			log = document.createElement('ol');
+			log.id = 'silver-critical-log';
+			log.style.cssText = 'margin:8px 0 0;padding:8px 12px 8px 36px;max-height:280px;overflow:auto;background:#f6f7f7;border:1px solid #dcdcde;font:12px/1.8 Consolas,Monaco,monospace;color:#3c434a;';
+			status.parentNode.insertBefore(log, status.nextSibling);
+		}
+		log.innerHTML = '';
+
+		function logLine(job, index) {
+			var line = document.createElement('li');
+			line.textContent = '[' + index + '/' + jobs.length + '] ' + job.url + ' (' + job.viewport.name + ' ' + job.viewport.width + 'px) …';
+			log.appendChild(line);
+			log.scrollTop = log.scrollHeight;
+			return line;
 		}
 
-		function merge(found) {
-			Object.keys(found).forEach(function (handle) {
-				Object.keys(found[handle]).forEach(function (id) {
-					var rule = found[handle][id];
-					var current = merged[handle][id];
-					if (current && rule.selectors) {
-						rule.selectors.forEach(function (s) {
-							if (current.selectors.indexOf(s) === -1) current.selectors.push(s);
-						});
-					} else if (!current) {
-						merged[handle][id] = rule;
-					}
-				});
-			});
+		function logResult(line, job, index, ok, detail) {
+			line.textContent = '[' + index + '/' + jobs.length + '] ' + (ok ? '✓ ' : '✗ ') + job.url
+				+ ' (' + job.viewport.name + ' ' + job.viewport.width + 'px) — ' + detail;
+			line.style.color = ok ? '#008a20' : '#b32d2e';
+		}
+
+		function progress() {
+			status.textContent = 'Reading the pages: ' + done + ' / ' + jobs.length + '…';
 		}
 
 		// A few frames at a time: quicker, still light for the server.
 		function worker() {
 			if (next >= jobs.length) return Promise.resolve();
-			var job = jobs[next++];
-			progress(job);
+			var index = ++next;
+			var job = jobs[index - 1];
+			var line = logLine(job, index);
+			var jobStart = Date.now();
+			progress();
 			return openFrame(job.url, job.viewport).then(function (opened) {
 				try {
-					merge(collect(opened.win, job.viewport, merged));
+					// Rules a set already has are skipped (one set only: a
+					// page of several sets reads everything).
+					var found = collect(opened.win, job.viewport, job.groups.length === 1 ? sets[job.groups[0]] : emptySet());
+					var rules = 0;
+					Object.keys(found).forEach(function (handle) {
+						rules += Object.keys(found[handle]).length;
+					});
+					job.groups.forEach(function (group) {
+						mergeInto(sets[group], found);
+					});
+					logResult(line, job, index, true, rules + ' new rules, ' + Object.keys(found).length + ' CSS files → ' + job.groups.join(', ') + ' (' + (Date.now() - jobStart) + ' ms)');
 				} finally {
 					opened.frame.remove();
 				}
 			}).catch(function (error) {
 				failed.push(job.viewport.width + 'px ' + job.url + ' (' + error.message + ')');
+				logResult(line, job, index, false, error.message);
 			}).then(function () {
 				done++;
+				progress();
 				return worker();
 			});
 		}
+
+		function post(fields) {
+			var body = new URLSearchParams();
+			body.append('action', 'silver_save_critical_css');
+			body.append('nonce', config.nonce);
+			Object.keys(fields).forEach(function (key) {
+				[].concat(fields[key]).forEach(function (value) {
+					body.append(key, value);
+				});
+			});
+			return fetch(config.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body }).then(function (response) {
+				return response.json();
+			}).then(function (json) {
+				if (!json || !json.success) throw new Error(json && json.data && json.data.message ? json.data.message : 'Not saved.');
+				return json.data;
+			});
+		}
+
+		// Saved set by set into a new build (the site keeps the current one
+		// until "finish").
+		var build = 'b' + Date.now().toString(36);
 
 		var workers = [];
 		for (var w = 0; w < Math.max(1, config.concurrency || 2); w++) workers.push(worker());
 
 		return Promise.all(workers).then(function () {
-			var body = new URLSearchParams();
-			body.append('action', 'silver_save_critical_css');
-			body.append('nonce', config.nonce);
-			config.urls.forEach(function (url) {
-				body.append('urls[]', url);
+			// "all": every page together, for the views without a set.
+			var all = emptySet();
+			Object.keys(sets).forEach(function (group) {
+				mergeInto(all, sets[group]);
 			});
-			config.viewports.forEach(function (viewport) {
-				body.append('viewports[]', viewport.width);
+			sets.all = all;
+			delete sets.extra;
+
+			var names = Object.keys(sets);
+			var saved = 0;
+			return names.reduce(function (chain, group) {
+				return chain.then(function () {
+					var fields = { step: 'group', build: build, group: group };
+					Object.keys(sets[group]).forEach(function (handle) {
+						var css = serialize(keyframes(sets[group][handle]));
+						if (css) fields['css[' + handle + ']'] = css;
+					});
+					status.textContent = 'Saving: ' + (++saved) + ' / ' + names.length + ' (' + group + ')…';
+					return post(fields);
+				});
+			}, Promise.resolve());
+		}).then(function () {
+			status.textContent = 'Saving…';
+			return post({
+				step: 'finish',
+				build: build,
+				'urls[]': config.urls.map(function (item) { return item.url; }),
+				'viewports[]': config.viewports.map(function (viewport) { return viewport.width; })
 			});
-			Object.keys(merged).forEach(function (handle) {
-				var css = serialize(keyframes(merged[handle]));
-				if (css) body.append('css[' + handle + ']', css);
-			});
-			status.textContent = 'Saving...';
-			return fetch(config.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body });
-		}).then(function (response) {
-			return response.json();
-		}).then(function (json) {
-			if (!json || !json.success) throw new Error(json && json.data && json.data.message ? json.data.message : 'Not saved.');
+		}).then(function (data) {
 			var seconds = Math.round((Date.now() - started) / 1000);
-			status.innerHTML = json.data.status + ' (' + seconds + ' s)'
+			status.innerHTML = data.status + ' (' + seconds + ' s)'
 				+ (failed.length ? '<br><span style="color:#996800">Pages not read: ' + failed.join(', ') + '</span>' : '');
 		}).catch(function (error) {
 			status.textContent = 'Error: ' + error.message;

@@ -72,6 +72,10 @@ function ux_image_box( $atts, $content = null ) {
 	// Responsive Box styles: base value + CSS for larger screens.
 	$atts = (array) $atts;
 	$atts['text_align'] = $atts['text_align'] ?? $text_align;
+	// Vertical (side by side on every screen): half the box unless Width is set.
+	if ( 'vertical' === $style && '' === trim( (string) $image_width ) ) {
+		$image_width = $atts['image_width'] = '50';
+	}
 	$image_height = silver_responsive_base( $atts, 'image_height' ) ?: $image_height;
 	list( $_id, $responsive_style ) = silver_responsive_single_box( $_id, $atts, 'image-box-' );
 
@@ -96,30 +100,24 @@ function ux_image_box( $atts, $content = null ) {
 		), $atts );
 	}
 
-	// The gap applies to layouts where the text sits outside the image.
+	// Layouts where the text sits outside the image: a flex box (silver.css
+	// .image-box-flex, a column, a row for Vertical from 550px) and the
+	// Image–Text Gap is its gap. Empty = the row gap (in the CSS).
 	if ( ! in_array( $style, array( 'none', 'overlay', 'shade', 'badge', 'label', 'push' ), true ) ) {
-		$default_gap = 'var(--row-gap, var(--fs-row-gap, 0px))';
-		$gap_values = silver_responsive_values( $atts, 'image_text_gap', $default_gap );
+		$classes_box[] = 'image-box-flex';
 		$gap_values = array_map( static function ( $value ) {
-			return silver_builder_css_value( $value, 'px' );
-		}, $gap_values );
-		$gap_values[0] = ( $gap_values[0] ?? '' ) ?: $default_gap;
-		if ( ! $_id ) $_id = 'image-box-' . wp_rand();
-		$responsive_style .= silver_responsive_style_tag( $_id, $atts, array(
-			'image_text_gap' => array(
-				'selector'  => '> .box-text',
-				'property'  => 'vertical' === $style ? '--image-box-gap' : 'margin-block-start',
-				'values'    => $gap_values,
-				'important' => false,
-			),
-		) );
-		if ( 'vertical' === $style ) {
-			// The side-by-side layout uses table cells, which ignore margins.
-			$selector = '#' . sanitize_html_class( $_id ) . ' > .box-text';
-			$responsive_style .= silver_inline_style_tag(
-				$selector . '{margin-block-start:var(--image-box-gap, 0px);}'
-				. '@media (min-width:550px){' . $selector . '{margin-block-start:0;padding-inline-start:0;border-inline-start:var(--image-box-gap, 0px) solid transparent;background-clip:padding-box;}}'
-			);
+			return silver_builder_css_value( (string) $value, 'px' );
+		}, silver_responsive_values( $atts, 'image_text_gap', '' ) );
+		if ( implode( '', $gap_values ) !== '' ) {
+			if ( ! $_id ) $_id = 'image-box-' . wp_rand();
+			$responsive_style .= silver_responsive_style_tag( $_id, $atts, array(
+				'image_text_gap' => array(
+					'selector'  => '&',
+					'property'  => 'gap',
+					'values'    => $gap_values,
+					'important' => false,
+				),
+			) );
 		}
 	}
 

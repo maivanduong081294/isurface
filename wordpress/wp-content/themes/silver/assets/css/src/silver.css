@@ -100,6 +100,14 @@ p:last-child {
 .icon-box-img.has-font-icon:not(.has-icon-bg) .icon-inner i {
   width: 100%;
 }
+/* The font size is Icon Width, but some glyphs are wider than tall (wrench
+   1.125em, truck 1.25em): a flex row centers the glyph, so the extra width
+   spills out evenly on both sides instead of only to the right. */
+.icon-box-img.has-font-icon .icon-inner i,
+.has-icon-bg.has-font-icon .icon i {
+  display: flex;
+  justify-content: center;
+}
 .has-icon-bg.has-font-icon .icon i {
   display: block;
   height: auto;
@@ -3141,7 +3149,7 @@ li.hide-title > a {
   width: 100% !important;
 }
 @media screen and (max-width: 549px) {
-  .box-vertical .box-image {
+  .box-vertical:not(.image-box-flex) .box-image {
     width: 100% !important;
   }
 }
@@ -3180,6 +3188,50 @@ li.hide-title > a {
   .box-vertical.align-top .box-text {
     vertical-align: top;
   }
+}
+/* Image Box with the text outside the image (ux_image_box()): a flex box,
+   the Image–Text Gap is its gap (inline style tag, else the row gap).
+   Vertical: side by side from 550px, a row instead of table cells. */
+.image-box-flex {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap, var(--fs-row-gap, 0px));
+}
+.image-box-flex > .box-image,
+.image-box-flex > .box-text {
+  flex: 0 0 auto;
+}
+/* Its auto side margins (centering a narrower Image width) stop the flex
+   stretch: full width unless the inline width of the shortcode is set. */
+.image-box-flex > .box-image {
+  width: 100%;
+}
+/* Vertical: side by side on every screen (Image > Width, 50% when not set).
+   Both columns as tall as the box (as the table cells were: a text or
+   image background fills it), their content centered. */
+.image-box-flex.box-vertical {
+  align-items: stretch;
+  display: flex;
+  flex-direction: row;
+}
+.image-box-flex.box-vertical > .box-image,
+.image-box-flex.box-vertical > .box-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.image-box-flex.box-vertical.align-top > .box-image,
+.image-box-flex.box-vertical.align-top > .box-text {
+  justify-content: flex-start;
+}
+.image-box-flex.box-vertical > .box-image {
+  margin: 0;
+  width: 50%;
+}
+.image-box-flex.box-vertical > .box-text {
+  flex: 1 1 0px;
+  min-width: 0;
+  padding-inline-start: 0;
 }
 /*
  * Buttons & form controls – design tokens.
@@ -3926,8 +3978,14 @@ input.wpcf7-not-valid {
   padding-bottom: 0.4em;
   padding-top: 1.1em;
 }
+/* Icon Box: a flex box, the icon above the text (a row for Left / Right,
+   below). Icon Gap: --icon-box-gap (inline style of featured_box()). */
+.icon-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--icon-box-gap, 1em);
+}
 .icon-box .icon-box-img {
-  margin-bottom: 1em;
   max-width: 100%;
   position: relative;
 }
@@ -4007,31 +4065,25 @@ input.wpcf7-not-valid {
 }
 .icon-box-left,
 .icon-box-right {
-  display: flex;
-  flex-flow: row wrap;
+  flex-flow: row nowrap;
   width: 100%;
 }
 .icon-box-left .icon-box-img,
 .icon-box-right .icon-box-img {
   flex: 0 0 auto;
-  margin-bottom: 0;
   max-width: 200px;
 }
 .icon-box-left .icon-box-text,
 .icon-box-right .icon-box-text {
   flex: 1 1 0px;
+  min-width: 0;
 }
 .icon-box-right .icon-box-text {
   order: -1;
 }
-.icon-box-left .icon-box-img + .icon-box-text {
-  padding-left: 1em;
-}
-.icon-box-right .icon-box-img + .icon-box-text {
-  padding-right: 1em;
-}
 .icon-box-center .icon-box-img {
-  margin: 0 auto 1em;
+  margin-left: auto;
+  margin-right: auto;
 }
 .icon-box-left-center,
 .icon-box-right-center {
@@ -4054,15 +4106,28 @@ input.wpcf7-not-valid {
 .icon-box-text .icon-box-title-small {
   font-weight: 400;
 }
-/* Icon Box > Text Gap: the elements of the text (title, paragraphs...) lose
-   their bottom margins and are spaced by --icon-box-text-gap instead (inline
-   style of featured_box(), 4px when not set). Margins rather than a flex gap,
-   so inline content still follows text-align. */
+/* Icon Box > Text Gap: the text is a flex column, its elements (title,
+   paragraphs...) lose their margins and are spaced by a flex gap,
+   --icon-box-text-gap (inline style of featured_box(), 4px when not set).
+   Inline elements (buttons, links...) keep their own width and follow the
+   alignment of the box instead of stretching. */
+.icon-box .icon-box-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--icon-box-text-gap, 4px);
+}
 .icon-box .icon-box-text > * {
   margin-bottom: 0;
+  margin-top: 0;
 }
-.icon-box .icon-box-text > * + * {
-  margin-top: var(--icon-box-text-gap, 4px);
+.icon-box .icon-box-text > :is(a, span, button, img, strong, em, b, i, small, label, .button) {
+  align-self: flex-start;
+}
+.icon-box.text-center .icon-box-text > :is(a, span, button, img, strong, em, b, i, small, label, .button) {
+  align-self: center;
+}
+.icon-box.text-right .icon-box-text > :is(a, span, button, img, strong, em, b, i, small, label, .button) {
+  align-self: flex-end;
 }
 /* Icon Box > Icon Border Radius (inline border-radius): the image is clipped
    to the rounded corners too. */
@@ -12157,17 +12222,10 @@ body.mobile-menu-disabled
 .box-blog-post.blog-post-normal > .box-text {
   padding: 0;
 }
-/* Article boxes with separate image and text blocks. */
-.box-blog-post:not(.grid-col *, .box-none, .box-overlay, .box-shade, .box-badge, .box-label, .box-push) > .box-image + .box-text {
-  margin-block-start: 12px;
-}
-@media (min-width: 550px) {
-  .box-blog-post.box-vertical:not(.grid-col *) > .box-image + .box-text {
-    margin-block-start: 0;
-    padding-inline-start: 0;
-    border-inline-start: 12px solid transparent;
-    background-clip: padding-box;
-  }
+/* Article boxes with separate image and text blocks: a flex box
+   (.image-box-flex, blog_posts.php) spaced by a 12px gap. */
+.box-blog-post.image-box-flex {
+  gap: 12px;
 }
 .box-blog-post.blog-post-normal .post-meta {
   margin: 0 0 4px;

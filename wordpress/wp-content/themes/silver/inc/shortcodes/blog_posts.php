@@ -111,6 +111,14 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 	// Responsive image size: the smallest screen with a value is the base.
 	$image_height = silver_responsive_base($atts, 'image_height');
 
+	// Vertical (side by side on every screen): the image is half the box
+	// unless Image > Width is set (else a larger-screen width would make
+	// the base 100%, the builder default).
+	$atts = (array) $atts;
+	if ($style === 'vertical' && '' === trim((string) $image_width)) {
+		$image_width = $atts['image_width'] = '50';
+	}
+
 	ob_start();
 
 	$classes_box = array();
@@ -142,6 +150,9 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 	if ($style == 'shade') $classes_box[] = 'dark';
 	if ($style == 'badge') $classes_box[] = 'hover-dark';
 	if ($text_pos) $classes_box[] = 'box-text-' . $text_pos;
+	// Text outside the image: a flex box spaced by gap, like the Image Box
+	// (silver.css .image-box-flex, 12px for articles).
+	if (! in_array($style, array('none', 'overlay', 'shade', 'badge', 'label', 'push'), true)) $classes_box[] = 'image-box-flex';
 
 	if ($image_hover)  $classes_image[] = 'image-' . $image_hover;
 	if ($image_hover_alt)  $classes_image[] = 'image-' . $image_hover_alt;

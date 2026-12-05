@@ -1,4 +1,18 @@
 <?php
+/**
+ * Whether banner content already has layers (text box, hotspot, image,
+ * Lottie, container). Old banners without them get their text wrapped in a
+ * text_box. A container nested in another one is saved as
+ * ux_container_inner / ux_container_inner_N.
+ *
+ * @param string $content Banner content.
+ *
+ * @return bool
+ */
+function silver_banner_has_layers( $content ) {
+	return (bool) preg_match( '/\[(?:text_box|ux_hotspot|ux_image|ux_lottie|ux_container(?:_inner(?:_\d+)?)?)(?=[\s\]\/])/', (string) $content );
+}
+
 // [ux_banner]
 function silver_ux_banner( $atts, $content = null ){
 	$raw_atts = (array) $atts;
@@ -185,7 +199,7 @@ function silver_ux_banner( $atts, $content = null ){
             <?php if ( $start_link ) { echo $start_link; ?><div class="fill banner-link"></div><?php echo $end_link; } ?>
             <?php
             // Get Layers
-            if (!get_theme_mod('flatsome_fallback', 1) || (has_shortcode( $content, 'text_box' ) || has_shortcode( $content, 'ux_hotspot' ) || has_shortcode( $content, 'ux_image' ) || has_shortcode( $content, 'ux_container' ))) {
+            if (!get_theme_mod('flatsome_fallback', 1) || silver_banner_has_layers( $content )) {
               echo do_shortcode( $content );
             } else {
               $x = '50'; $y = '50';

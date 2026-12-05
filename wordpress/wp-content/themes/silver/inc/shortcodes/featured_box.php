@@ -100,26 +100,23 @@ function featured_box( $atts, $content = null ) {
 	$title_tag       = in_array( $title_tag, $allowed_tags, true ) ? $title_tag : 'div';
 	$title_small_tag = in_array( $title_small_tag, $allowed_tags, true ) ? $title_small_tag : 'div';
 
-	// Text Gap: space between the elements of the text (silver.css).
+	// Text Gap: flex gap between the elements of the text (silver.css).
 	$text_styles = array();
 	if ( '' !== (string) $text_gap ) {
 		$text_styles[] = '--icon-box-text-gap: ' . max( 0, intval( $text_gap ) ) . 'px';
 	}
+	// Icon Gap: flex gap between the icon and the text (.icon-box is a flex
+	// box, a column or a row by Icon Position), 1em when not set.
 	$icon_gap = silver_builder_css_value( $icon_gap, 'px' );
-	if ( ( $img || $use_icon ) && '' !== $icon_gap ) {
-		if ( in_array( $pos, array( 'left', 'left-center' ), true ) ) {
-			$text_styles[] = 'padding-left: ' . $icon_gap;
-		} elseif ( in_array( $pos, array( 'right', 'right-center' ), true ) ) {
-			$text_styles[] = 'padding-right: ' . $icon_gap;
-		} else {
-			$img_styles[] = 'margin-bottom: ' . $icon_gap;
-		}
-	}
 
 	$css_args_out = array(
 		'margin' => array(
 			'attribute' => 'margin',
 			'value'     => $margin,
+		),
+		'icon_gap' => array(
+			'attribute' => '--icon-box-gap',
+			'value'     => $icon_gap,
 		),
 	);
 	if ( 'center' === $box_align ) {

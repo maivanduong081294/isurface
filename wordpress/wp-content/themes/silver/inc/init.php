@@ -48,6 +48,8 @@ require get_template_directory() . '/inc/functions/function-upgrade.php';
 require get_template_directory() . '/inc/functions/function-update.php';
 require get_template_directory() . '/inc/functions/function-performance.php';
 require get_template_directory() . '/inc/functions/function-setup.php';
+require get_template_directory() . '/inc/functions/function-upload-filename.php';
+require get_template_directory() . '/inc/admin/backend/media-require-alt.php';
 require get_template_directory() . '/inc/functions/function-theme-mods.php';
 require get_template_directory() . '/inc/functions/function-plugins.php';
 require get_template_directory() . '/inc/functions/function-custom-css.php';

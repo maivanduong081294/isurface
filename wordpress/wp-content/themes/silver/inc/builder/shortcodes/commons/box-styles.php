@@ -35,7 +35,7 @@ return array(
                 'responsive' => true,
                 'type' => 'scrubfield',
                 'heading' => __( 'Width' ),
-                'description' => __( 'Number = %. Or a unit: 300px, 20rem, 50vw, calc(...).' ),
+                'description' => __( 'Số = %. Hoặc: 300px, 20rem, 50vw, calc(...), min(40%, 200px), clamp(...). Vertical: trống = 50%.', 'silver' ),
                 'default' => 100,
                 'placeholder' => '100',
                 'min' => 0,

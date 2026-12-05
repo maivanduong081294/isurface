@@ -23,6 +23,17 @@ add_ux_builder_shortcode( 'ux_breadcrumbs', array(
 				'right'  => array( 'title' => 'Right', 'icon' => 'dashicons-editor-alignright' ),
 			),
 		),
+		// Bar: the look of the bar under the header (.breadcrumbs-bar).
+		'style'            => array(
+			'type'        => 'radio-buttons',
+			'heading'     => __( 'Style', 'silver' ),
+			'description' => __( 'Bar: giống thanh breadcrumb dưới header.', 'silver' ),
+			'default'     => '',
+			'options'     => array(
+				''    => array( 'title' => __( 'Mặc định', 'silver' ) ),
+				'bar' => array( 'title' => 'Bar' ),
+			),
+		),
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ) );

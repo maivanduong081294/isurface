@@ -36,21 +36,30 @@ function silver_ux_breadcrumbs_shortcode( $atts, $content = null, $tag = 'ux_bre
 		'class'      => '',
 		'visibility' => '',
 		'align'      => '',
+		'style'      => '',
 	), $atts, $tag );
 
 	if ( 'hidden' === $atts['visibility'] ) {
 		return '';
 	}
 
+	$builder = function_exists( 'ux_builder_is_active' ) && ux_builder_is_active();
+
 	$html = function_exists( 'silver_content_with_archive_query' )
 		? silver_content_with_archive_query( 'silver_ux_breadcrumbs_html' )
 		: silver_ux_breadcrumbs_html();
 
 	if ( '' === $html ) {
-		if ( ! function_exists( 'ux_builder_is_active' ) || ! ux_builder_is_active() ) {
+		if ( ! $builder ) {
 			return '';
 		}
 		$html = '<nav class="breadcrumbs" aria-label="Breadcrumb">' . esc_html__( 'Trang chủ / … / Trang hiện tại', 'silver' ) . '</nav>';
+	}
+
+	// Bar: the markup of the bar under the header (silver_breadcrumbs_bar()),
+	// .breadcrumbs-bar > .container > the trail, with its styles.
+	if ( 'bar' === $atts['style'] ) {
+		$html = '<div class="breadcrumbs-bar' . ( 'dark' === get_theme_mod( 'breadcrumbs_bar_text', '' ) ? ' dark' : '' ) . '"><div class="container">' . $html . '</div></div>';
 	}
 
 	$classes = array( 'ux-breadcrumbs' );

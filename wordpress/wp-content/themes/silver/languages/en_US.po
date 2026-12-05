@@ -2562,3 +2562,36 @@ msgstr "Name of the reviewer."
 
 msgid "Chức vụ, công ty…"
 msgstr "Job title, company…"
+
+msgid "Auto: các item chia đều một hàng."
+msgstr "Auto: items share one line equally."
+
+msgid "Breadcrumbs bar"
+msgstr "Breadcrumbs bar"
+
+msgid "Khi thanh breadcrumb dưới header đã hiện trên trang."
+msgstr "When the breadcrumbs bar under the header is shown on the page."
+
+msgid "Ẩn"
+msgstr "Hide"
+
+msgid "Vẫn hiện"
+msgstr "Still show"
+
+msgid "Bar: giống thanh breadcrumb dưới header."
+msgstr "Bar: like the breadcrumbs bar under the header."
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Số = %. Hoặc: 300px, 20rem, 50vw, calc(...), min(40%, 200px), clamp(...). Vertical: trống = 50%."
+msgstr "Number = %. Or: 300px, 20rem, 50vw, calc(...), min(40%, 200px), clamp(...). Vertical: empty = 50%."
+
+msgid "Thiếu alt"
+msgstr "No alt"
+
+msgid "%d ảnh chưa có Alt text, cần nhập trước khi chọn."
+msgstr "%d image(s) without Alt text. Add it before selecting."
+
+msgid "Nhập alt"
+msgstr "Add alt"

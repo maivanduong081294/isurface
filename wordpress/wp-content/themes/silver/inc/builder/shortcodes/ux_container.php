@@ -160,6 +160,17 @@ add_ux_builder_shortcode('ux_container', array(
 						'nowrap' => array('title' => 'No wrap'),
 					),
 				),
+				// Items per line of a Flex row (silver_ux_container_layout_style()).
+				'flex_columns' => array(
+					'type' => 'select',
+					'heading' => __('Columns', 'silver'),
+					'description' => __('Auto: các item chia đều một hàng.', 'silver'),
+					'responsive' => true,
+					'conditions' => 'layout === "flex" && (direction === "row" || direction === "row-reverse")',
+					'default' => '',
+					// '' inherits the smaller screen; "auto" turns the columns off again.
+					'options' => array('' => __('Mặc định', 'silver'), 'auto' => 'Auto') + array_combine(range(1, 12), range(1, 12)),
+				),
 				'justify' => array(
 					'type' => 'select',
 					'heading' => __('Justify', 'silver'),

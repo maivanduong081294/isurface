@@ -4690,3 +4690,39 @@ msgstr "Kiểu chữ"
 
 msgid "Line height"
 msgstr "Chiều cao dòng"
+
+msgid "Auto: các item chia đều một hàng."
+msgstr "Auto: các item chia đều một hàng."
+
+msgid "Breadcrumbs bar"
+msgstr "Thanh breadcrumb"
+
+msgid "Khi thanh breadcrumb dưới header đã hiện trên trang."
+msgstr "Khi thanh breadcrumb dưới header đã hiện trên trang."
+
+msgid "Ẩn"
+msgstr "Ẩn"
+
+msgid "Vẫn hiện"
+msgstr "Vẫn hiện"
+
+msgid "Bar: giống thanh breadcrumb dưới header."
+msgstr "Bar: giống thanh breadcrumb dưới header."
+
+msgid "Mặc định"
+msgstr "Mặc định"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Số = %. Hoặc: 300px, 20rem, 50vw, calc(...), min(40%, 200px), clamp(...). Vertical: trống = 50%."
+msgstr "Số = %. Hoặc: 300px, 20rem, 50vw, calc(...), min(40%, 200px), clamp(...). Vertical: trống = 50%."
+
+msgid "Thiếu alt"
+msgstr "Thiếu alt"
+
+msgid "%d ảnh chưa có Alt text, cần nhập trước khi chọn."
+msgstr "%d ảnh chưa có Alt text, cần nhập trước khi chọn."
+
+msgid "Nhập alt"
+msgstr "Nhập alt"

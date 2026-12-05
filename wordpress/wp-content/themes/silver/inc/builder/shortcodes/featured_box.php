@@ -47,7 +47,7 @@ add_ux_builder_shortcode( 'featured_box',
 				'unit'      => 'px',
 				'default'   => 60,
 				'max'       => 600,
-				'min'       => 20,
+				'min'       => 0,
 				'on_change' => array(
 					'selector' => '.icon-box-img',
 					'style'    => 'width: {{ value }}px',

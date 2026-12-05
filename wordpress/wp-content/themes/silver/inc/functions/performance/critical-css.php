@@ -32,26 +32,106 @@ function silver_critical_dir() {
 }
 
 /**
- * Theme stylesheets handled: handle => file in the theme (assets/css/...).
+ * Stylesheets of the parent theme: handle => file in the theme.
  *
  * @return array
  */
-function silver_critical_stylesheets() {
-	$sheets = array(
+function silver_critical_theme_sheets() {
+	return array(
 		'silver-main'   => 'assets/css/silver.css',
 		'silver-shop'   => 'assets/css/silver-shop.css',
 		'silver-modern' => 'assets/css/silver-modern.css',
 		'silver-vivid'  => 'assets/css/silver-vivid.css',
 	);
+}
 
-	return array_filter( $sheets, static function ( $file ) {
-		return is_file( get_template_directory() . '/' . $file );
-	} );
+/**
+ * Stylesheets handled (wp-admin: generator and save): handle => absolute
+ * file. The parent theme stylesheets, then every .css file of the child
+ * theme (style.css is silver-style, function-setup.php; the others are
+ * found by their URL in the pages, whatever handle the child theme gives
+ * them). A file no sample page loads is left out when generating.
+ *
+ * @return array
+ */
+function silver_critical_stylesheets() {
+	$sheets = array();
+	foreach ( silver_critical_theme_sheets() as $handle => $file ) {
+		$sheets[ $handle ] = get_template_directory() . '/' . $file;
+	}
+
+	if ( is_child_theme() ) {
+		$dir = wp_normalize_path( get_stylesheet_directory() );
+		foreach ( silver_critical_child_css_files( $dir ) as $file ) {
+			$relative = substr( $file, strlen( $dir ) + 1 );
+			if ( 'style.css' === $relative ) {
+				if ( ! silver_perf( 'flatsome_disable_style_css' ) ) {
+					$sheets['silver-style'] = $file;
+				}
+				continue;
+			}
+			$sheets[ 'child-' . sanitize_key( str_replace( array( '/', '.' ), '-', substr( $relative, 0, -4 ) ) ) ] = $file;
+		}
+	}
+
+	return array_filter( (array) apply_filters( 'silver_critical_stylesheets', $sheets ), 'is_file' );
+}
+
+/**
+ * .css files of the child theme (not node_modules, vendor, .git...), at
+ * most 50.
+ *
+ * @param string $dir Child theme folder (normalized).
+ * @return string[] Absolute files (normalized).
+ */
+function silver_critical_child_css_files( $dir ) {
+	$files = array();
+	if ( ! is_dir( $dir ) ) {
+		return $files;
+	}
+	$skip     = array( 'node_modules', 'vendor', 'bower_components', 'cache' );
+	$iterator = new RecursiveIteratorIterator(
+		new RecursiveCallbackFilterIterator(
+			new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ),
+			static function ( $item ) use ( $skip ) {
+				$name = $item->getFilename();
+				if ( $item->isDir() ) {
+					return '.' !== $name[0] && ! in_array( $name, $skip, true );
+				}
+				return 'css' === strtolower( $item->getExtension() );
+			}
+		)
+	);
+	$iterator->setMaxDepth( 4 );
+	foreach ( $iterator as $item ) {
+		$files[] = wp_normalize_path( $item->getPathname() );
+		if ( count( $files ) >= 50 ) {
+			break;
+		}
+	}
+	sort( $files );
+
+	return $files;
+}
+
+/**
+ * End of the URL of a stylesheet, to find it in the pages
+ * (/themes/silver/assets/css/silver.css).
+ *
+ * @param string $file Absolute file.
+ * @return string
+ */
+function silver_critical_sheet_path( $file ) {
+	$file    = wp_normalize_path( $file );
+	$content = wp_normalize_path( WP_CONTENT_DIR );
+
+	return 0 === strpos( $file, $content ) ? substr( $file, strlen( $content ) ) : '/' . basename( $file );
 }
 
 /**
  * Manifest of the generated files (generated, urls, sheets: handle => md5 of
- * the stylesheet it was made from, size).
+ * the stylesheet it was made from, size, path of the stylesheet in
+ * wp-content).
  *
  * @return array|null
  */
@@ -79,12 +159,122 @@ function silver_critical_file_md5( $file ) {
 }
 
 /**
- * Critical files usable now: handle => file (made from the current version
- * of their stylesheet).
+ * Main taxonomy of a post type: its first public hierarchical taxonomy
+ * (category, product_cat, the taxonomy of a custom post type...).
  *
- * @return array
+ * @param string $post_type Post type.
+ * @return string '' when none.
  */
-function silver_critical_fresh_sheets() {
+function silver_critical_main_taxonomy( $post_type ) {
+	// Known ones first (products also have brands), then the URL taxonomy of
+	// a post type of Công cụ > Loại nội dung.
+	$preferred = array( 'post' => 'category', 'product' => 'product_cat', 'featured_item' => 'featured_item_category' );
+	if ( function_exists( 'silver_content_types_config' ) ) {
+		$config = silver_content_types_config();
+		if ( ! empty( $config['post_types'][ $post_type ]['url_taxonomy'] ) ) {
+			$preferred[ $post_type ] = $config['post_types'][ $post_type ]['url_taxonomy'];
+		}
+	}
+	if ( isset( $preferred[ $post_type ] ) && is_object_in_taxonomy( $post_type, $preferred[ $post_type ] ) ) {
+		return (string) apply_filters( 'silver_critical_main_taxonomy', $preferred[ $post_type ], $post_type );
+	}
+	foreach ( get_object_taxonomies( $post_type, 'objects' ) as $taxonomy ) {
+		if ( $taxonomy->public && $taxonomy->hierarchical ) {
+			return $taxonomy->name;
+		}
+	}
+	return '';
+}
+
+/**
+ * Sets a post can use, the most specific first: its template
+ * ("single-{type}-tpl-{template}"), the top-level terms of its main taxonomy
+ * ("single-{type}-t{term ID}"), then the post type ("single-{type}").
+ *
+ * @param int|WP_Post $post Post.
+ * @return string[]
+ */
+function silver_critical_single_groups( $post ) {
+	$post = get_post( $post );
+	if ( ! $post ) {
+		return array();
+	}
+	$type   = $post->post_type;
+	$groups = array();
+
+	$template = get_page_template_slug( $post );
+	if ( $template ) {
+		$groups[] = 'single-' . $type . '-tpl-' . basename( $template, '.php' );
+	}
+
+	$taxonomy = silver_critical_main_taxonomy( $type );
+	if ( $taxonomy ) {
+		$ids = wp_get_post_terms( $post->ID, $taxonomy, array( 'fields' => 'ids', 'orderby' => 'term_id' ) );
+		if ( ! is_wp_error( $ids ) ) {
+			foreach ( $ids as $id ) {
+				$ancestors = get_ancestors( $id, $taxonomy, 'taxonomy' );
+				$groups[]  = 'single-' . $type . '-t' . ( $ancestors ? end( $ancestors ) : $id );
+			}
+		}
+	}
+
+	$groups[] = 'single-' . $type;
+
+	return array_values( array_unique( array_map( 'sanitize_key', $groups ) ) );
+}
+
+/**
+ * Sets of critical CSS the view being shown can use, the most specific
+ * first: "page-{ID}" (each page), the sets of a post
+ * (silver_critical_single_groups()), "archive-{post type}", "tax-{taxonomy}",
+ * "home" (blog posts index), "search", "404". The "all" set is used when none
+ * was generated. The generator gives its sample URLs the same names
+ * (silver_critical_sample_urls()).
+ *
+ * @return string[]
+ */
+function silver_critical_current_groups() {
+	$groups = array();
+	if ( function_exists( 'is_shop' ) && is_shop() ) {
+		$groups[] = 'archive-product';
+	} elseif ( is_page() ) {
+		$groups[] = 'page-' . get_queried_object_id();
+	} elseif ( is_home() ) {
+		$groups[] = 'home';
+	} elseif ( is_singular() ) {
+		$groups = silver_critical_single_groups( get_queried_object_id() );
+	} elseif ( is_category() || is_tag() || is_tax() ) {
+		$term = get_queried_object();
+		if ( $term instanceof WP_Term ) {
+			$groups[] = 'tax-' . $term->taxonomy;
+		}
+	} elseif ( is_post_type_archive() ) {
+		$type = get_queried_object();
+		if ( $type instanceof WP_Post_Type ) {
+			$groups[] = 'archive-' . $type->name;
+		}
+	} elseif ( is_search() ) {
+		$groups[] = 'search';
+	} elseif ( is_404() ) {
+		$groups[] = '404';
+	}
+
+	return array_values( array_filter( array_map( 'sanitize_key', (array) apply_filters( 'silver_critical_current_groups', $groups ) ) ) );
+}
+
+/**
+ * Critical files usable now (made from the current version of their
+ * stylesheet), read from the manifest: no folder scan on the site.
+ *
+ * With a set for the view (page, post type, taxonomy...), its files only: a
+ * stylesheet without a file there needs nothing on the first screen and
+ * loads without blocking, with no rules printed. Else the "all" set (every
+ * sample page together).
+ *
+ * @param string[]|null $groups Sets to try (default: the view being shown).
+ * @return array handle => array( file: critical file or '', path: URL end of the stylesheet ).
+ */
+function silver_critical_fresh_sheets( $groups = null ) {
 	$manifest = silver_critical_manifest();
 	$fresh    = array();
 
@@ -92,11 +282,39 @@ function silver_critical_fresh_sheets() {
 		return $fresh;
 	}
 
-	foreach ( silver_critical_stylesheets() as $handle => $source ) {
-		$file = silver_critical_dir() . '/' . $handle . '.css';
-		if ( isset( $manifest['sheets'][ $handle ]['md5'] ) && is_file( $file )
-			&& silver_critical_file_md5( get_template_directory() . '/' . $source ) === $manifest['sheets'][ $handle ]['md5'] ) {
-			$fresh[ $handle ] = $file;
+	$dir = silver_critical_dir();
+	if ( ! empty( $manifest['build'] ) ) {
+		$set = 'all';
+		foreach ( null === $groups ? silver_critical_current_groups() : (array) $groups as $group ) {
+			if ( isset( $manifest['groups'][ $group ] ) ) {
+				$set = $group;
+				break;
+			}
+		}
+		$base = $dir . '/' . sanitize_key( $manifest['build'] ) . '/' . $set . '/';
+		$own  = 'all' !== $set;
+	} else {
+		// Generated before the sets: one file per stylesheet.
+		$base = $dir . '/';
+		$own  = false;
+	}
+
+	$theme = silver_critical_theme_sheets();
+	foreach ( $manifest['sheets'] as $handle => $info ) {
+		$handle = (string) $handle;
+		// Manifests made before the paths were saved: parent theme files.
+		$path = isset( $info['path'] ) ? (string) $info['path']
+			: ( isset( $theme[ $handle ] ) ? silver_critical_sheet_path( get_template_directory() . '/' . $theme[ $handle ] ) : '' );
+		$source = WP_CONTENT_DIR . $path;
+		$file   = $base . sanitize_key( $handle ) . '.css';
+		if ( '' === $path || false !== strpos( $path, '..' ) || ! isset( $info['md5'] ) || ! is_file( $source )
+			|| silver_critical_file_md5( $source ) !== $info['md5'] ) {
+			continue;
+		}
+		if ( is_file( $file ) ) {
+			$fresh[ $handle ] = array( 'file' => $file, 'path' => $path );
+		} elseif ( $own ) {
+			$fresh[ $handle ] = array( 'file' => '', 'path' => $path );
 		}
 	}
 
@@ -110,7 +328,19 @@ function silver_critical_fresh_sheets() {
  */
 function silver_critical_is_stale() {
 	$manifest = silver_critical_manifest();
-	return $manifest && count( silver_critical_fresh_sheets() ) < count( array_intersect_key( silver_critical_stylesheets(), $manifest['sheets'] ) );
+	if ( ! $manifest ) {
+		return false;
+	}
+	$theme = silver_critical_theme_sheets();
+	foreach ( $manifest['sheets'] as $handle => $info ) {
+		$path   = isset( $info['path'] ) ? (string) $info['path']
+			: ( isset( $theme[ $handle ] ) ? silver_critical_sheet_path( get_template_directory() . '/' . $theme[ $handle ] ) : '' );
+		$source = WP_CONTENT_DIR . $path;
+		if ( '' === $path || ! isset( $info['md5'] ) || ! is_file( $source ) || silver_critical_file_md5( $source ) !== $info['md5'] ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -156,12 +386,30 @@ function silver_critical_style_tag( $html, $handle, $href, $media ) {
 			? silver_critical_fresh_sheets()
 			: array();
 	}
-	if ( ! isset( $sheets[ $handle ] ) || false !== strpos( $html, 'onload=' ) ) {
+	if ( ! $sheets || false !== strpos( $html, 'onload=' ) ) {
 		return $html;
 	}
 
-	$css = (string) file_get_contents( $sheets[ $handle ] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-	if ( '' === trim( $css ) || false !== stripos( $css, '</style' ) ) {
+	// The stylesheet found by its URL (the handles of the child theme files
+	// are its own); each critical file is printed once.
+	$url_path = (string) wp_parse_url( html_entity_decode( $href ), PHP_URL_PATH );
+	$key      = null;
+	foreach ( $sheets as $sheet_handle => $sheet ) {
+		if ( '' !== $sheet['path'] && substr( $url_path, -strlen( $sheet['path'] ) ) === $sheet['path'] ) {
+			$key = $sheet_handle;
+			break;
+		}
+	}
+	if ( null === $key ) {
+		return $html;
+	}
+	$critical_file = $sheets[ $key ]['file'];
+	unset( $sheets[ $key ] );
+
+	// No file: the set of this view needs nothing of this stylesheet on the
+	// first screen, it only loads without blocking.
+	$css = '' !== $critical_file ? (string) file_get_contents( $critical_file ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
+	if ( false !== stripos( $css, '</style' ) || ( '' === trim( $css ) && '' !== $critical_file ) ) {
 		return $html;
 	}
 
@@ -186,8 +434,9 @@ function silver_critical_style_tag( $html, $handle, $href, $media ) {
 		1
 	);
 
-	return '<style id="' . esc_attr( $handle ) . '-critical-css">' . $css . "</style>\n"
-		. $async . '<noscript>' . trim( $html ) . "</noscript>\n";
+	$style = '' !== trim( $css ) ? '<style id="' . esc_attr( $handle ) . '-critical-css">' . $css . "</style>\n" : '';
+
+	return $style . $async . '<noscript>' . trim( $html ) . "</noscript>\n";
 }
 // Before the non-blocking (20) and inline (30) filters.
 add_filter( 'style_loader_tag', 'silver_critical_style_tag', 10, 4 );
@@ -215,74 +464,145 @@ function silver_critical_term_url( $taxonomy ) {
 }
 
 /**
- * Pages the generator opens: homepage, a post, a page, a product and every
- * kind of listing page that exists (blog page, post category and tag, shop,
- * product category, tag and brand, portfolio, search results, 404).
+ * Pages the generator opens, each with the set of critical CSS it makes
+ * (silver_critical_current_group()):
+ * - every page (its own set; not cart, checkout, my account), at most
+ *   silver_critical_max_pages (200);
+ * - the other public post types (posts, products, portfolio, the custom
+ *   post types of Công cụ > Loại nội dung or a plugin): a post, the archive,
+ *   and the term with the most items of each of their public taxonomies
+ *   (custom taxonomies too);
+ * - the blog posts index, search results, 404.
  *
- * @return string[]
+ * Filter silver_critical_sample_urls: items array( url, group ); a plain URL
+ * only adds to the "all" set.
+ *
+ * @return array[] array( url, groups: sets it fills ).
  */
 function silver_critical_sample_urls() {
-	$urls = array( home_url( '/' ) );
+	global $wpdb;
 
-	$post = get_posts( array( 'post_type' => 'post', 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids' ) );
-	if ( $post ) {
-		$urls[] = get_permalink( $post[0] );
+	$items = array();
+	$add   = static function ( $url, $group ) use ( &$items ) {
+		if ( is_string( $url ) && '' !== $url ) {
+			$items[] = array( 'url' => $url, 'group' => sanitize_key( $group ) );
+		}
+	};
+
+	$front = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
+	$blog  = (int) get_option( 'page_for_posts' );
+
+	// Homepage listing the latest posts.
+	if ( ! $front ) {
+		$add( home_url( '/' ), 'home' );
 	}
 
-	$front = (int) get_option( 'page_on_front' );
-	$blog  = (int) get_option( 'page_for_posts' );
-	$skip  = array( $front, $blog );
+	// Pages: one set each (the homepage first).
+	$skip = array( $blog );
 	if ( function_exists( 'wc_get_page_id' ) ) {
 		foreach ( array( 'shop', 'cart', 'checkout', 'myaccount' ) as $wc_page ) {
 			$skip[] = wc_get_page_id( $wc_page );
 		}
 	}
-	$skip = array_filter( $skip, static function ( $id ) {
+	$skip  = array_filter( $skip, static function ( $id ) {
 		return $id > 0;
 	} );
-	$page = get_posts( array( 'post_type' => 'page', 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids', 'exclude' => $skip ) );
-	if ( $page ) {
-		$urls[] = get_permalink( $page[0] );
+	$pages = get_posts( array(
+		'post_type'   => 'page',
+		'post_status' => 'publish',
+		'numberposts' => max( 1, (int) apply_filters( 'silver_critical_max_pages', 200 ) ),
+		'fields'      => 'ids',
+		'exclude'     => $skip,
+		'orderby'     => 'menu_order title',
+		'order'       => 'ASC',
+	) );
+	if ( $front && in_array( $front, $pages, true ) ) {
+		$pages = array_merge( array( $front ), array_diff( $pages, array( $front ) ) );
+	}
+	foreach ( $pages as $page_id ) {
+		$add( get_permalink( $page_id ), 'page-' . $page_id );
 	}
 
-	// Blog listings.
+	// Blog posts index on its own page.
 	if ( $blog && $front ) {
-		$urls[] = get_permalink( $blog );
+		$add( get_permalink( $blog ), 'home' );
 	}
-	$urls[] = silver_critical_term_url( 'category' );
-	$urls[] = silver_critical_term_url( 'post_tag' );
 
-	// Shop listings and a product.
-	if ( function_exists( 'wc_get_page_permalink' ) ) {
-		$urls[] = wc_get_page_permalink( 'shop' );
-		$urls[] = silver_critical_term_url( 'product_cat' );
-		$urls[] = silver_critical_term_url( 'product_tag' );
-		$urls[] = silver_critical_term_url( 'product_brand' );
-
-		$product = get_posts( array( 'post_type' => 'product', 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids' ) );
-		if ( $product ) {
-			$urls[] = get_permalink( $product[0] );
+	// Other public post types and their taxonomies: one sample each.
+	$skip_types = (array) apply_filters( 'silver_critical_skip_post_types', array( 'page', 'attachment', 'blocks', 'elementor_library', 'e-landing-page' ) );
+	$taxonomies = array();
+	foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $type ) {
+		if ( in_array( $type->name, $skip_types, true ) || ! $type->publicly_queryable ) {
+			continue;
 		}
-	}
-
-	// Portfolio.
-	if ( post_type_exists( 'featured_item' ) ) {
-		$urls[] = get_post_type_archive_link( 'featured_item' );
-		$urls[] = silver_critical_term_url( 'featured_item_category' );
+		$post = get_posts( array( 'post_type' => $type->name, 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids' ) );
+		if ( $post ) {
+			$add( get_permalink( $post[0] ), 'single-' . $type->name );
+		}
+		// Posts of the type with another template, or in another top-level
+		// term of its main taxonomy: one sample each (their own set).
+		$templates = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = '_wp_page_template' AND pm.meta_value NOT IN ('', 'default') AND p.post_type = %s AND p.post_status = 'publish' LIMIT 10",
+			$type->name
+		) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( $templates as $template ) {
+			$sample = get_posts( array( 'post_type' => $type->name, 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids', 'meta_key' => '_wp_page_template', 'meta_value' => $template ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+			if ( $sample ) {
+				$add( get_permalink( $sample[0] ), 'single-' . $type->name . '-tpl-' . basename( $template, '.php' ) );
+			}
+		}
+		$main = silver_critical_main_taxonomy( $type->name );
+		if ( $main ) {
+			$roots = get_terms( array( 'taxonomy' => $main, 'parent' => 0, 'hide_empty' => true, 'number' => max( 1, (int) apply_filters( 'silver_critical_max_terms', 20 ) ), 'orderby' => 'count', 'order' => 'DESC' ) );
+			foreach ( is_wp_error( $roots ) ? array() : $roots as $root ) {
+				$sample = get_posts( array( 'post_type' => $type->name, 'numberposts' => 1, 'post_status' => 'publish', 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => $main, 'terms' => $root->term_id, 'include_children' => true ) ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+				if ( $sample ) {
+					$add( get_permalink( $sample[0] ), 'single-' . $type->name . '-t' . $root->term_id );
+				}
+			}
+		}
+		if ( 'product' === $type->name && function_exists( 'wc_get_page_permalink' ) ) {
+			$add( wc_get_page_permalink( 'shop' ), 'archive-product' );
+		} elseif ( 'post' !== $type->name && $type->has_archive ) {
+			$add( get_post_type_archive_link( $type->name ), 'archive-' . $type->name );
+		}
+		foreach ( get_object_taxonomies( $type->name, 'objects' ) as $taxonomy ) {
+			if ( $taxonomy->public && $taxonomy->publicly_queryable && ! isset( $taxonomies[ $taxonomy->name ] ) && 'post_format' !== $taxonomy->name ) {
+				$taxonomies[ $taxonomy->name ] = true;
+				$add( silver_critical_term_url( $taxonomy->name ), 'tax-' . $taxonomy->name );
+			}
+		}
 	}
 
 	// Search results: a word of the latest product (or post) title, so the
 	// page lists items.
 	$source = get_posts( array( 'post_type' => post_type_exists( 'product' ) ? 'product' : 'post', 'numberposts' => 1, 'post_status' => 'publish' ) );
 	$word   = $source ? (string) strtok( wp_strip_all_tags( $source[0]->post_title ), ' ' ) : '';
-	$urls[] = add_query_arg( 's', rawurlencode( '' !== $word ? $word : 'a' ), home_url( '/' ) );
+	$add( add_query_arg( 's', rawurlencode( '' !== $word ? $word : 'a' ), home_url( '/' ) ), 'search' );
 
 	// Not found page.
-	$urls[] = home_url( '/silver-critical-css-404/' );
+	$add( home_url( '/silver-critical-css-404/' ), '404' );
 
-	$urls = array_values( array_unique( array_filter( $urls, 'is_string' ) ) );
+	// One visit per URL: a page that is the sample of several sets (the
+	// latest post is also the one of its term) fills them all.
+	$filtered = (array) apply_filters( 'silver_critical_sample_urls', $items );
+	$out      = array();
+	foreach ( $filtered as $item ) {
+		$item  = is_string( $item ) ? array( 'url' => $item ) : (array) $item;
+		$url   = isset( $item['url'] ) && is_string( $item['url'] ) ? $item['url'] : '';
+		$group = sanitize_key( isset( $item['group'] ) ? (string) $item['group'] : '' );
+		if ( '' === $url ) {
+			continue;
+		}
+		if ( ! isset( $out[ $url ] ) ) {
+			$out[ $url ] = array( 'url' => $url, 'groups' => array() );
+		}
+		if ( '' !== $group && ! in_array( $group, $out[ $url ]['groups'], true ) ) {
+			$out[ $url ]['groups'][] = $group;
+		}
+	}
 
-	return (array) apply_filters( 'silver_critical_sample_urls', $urls );
+	return array_values( $out );
 }
 
 /**
@@ -313,19 +633,23 @@ function silver_critical_status_html() {
 		return '<span style="color:#b32d2e">Not generated yet: click "Generate critical CSS" (the option does nothing until then).</span>';
 	}
 
+	$stale = silver_critical_is_stale();
 	$parts = array();
-	$fresh = silver_critical_fresh_sheets();
 	foreach ( $manifest['sheets'] as $handle => $info ) {
-		$parts[] = esc_html( $handle ) . ' ' . size_format( (int) $info['size'], 1 )
-			. ( isset( $fresh[ $handle ] ) ? '' : ' <strong style="color:#b32d2e">(theme CSS changed since: loads as usual until generated again)</strong>' );
+		$parts[] = esc_html( $handle ) . ( isset( $info['size'] ) ? ' ' . size_format( (int) $info['size'], 1 ) : '' );
 	}
+
+	$groups = isset( $manifest['groups'] ) ? (array) $manifest['groups'] : array();
+	$pages  = count( array_filter( array_keys( $groups ), static function ( $group ) {
+		return 0 === strpos( $group, 'page-' );
+	} ) );
 
 	return '<span style="color:#008a20">Generated ' . esc_html( wp_date( 'd/m/Y H:i', (int) $manifest['generated'] ) )
 		. ' from ' . count( (array) $manifest['urls'] ) . ' page(s)'
-		. ( empty( $manifest['viewports'] )
-			? ' at 3 screen sizes (generate again for the 4 sizes)'
-			: ' at ' . count( $manifest['viewports'] ) . ' screen sizes (' . esc_html( implode( ', ', $manifest['viewports'] ) ) . 'px)' )
-		. ', ' . size_format( (int) $manifest['gzip'], 1 ) . ' compressed: ' . implode( ', ', $parts ) . '.</span>';
+		. ( empty( $manifest['viewports'] ) ? '' : ' at ' . count( $manifest['viewports'] ) . ' screen sizes (' . esc_html( implode( ', ', $manifest['viewports'] ) ) . 'px)' )
+		. ( $groups ? ': ' . count( $groups ) . ' sets (' . $pages . ' pages of their own, the others by post type / taxonomy, "all" for the rest)' : '' )
+		. ', "all" ' . size_format( (int) $manifest['gzip'], 1 ) . ' compressed (' . implode( ', ', $parts ) . ').</span>'
+		. ( $stale ? ' <strong style="color:#b32d2e">The theme CSS changed since: it loads as usual until generated again.</strong>' : '' );
 }
 
 /**
@@ -343,7 +667,7 @@ function silver_critical_admin_script( $hook ) {
 
 	$sheets = array();
 	foreach ( silver_critical_stylesheets() as $handle => $source ) {
-		$sheets[ $handle ] = '/' . $source;
+		$sheets[ $handle ] = silver_critical_sheet_path( $source );
 	}
 
 	wp_localize_script( 'silver-critical-css', 'silverCritical', array(
@@ -358,7 +682,10 @@ function silver_critical_admin_script( $hook ) {
 add_action( 'admin_enqueue_scripts', 'silver_critical_admin_script' );
 
 /**
- * Saves the critical CSS sent by the generator.
+ * Saves the critical CSS sent by the generator, one set per request (step
+ * "group": into a new build folder), then "finish": the manifest points to
+ * the new build and the older ones are removed. The site keeps the previous
+ * build until then.
  */
 function silver_critical_save() {
 	check_ajax_referer( 'silver_critical_css', 'nonce' );
@@ -366,44 +693,95 @@ function silver_critical_save() {
 		wp_send_json_error( array( 'message' => 'Not allowed.' ), 403 );
 	}
 
-	$posted = isset( $_POST['css'] ) && is_array( $_POST['css'] ) ? wp_unslash( $_POST['css'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- CSS, checked below.
-	$urls   = isset( $_POST['urls'] ) && is_array( $_POST['urls'] ) ? array_map( 'esc_url_raw', wp_unslash( $_POST['urls'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-	$sheets = silver_critical_stylesheets();
-	$dir    = silver_critical_dir();
+	$step  = isset( $_POST['step'] ) ? sanitize_key( wp_unslash( $_POST['step'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$build = isset( $_POST['build'] ) ? sanitize_key( wp_unslash( $_POST['build'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$dir   = silver_critical_dir();
 
-	if ( ! wp_mkdir_p( $dir ) ) {
+	if ( ! preg_match( '/^b[a-z0-9]{4,20}$/', $build ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid build.' ) );
+	}
+	$build_dir = $dir . '/' . $build;
+	if ( ! wp_mkdir_p( $build_dir ) ) {
 		wp_send_json_error( array( 'message' => 'wp-content/cache/silver-critical/ can not be created.' ) );
 	}
 
-	$screens  = isset( $_POST['viewports'] ) && is_array( $_POST['viewports'] ) ? array_filter( array_map( 'absint', wp_unslash( $_POST['viewports'] ) ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	if ( 'group' === $step ) {
+		$group  = isset( $_POST['group'] ) ? sanitize_key( wp_unslash( $_POST['group'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$posted = isset( $_POST['css'] ) && is_array( $_POST['css'] ) ? wp_unslash( $_POST['css'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- CSS, checked below.
+		$sheets = silver_critical_stylesheets();
+		if ( '' === $group || ! wp_mkdir_p( $build_dir . '/' . $group ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid set.' ) );
+		}
+		$sizes = array();
+		foreach ( $posted as $handle => $css ) {
+			$handle = (string) $handle;
+			$css    = (string) $css;
+			// Known stylesheets only; CSS can not close the <style> it goes in.
+			if ( ! isset( $sheets[ $handle ] ) || '' === trim( $css ) || strlen( $css ) > 300 * KB_IN_BYTES || false !== strpos( $css, '<' ) ) {
+				continue;
+			}
+			if ( false === file_put_contents( $build_dir . '/' . $group . '/' . $handle . '.css', $css ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+				wp_send_json_error( array( 'message' => 'The files can not be written in wp-content/cache/silver-critical/.' ) );
+			}
+			$sizes[ $handle ] = strlen( $css );
+		}
+		wp_send_json_success( array( 'sizes' => $sizes ) );
+	}
 
-	$manifest = array( 'generated' => time(), 'urls' => array_values( $urls ), 'viewports' => array_values( $screens ), 'sheets' => array(), 'gzip' => 0 );
+	if ( 'finish' !== $step || ! is_dir( $build_dir . '/all' ) ) {
+		wp_send_json_error( array( 'message' => 'Nothing saved.' ) );
+	}
 
-	foreach ( $posted as $handle => $css ) {
-		$handle = (string) $handle;
-		$css    = (string) $css;
-		// Known stylesheets only; CSS can not close the <style> it goes in.
-		if ( ! isset( $sheets[ $handle ] ) || '' === trim( $css ) || strlen( $css ) > 300 * KB_IN_BYTES || false !== stripos( $css, '</style' ) || false !== strpos( $css, '<' ) ) {
+	$urls    = isset( $_POST['urls'] ) && is_array( $_POST['urls'] ) ? array_map( 'esc_url_raw', wp_unslash( $_POST['urls'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$screens = isset( $_POST['viewports'] ) && is_array( $_POST['viewports'] ) ? array_filter( array_map( 'absint', wp_unslash( $_POST['viewports'] ) ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$sheets  = silver_critical_stylesheets();
+
+	$manifest = array(
+		'generated' => time(),
+		'build'     => $build,
+		'urls'      => array_values( $urls ),
+		'viewports' => array_values( $screens ),
+		'sheets'    => array(),
+		'groups'    => array(),
+		'gzip'      => 0,
+	);
+	foreach ( (array) glob( $build_dir . '/*', GLOB_ONLYDIR ) as $group_dir ) {
+		$group = basename( $group_dir );
+		$size  = 0;
+		foreach ( (array) glob( $group_dir . '/*.css' ) as $file ) {
+			$handle = basename( $file, '.css' );
+			if ( ! isset( $sheets[ $handle ] ) ) {
+				continue;
+			}
+			$size += filesize( $file );
+			if ( ! isset( $manifest['sheets'][ $handle ] ) ) {
+				$manifest['sheets'][ $handle ] = array(
+					'md5'  => md5_file( $sheets[ $handle ] ),
+					'path' => silver_critical_sheet_path( $sheets[ $handle ] ),
+				);
+			}
+			if ( 'all' === $group ) {
+				$css = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$manifest['sheets'][ $handle ]['size'] = strlen( $css );
+				$manifest['gzip'] += function_exists( 'gzencode' ) ? strlen( gzencode( $css, 6 ) ) : strlen( $css );
+			}
+		}
+		if ( $size > 0 ) {
+			$manifest['groups'][ $group ] = $size;
+		}
+	}
+
+	if ( false === file_put_contents( $dir . '/manifest.json', wp_json_encode( $manifest ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+		wp_send_json_error( array( 'message' => 'The manifest can not be written.' ) );
+	}
+
+	// Older builds and the files of the first version (one per stylesheet).
+	foreach ( (array) glob( $dir . '/*' ) as $item ) {
+		if ( basename( $item ) === $build || 'manifest.json' === basename( $item ) ) {
 			continue;
 		}
-		if ( false === file_put_contents( $dir . '/' . $handle . '.css', $css ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
-			wp_send_json_error( array( 'message' => 'The files can not be written in wp-content/cache/silver-critical/.' ) );
-		}
-		$manifest['sheets'][ $handle ] = array(
-			'md5'  => md5_file( get_template_directory() . '/' . $sheets[ $handle ] ),
-			'size' => strlen( $css ),
-		);
-		$manifest['gzip'] += function_exists( 'gzencode' ) ? strlen( gzencode( $css, 6 ) ) : strlen( $css );
+		silver_critical_remove( $item );
 	}
-
-	// Files of stylesheets not sent this time: removed.
-	foreach ( array_keys( $sheets ) as $handle ) {
-		if ( ! isset( $manifest['sheets'][ $handle ] ) && is_file( $dir . '/' . $handle . '.css' ) ) {
-			wp_delete_file( $dir . '/' . $handle . '.css' );
-		}
-	}
-
-	file_put_contents( $dir . '/manifest.json', wp_json_encode( $manifest ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 
 	if ( function_exists( 'silver_page_cache_clear' ) ) {
 		silver_page_cache_clear();
@@ -412,6 +790,26 @@ function silver_critical_save() {
 	wp_send_json_success( array( 'status' => silver_critical_status_html() ) );
 }
 add_action( 'wp_ajax_silver_save_critical_css', 'silver_critical_save' );
+
+/**
+ * Removes a file or folder of wp-content/cache/silver-critical/.
+ *
+ * @param string $path Path.
+ */
+function silver_critical_remove( $path ) {
+	$root = wp_normalize_path( silver_critical_dir() ) . '/';
+	if ( 0 !== strpos( wp_normalize_path( $path ), $root ) ) {
+		return;
+	}
+	if ( is_dir( $path ) && ! is_link( $path ) ) {
+		foreach ( (array) glob( $path . '/{,.}[!.,!..]*', GLOB_BRACE ) as $child ) {
+			silver_critical_remove( $child );
+		}
+		@rmdir( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+	} elseif ( is_file( $path ) ) {
+		wp_delete_file( $path );
+	}
+}
 
 /**
  * Warning in wp-admin when the option is on and the theme CSS changed since

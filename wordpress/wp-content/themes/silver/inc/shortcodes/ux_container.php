@@ -37,6 +37,7 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		'grid_rows' => '',
 		'direction' => 'row',
 		'wrap' => 'wrap',
+		'flex_columns' => '',
 		'justify' => 'stretch',
 		'align' => 'stretch',
 		'gap_row' => '',
@@ -206,6 +207,8 @@ function silver_ux_container_responsive_style($id, $atts)
 		$min_values    = array();
 		$previous_min  = '';
 		$previous_full = 'full-width' === $widths[0];
+		$previous_basis = '';
+		$basis_set     = false;
 
 		foreach ($widths as $index => $width) {
 			$custom = 'custom' === $width ? silver_builder_css_value($custom_widths[$index], 'px') : '';
@@ -218,6 +221,14 @@ function silver_ux_container_responsive_style($id, $atts)
 			$is_full = 'full-width' === $width;
 			$max_width = $is_full ? 'none' : ($custom ?: silver_responsive_container_width());
 			$values[$index] = 'max-width: ' . $max_width;
+			// Flex basis in a Flex row parent (its children rule reads it), so a
+			// 50% item takes half the line and the items wrap.
+			$basis = $custom !== '' && ! in_array($custom, $css_keywords, true) ? silver_ux_container_flex_basis($custom) : '';
+			if ($basis !== $previous_basis) {
+				$values[$index] .= '; --ux-item-basis: ' . ($basis !== '' ? $basis : '0%');
+				$previous_basis = $basis;
+				$basis_set = true;
+			}
 			$minimum = 'custom' === $width ? silver_builder_css_value($custom_mins[$index], 'px') : '';
 			if ($minimum !== $previous_min) {
 				$min_values[$index] = $minimum ?: 'auto';
@@ -243,6 +254,17 @@ function silver_ux_container_responsive_style($id, $atts)
 				return $declarations;
 			},
 		);
+		if ($basis_set) {
+			// The basis is for this container only, not its nested containers.
+			$rules['width|basis'] = array(
+				'selector'  => '> .ux-container-content',
+				'values'    => array('--ux-item-basis: initial'),
+				'important' => false,
+				'callback'  => static function ($declarations) {
+					return $declarations;
+				},
+			);
+		}
 		if ($min_values) {
 			// The selected minimum takes precedence over Item width's min-width reset.
 			$rules['custom_min_width'] = array(
@@ -313,7 +335,7 @@ function silver_ux_container_item_rules()
 			'selector' => '',
 			'callback' => static function ($value) {
 				$css = silver_builder_css_value($value, '%');
-				return $css !== '' ? 'flex: 0 0 ' . $css . '; min-width: 0' : '';
+				return $css !== '' ? 'flex: 0 0 ' . silver_ux_container_flex_basis($css) . '; min-width: 0' : '';
 			},
 		),
 		'item_order' => array(
@@ -332,6 +354,27 @@ function silver_ux_container_item_rules()
 			),
 		),
 	);
+}
+
+/**
+ * Flex basis of an item width. A percentage leaves room for its share of the
+ * parent's column gap (--ux-gap-column), so 50% + 50% or 3 × 33.33% fit on
+ * one line and the next item wraps: N% - gap × (1 - N / 100).
+ *
+ * @param string $css Sanitized width (silver_builder_css_value()).
+ * @return string
+ */
+function silver_ux_container_flex_basis($css)
+{
+	if (! preg_match('/^(\d+(?:\.\d+)?)%$/', $css, $match)) {
+		return $css;
+	}
+	$percent = (float) $match[1];
+	if ($percent <= 0 || $percent >= 100) {
+		return $css;
+	}
+
+	return 'calc(' . $css . ' - var(--ux-gap-column, 0px) * ' . round(1 - $percent / 100, 4) . ')';
 }
 
 /**
@@ -469,6 +512,7 @@ function silver_ux_container_layout_style($id, $atts)
 	$rows       = silver_responsive_filled($atts, 'grid_rows', '');
 	$directions = silver_responsive_filled($atts, 'direction', 'row');
 	$wraps      = silver_responsive_filled($atts, 'wrap', 'wrap');
+	$flex_cols  = silver_responsive_filled($atts, 'flex_columns', '');
 	$justifies  = silver_responsive_filled($atts, 'justify', 'stretch');
 	$aligns     = silver_responsive_filled($atts, 'align', 'stretch');
 	$gap_rows   = silver_responsive_filled($atts, 'gap_row', '');
@@ -490,18 +534,33 @@ function silver_ux_container_layout_style($id, $atts)
 
 	$values   = array();
 	$children = array();
+	$items    = array();
 	$changed  = false;
 	$sized    = false;
 	$block_set = false;
+	$previous_cols = 0;
 	foreach ($layouts as $index => $layout) {
 		// Nested containers are width: 100%: in a Flex row they share the line
 		// instead (equal widths), elsewhere they get their full width back.
 		$flex_row = $layout === 'flex' && in_array($directions[$index], array('row', 'row-reverse'), true);
-		if ($flex_row) {
-			$children[$index] = 'width: auto; flex: 1 1 0%; min-width: 0';
+		// Columns: N items per line, each N-th of the line minus its gap share.
+		$cols = $flex_row && preg_match('/^\d+$/', (string) $flex_cols[$index]) ? max(0, min(12, (int) $flex_cols[$index])) : 0;
+		$col_basis = $cols > 1 ? 'calc((100% - var(--ux-gap-column, 0px) * ' . ($cols - 1) . ') / ' . $cols . ')' : '100%';
+		if ($cols) {
+			// A child container's custom width still wins (--ux-item-basis).
+			$children[$index] = 'width: auto; flex: 0 1 var(--ux-item-basis, ' . $col_basis . '); min-width: 0';
+			$sized            = true;
+		} elseif ($flex_row) {
+			// A child with a custom width starts from it (--ux-item-basis).
+			$children[$index] = 'width: auto; flex: 1 1 var(--ux-item-basis, 0%); min-width: 0';
 			$sized            = true;
 		} else {
 			$children[$index] = $sized ? 'width: 100%; flex: 0 1 auto; min-width: auto' : null;
+		}
+		// Any other child element (Title, Text, Image...) takes one column too.
+		if ($cols !== $previous_cols) {
+			$items[$index] = $cols ? 'flex: 0 1 ' . $col_basis . '; min-width: 0' : 'flex: 0 1 auto; min-width: auto';
+			$previous_cols = $cols;
 		}
 
 		if ($layout !== 'flex' && $layout !== 'grid') {
@@ -527,8 +586,9 @@ function silver_ux_container_layout_style($id, $atts)
 
 		$gap_row = silver_builder_css_value($gap_rows[$index], 'px');
 		$gap_col = silver_builder_css_value($gap_cols[$index], 'px');
+		$gap_col = $gap_col !== '' ? $gap_col : 'var(--column-gap, var(--fs-column-gap))';
 		$gap     = 'row-gap: ' . ($gap_row !== '' ? $gap_row : 'var(--row-gap, var(--fs-row-gap))')
-			. '; column-gap: ' . ($gap_col !== '' ? $gap_col : 'var(--column-gap, var(--fs-column-gap))');
+			. '; column-gap: ' . $gap_col . '; --ux-gap-column: ' . $gap_col;
 		$align   = 'align-items: ' . (isset($align_map[$aligns[$index]]) ? $align_map[$aligns[$index]] : 'stretch');
 
 		if ($layout === 'flex') {
@@ -557,6 +617,12 @@ function silver_ux_container_layout_style($id, $atts)
 		'layout' => array(
 			'selector'  => '> .ux-container-content',
 			'values'    => $values,
+			'important' => false,
+			'callback'  => $identity,
+		),
+		'layout|items' => array(
+			'selector'  => '> .ux-container-content > :not(style):not(script):not(link)',
+			'values'    => $items,
 			'important' => false,
 			'callback'  => $identity,
 		),

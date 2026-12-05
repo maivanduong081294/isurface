@@ -49,11 +49,8 @@ add_filter( 'ux_builder_preprocess_array_content', function (  $content, $tag, $
   }
 
   // Wrap existing ux_banner content in a text_box shortcode if not exists.
-  if ( $tag == 'ux_banner' &&
-    ( ! has_shortcode( $content, 'text_box' ) &&
-      ! has_shortcode( $content, 'ux_hotspot' ) &&
-      ! has_shortcode( $content, 'ux_image' ) &&
-      ! has_shortcode( $content, 'ux_container' ) ) ) {
+  // Same check as the frontend (inc/shortcodes/ux_banner.php).
+  if ( $tag == 'ux_banner' && ! silver_banner_has_layers( $content ) ) {
     // Get options
     extract( wp_parse_args( $options, array(
       'padding' => '',
