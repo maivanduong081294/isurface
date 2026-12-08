@@ -224,6 +224,20 @@ function title_shortcode($atts, $content = null)
 
 
 
+  // Text align (Simple only), per screen. Inherit is the default: no CSS
+  // until a screen sets one, then a larger screen can go back to inherit.
+  $align_values = array();
+  if ($style === 'simple' && is_array($atts)) {
+    $previous_align = 'inherit';
+    foreach (silver_responsive_filled($atts, 'text_align', 'inherit') as $index => $align) {
+      if (! in_array($align, array('inherit', 'left', 'center', 'right'), true)) $align = 'inherit';
+      if ($align !== $previous_align) {
+        $align_values[$index] = $align;
+        $previous_align = $align;
+      }
+    }
+  }
+
   // Responsive color / width (larger screens).
 
   $responsive_style = silver_responsive_style_tag($_id, $atts, array(
@@ -231,6 +245,18 @@ function title_shortcode($atts, $content = null)
     'color' => array('selector' => '.section-title-main', 'property' => 'color', 'only_overrides' => true),
 
     'width' => array('selector' => '', 'property' => 'max-width', 'only_overrides' => true),
+
+    'text_align' => array(
+      'selector'  => '> .section-title',
+      'values'    => $align_values,
+      'important' => false,
+      'map'       => array(
+        'inherit' => 'text-align: inherit',
+        'left'    => 'text-align: left',
+        'center'  => 'text-align: center',
+        'right'   => 'text-align: right',
+      ),
+    ),
 
   ));
 

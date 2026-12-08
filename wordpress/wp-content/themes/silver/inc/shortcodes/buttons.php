@@ -27,6 +27,8 @@ function button_shortcode($atts, $content = null)
 		'icon'        => '',
 		'icon_pos'    => '',
 		'icon_reveal' => '',
+		'icon_size'   => '',
+		'text_align'  => 'inherit',
 		'depth'       => '',
 		'depth_hover' => '',
 		'class'       => '',
@@ -141,8 +143,73 @@ function button_shortcode($atts, $content = null)
 	$attributes['class'] = esc_attr(implode(' ', $classes));
 	$attributes          = silver_html_atts($attributes);
 
+	// Icon size (Icon > Font size), per screen. Nothing when empty.
+	$icon_style = '';
+	if ($icon && is_array($atts) && preg_grep('/^icon_size(__(?:sm|md|ml|lg))?$/', array_keys(array_filter($atts, 'strlen')))) {
+		if (! $_id) {
+			$_id = 'button-' . wp_rand();
+		}
+		$icon_style = silver_responsive_style_tag($_id, $atts + array('icon_size' => ''), array(
+			'icon_size' => array(
+				'selector'  => '> .button > i',
+				'important' => false,
+				'callback'  => static function ($value) {
+					$css = silver_builder_css_value($value, 'px');
+					return $css !== '' ? 'font-size: ' . $css : '';
+				},
+			),
+		));
+	}
+
+	// Text align, per screen. Inherit is the default: no CSS until a screen
+	// sets one. The wrapper then takes the whole line (a block) and places the
+	// button in it; the text of an expanded button follows. A larger screen
+	// back to Inherit: inline again (block when expanded), centered text.
+	$align_style = '';
+	if (is_array($atts) && preg_grep('/^text_align(__(?:sm|md|ml|lg))?$/', array_keys(array_filter($atts, 'strlen')))) {
+		$align_values   = array();
+		$previous_align = 'inherit';
+		foreach (silver_responsive_filled($atts, 'text_align', 'inherit') as $index => $align) {
+			if (! in_array($align, array('inherit', 'left', 'center', 'right'), true)) $align = 'inherit';
+			if ($align !== $previous_align) {
+				$align_values[$index] = $align;
+				$previous_align       = $align;
+			}
+		}
+		if ($align_values) {
+			if (! $_id) {
+				$_id = 'button-' . wp_rand();
+			}
+			$align_style = silver_responsive_style_tag($_id, $atts, array(
+				'text_align'        => array(
+					'selector'  => '',
+					'values'    => $align_values,
+					'important' => false,
+					'map'       => array(
+						'inherit' => 'display: ' . ($expand ? 'block' : 'inline-block') . '; text-align: inherit',
+						'left'    => 'display: block; text-align: left',
+						'center'  => 'display: block; text-align: center',
+						'right'   => 'display: block; text-align: right',
+					),
+				),
+				'text_align_button' => array(
+					'option'    => 'text_align',
+					'selector'  => '> .button',
+					'values'    => $align_values,
+					'important' => false,
+					'map'       => array(
+						'inherit' => 'text-align: center',
+						'left'    => 'text-align: left',
+						'center'  => 'text-align: center',
+						'right'   => 'text-align: right',
+					),
+				),
+			));
+		}
+	}
+
 	// Template is located in template-parts/shortcodes.
-	return silver_template('shortcodes/button', get_defined_vars());
+	return silver_template('shortcodes/button', get_defined_vars()) . $icon_style . $align_style;
 }
 
 add_shortcode('button', 'button_shortcode');

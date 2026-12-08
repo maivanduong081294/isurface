@@ -1,5 +1,5 @@
 /**
- * Font Awesome icon picker option type for UX Builder.
+ * Icon picker option type (Font Awesome, Lucide) for UX Builder.
  *
  * Registers the "icon" option type template and the <ux-option-icon>
  * component. Clicking the field opens the shared grid popup
@@ -26,6 +26,18 @@
 			'<ux-option-icon option="$ctrl.option" model="$ctrl.model"></ux-option-icon>'
 		);
 	}]);
+
+	// Preview of the chosen icon: Font Awesome <i> or Lucide sprite symbol.
+	app.directive('silverIconPreview', function () {
+		return {
+			restrict: 'A',
+			link: function (scope, element, attrs) {
+				scope.$watch(attrs.silverIconPreview, function (value) {
+					element[0].innerHTML = picker.iconHtml(value);
+				});
+			}
+		};
+	});
 
 	function IconOptionController($timeout) {
 		this.$timeout = $timeout;
@@ -63,7 +75,7 @@
 			'<div class="silver-icon-field" ng-class="{ \'has-icon\': $ctrl.model }">' +
 				'<button type="button" class="silver-icon-field__select" ng-click="$ctrl.open()" title="Choose icon">' +
 					'<span class="silver-icon-field__preview">' +
-						'<i ng-if="$ctrl.model" ng-class="$ctrl.iconClass()" aria-hidden="true"></i>' +
+						'<span ng-if="$ctrl.model" class="silver-icon-field__icon" silver-icon-preview="$ctrl.model"></span>' +
 						'<span ng-if="!$ctrl.model" class="dashicons dashicons-plus-alt2"></span>' +
 					'</span>' +
 					'<span class="silver-icon-field__label">{{ $ctrl.label() }}</span>' +

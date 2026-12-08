@@ -6,6 +6,12 @@ p:last-child {
   position: relative;
   isolation: isolate;
   width: 100%;
+  /* Border option without a color (ux_container.php). */
+  border-color: var(--sv-control-border, #ececec);
+}
+/* Border radius > Clip content to the corners. */
+.ux-container-clip {
+  overflow: hidden;
 }
 .ux-container-full {
   max-width: none;
@@ -17,6 +23,10 @@ p:last-child {
   position: relative;
   min-height: 1px;
   z-index: 1;
+  /* Default gaps: the shortcode only prints Row gap / Column gap when set. */
+  row-gap: var(--row-gap, var(--fs-row-gap));
+  column-gap: var(--column-gap, var(--fs-column-gap));
+  --ux-gap-column: var(--column-gap, var(--fs-column-gap));
 }
 .ux-container > .ux-container-effect {
   position: absolute;
@@ -1082,7 +1092,7 @@ body.framed header {
 /* Masonry: laid out by the Packery script (absolute positions). Grid rows
    are a CSS grid, see below. */
 .row.row-masonry {
-  display: block;
+  display: flow-root;
 }
 .row.row-masonry > .col {
   float: left;
@@ -3984,6 +3994,8 @@ input.wpcf7-not-valid {
   display: flex;
   flex-direction: column;
   gap: var(--icon-box-gap, 1em);
+  /* Box > Border width without a color: the theme control border. */
+  border-color: var(--sv-control-border, #ececec);
 }
 .icon-box .icon-box-img {
   max-width: 100%;
@@ -4480,9 +4492,11 @@ img {
 .img img {
   width: 100%;
 }
-/* Image element: a typed width (300px...) never wider than its column. */
+/* Image element: a typed width (300px...) never wider than its column.
+   Border option without a color: the theme control border. */
 .img {
   max-width: 100%;
+  border-color: var(--sv-control-border, #ececec);
 }
 .overlay {
   background-color: rgba(0, 0, 0, 0.15);
@@ -4896,7 +4910,7 @@ img.back-image {
 .mfp-iframe-holder .mfp-close {
   top: -40px;
 }
-/* Image frame with aspect-ratio (blog posts: blog_posts.php), like
+/* Image frame with aspect-ratio (blog posts, ux_image: Height), like
    .video-fit: height in % of the width in --sv-image-h. The grid layouts
    size the frame to their cell instead. */
 .image-cover--ratio {
@@ -4913,6 +4927,37 @@ img.back-image {
 .grid-col .image-cover--ratio {
   aspect-ratio: auto !important;
   height: 100% !important;
+}
+/* Post Meta embed (YouTube, TikTok...): iframe in a box of the chosen
+   ratio (aspect-ratio inline, post_item.php). */
+.post-item-embed {
+  display: block;
+  width: 100%;
+}
+/* A <span> in the thumbnail link: block, else aspect-ratio and the width
+   do not apply (no height, the image is not seen). */
+.post-item-embed-ratio {
+  display: block;
+  position: relative;
+  width: 100%;
+}
+.post-item-embed-ratio > iframe {
+  border: 0;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+.post-item-embed-ratio > img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+}
+.post-item-video-thumbnail {
+  display: block;
+  overflow: hidden;
 }
 /* Lightbox video frame: height in % of the width in --sv-iframe-h (product
    video size: structure-wc-product-page.php), like .video-fit. */
@@ -6763,8 +6808,7 @@ blockquote {
   color: #fff;
 }
 .clear:after,
-.clearfix:after,
-.container:after {
+.clearfix:after {
   clear: both;
   content: "";
   display: table;
@@ -8722,8 +8766,10 @@ img.inline {
       translateY(var(--stagger-to-translate-y)) scale(var(--stagger-to-scale));
   }
 }
+/* Border options (Col, Section, Text box, Banner): the color falls back to
+   the theme control border when the element sets none. */
 .is-border {
-  border: 1px solid #ececec;
+  border: 1px solid var(--sv-control-border, #ececec);
   border-radius: 0;
   bottom: 0;
   left: 0;
@@ -10847,6 +10893,11 @@ html {
 .section-title-simple b {
   display: none;
 }
+/* The title text as a block (the heading holds nothing else): its own line
+   height (Font tiêu đề) then applies as set, also below the heading's one. */
+.section-title-simple > .section-title-main {
+  display: block;
+}
 /* [title link_text="…"]: the link is a sibling of the heading, so the heading
    holds nothing but the title. Lay both out on one row. */
 .section-title-has-link {
@@ -12255,4 +12306,19 @@ body.mobile-menu-disabled
 }
 .box-blog-post.blog-post-normal .from_the_blog_excerpt {
   margin-top: 8px;
+}
+/* Lucide icons (get_silver_icon( "lucide lucide-..." )): an inline SVG in the
+   <i>, one em square like a font icon, drawn in the text color. */
+i.lucide {
+  display: inline-block;
+  font-style: normal;
+  height: 1em;
+  line-height: 1;
+  vertical-align: -0.125em;
+  width: 1em;
+}
+i.lucide > svg {
+  display: block;
+  height: 100%;
+  width: 100%;
 }

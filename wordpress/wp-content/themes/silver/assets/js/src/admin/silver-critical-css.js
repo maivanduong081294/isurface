@@ -5,8 +5,9 @@
  * pages and every kind of listing page) in hidden frames at the 4 screen
  * sizes of the theme (mobile, tablet portrait, tablet landscape, desktop),
  * keeps the rules of the theme stylesheets that style an element of the first
- * screen (or hide one there: dropdowns, drawers), in the order of the
- * original file, and sends them to the server
+ * screen (or hide one there: dropdowns, drawers), plus the rules of the
+ * layout classes (silverCritical.layout) used anywhere in the page, in the
+ * order of the original file, and sends them to the server
  * (inc/functions/performance/critical-css.php). Runs in the admin's browser:
  * no Node, any hosting.
  *
@@ -20,6 +21,21 @@
 
 	var config = window.silverCritical;
 	if (!config) return;
+
+	// Layout classes (silverCritical.layout, "name" or "prefix-*"): a rule of
+	// one of them is kept when it matches an element anywhere in the page, not
+	// only on the first screen. They give the boxes their size (grid, image
+	// ratio, containers): without them a part of the page shown before the full
+	// stylesheet loads (scroll restored on reload, #anchor, tall screen) is laid
+	// out without them, then jumps (CLS).
+	var layoutPattern = (function (list) {
+		var parts = (list || []).filter(function (name) {
+			return /^[a-z0-9_-]+\*?$/i.test(name);
+		}).map(function (name) {
+			return name.slice(-1) === '*' ? name.slice(0, -1).replace(/-/g, '\\-') + '[\\w-]*' : name.replace(/-/g, '\\-');
+		});
+		return parts.length ? new RegExp('\\.(?:' + parts.join('|') + ')(?![\\w-])') : null;
+	})(config.layout);
 
 	// Splits a selector list on the top-level commas.
 	function splitSelectors(text) {
@@ -126,6 +142,23 @@
 			return (selectorCache[s] = found);
 		}
 
+		// A selector of a layout class that matches an element of the page.
+		var pageCache = {};
+		function matchesLayout(selector) {
+			if (!layoutPattern) return false;
+			var s = matchable(selector);
+			if (pageCache.hasOwnProperty(s)) return pageCache[s];
+			var found = false;
+			if (s !== '*' && layoutPattern.test(s)) {
+				try {
+					found = !!doc.querySelector(s);
+				} catch (e) {
+					found = false;
+				}
+			}
+			return (pageCache[s] = found);
+		}
+
 		var result = {};
 		Object.keys(config.sheets).forEach(function (handle) {
 			var path = config.sheets[handle];
@@ -169,7 +202,7 @@
 					} else if (rule instanceof win.CSSStyleRule) {
 						var done = known[key] ? known[key].selectors : [];
 						var selectors = splitSelectors(rule.selectorText).filter(function (s) {
-							return done.indexOf(s) === -1 && matchesFold(s);
+							return done.indexOf(s) === -1 && (matchesFold(s) || matchesLayout(s));
 						});
 						if (selectors.length) {
 							kept[key] = { media: media, selectors: selectors, body: rule.style.cssText };

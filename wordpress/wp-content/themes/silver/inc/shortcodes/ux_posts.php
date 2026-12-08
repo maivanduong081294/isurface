@@ -103,29 +103,17 @@ function silver_ux_posts_query_args($atts, $raw_atts)
     }
   }
 
-  // meta_query.
-  $meta_key = trim((string) $atts['meta_key']);
-  // Qua AJAX (phân trang), không cho lọc theo meta ẩn (bắt đầu bằng "_")
-  // để tránh dò giá trị meta nội bộ từ request công khai.
-  if ($meta_key !== '' && ! (wp_doing_ajax() && is_protected_meta($meta_key, 'post'))) {
-    $compares = array('=', '!=', '>', '>=', '<', '<=', 'LIKE', 'NOT LIKE', 'IN', 'NOT IN', 'BETWEEN', 'NOT BETWEEN', 'EXISTS', 'NOT EXISTS');
-    $types    = array('CHAR', 'NUMERIC', 'DECIMAL', 'DATE', 'DATETIME', 'TIME', 'SIGNED', 'UNSIGNED', 'BINARY');
-    $compare  = in_array($atts['meta_compare'], $compares, true) ? $atts['meta_compare'] : '=';
-    $clause   = array(
-      'key'     => $meta_key,
-      'compare' => $compare,
-      'type'    => in_array($atts['meta_type'], $types, true) ? $atts['meta_type'] : 'CHAR',
-    );
-
-    if (! in_array($compare, array('EXISTS', 'NOT EXISTS'), true)) {
-      $value = (string) $atts['meta_value'];
-      if (in_array($compare, array('IN', 'NOT IN', 'BETWEEN', 'NOT BETWEEN'), true)) {
-        $value = array_map('trim', explode(',', $value));
-      }
-      $clause['value'] = $value;
-    }
-
-    $args['meta_query'] = array($clause);
+  // meta_query: one clause per condition with a key, joined by the relation.
+  $meta_clauses = array();
+  for ($i = 1; $i <= silver_ux_posts_meta_count(); $i++) {
+    $clause = silver_ux_posts_meta_clause($atts, $raw_atts, silver_ux_posts_meta_suffix($i));
+    if ($clause) $meta_clauses[] = $clause;
+  }
+  if (count($meta_clauses) > 1) {
+    $relation = isset($atts['meta_relation']) && 'OR' === strtoupper((string) $atts['meta_relation']) ? 'OR' : 'AND';
+    $args['meta_query'] = array_merge(array('relation' => $relation), $meta_clauses);
+  } elseif ($meta_clauses) {
+    $args['meta_query'] = $meta_clauses;
   }
 
   /**
@@ -136,6 +124,69 @@ function silver_ux_posts_query_args($atts, $raw_atts)
    * @param array $raw_atts Attribute gốc.
    */
   return apply_filters('silver_ux_posts_query_args', $args, $atts, $raw_atts);
+}
+
+/**
+ * Number of Meta Query conditions of [ux_posts] (builder fields and query).
+ *
+ * @return int
+ */
+function silver_ux_posts_meta_count()
+{
+  return max(1, min(10, (int) apply_filters('silver_ux_posts_meta_count', 3)));
+}
+
+/** Attribute suffix of a Meta Query condition: '' (1st), '_2', '_3'... */
+function silver_ux_posts_meta_suffix($index)
+{
+  return $index > 1 ? '_' . (int) $index : '';
+}
+
+/**
+ * meta_query clause of one condition (meta_key{suffix}, meta_compare{suffix}...).
+ *
+ * @param array  $atts     Parsed attributes.
+ * @param array  $raw_atts Raw attributes (conditions above the defaults).
+ * @param string $suffix   silver_ux_posts_meta_suffix().
+ * @return array|null Null without a key.
+ */
+function silver_ux_posts_meta_clause($atts, $raw_atts, $suffix)
+{
+  $get = function ($name, $default) use ($atts, $raw_atts, $suffix) {
+    $key = $name . $suffix;
+    if (isset($atts[$key])) return (string) $atts[$key];
+    return isset($raw_atts[$key]) ? (string) $raw_atts[$key] : $default;
+  };
+
+  $meta_key = trim($get('meta_key', ''));
+  // Qua AJAX (phân trang), không cho lọc theo meta ẩn (bắt đầu bằng "_")
+  // để tránh dò giá trị meta nội bộ từ request công khai.
+  if ($meta_key === '' || (wp_doing_ajax() && is_protected_meta($meta_key, 'post'))) {
+    return null;
+  }
+
+  $compares = array('=', '!=', '>', '>=', '<', '<=', 'LIKE', 'NOT LIKE', 'IN', 'NOT IN', 'BETWEEN', 'NOT BETWEEN', 'EXISTS', 'NOT EXISTS');
+  $types    = array('CHAR', 'NUMERIC', 'DECIMAL', 'DATE', 'DATETIME', 'TIME', 'SIGNED', 'UNSIGNED', 'BINARY');
+  $compare  = strtoupper($get('meta_compare', '='));
+  $compare  = in_array($compare, $compares, true) ? $compare : '=';
+  $type     = strtoupper($get('meta_type', 'CHAR'));
+  $clause   = array(
+    'key'     => $meta_key,
+    'compare' => $compare,
+    'type'    => in_array($type, $types, true) ? $type : 'CHAR',
+  );
+
+  if (! in_array($compare, array('EXISTS', 'NOT EXISTS'), true)) {
+    $value = $get('meta_value', '');
+    if (in_array($compare, array('IN', 'NOT IN', 'BETWEEN', 'NOT BETWEEN'), true)) {
+      $value = array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
+      // IN needs a value, BETWEEN exactly two: else the clause is left out.
+      if (! $value || (in_array($compare, array('BETWEEN', 'NOT BETWEEN'), true) && count($value) !== 2)) return null;
+    }
+    $clause['value'] = $value;
+  }
+
+  return $clause;
 }
 
 /** Thuộc tính query mặc định của [ux_posts]. */
@@ -158,7 +209,21 @@ function silver_ux_posts_query_defaults()
     'meta_compare'         => '=',
     'meta_value'           => '',
     'meta_type'            => 'CHAR',
-  );
+  ) + silver_ux_posts_meta_defaults();
+}
+
+/** Defaults of the Meta Query conditions after the first one, and the relation. */
+function silver_ux_posts_meta_defaults()
+{
+  $defaults = array('meta_relation' => 'AND');
+  for ($i = 2; $i <= silver_ux_posts_meta_count(); $i++) {
+    $suffix = silver_ux_posts_meta_suffix($i);
+    $defaults['meta_key' . $suffix]     = '';
+    $defaults['meta_compare' . $suffix] = '=';
+    $defaults['meta_value' . $suffix]   = '';
+    $defaults['meta_type' . $suffix]    = 'CHAR';
+  }
+  return $defaults;
 }
 
 /**

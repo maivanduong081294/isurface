@@ -101,6 +101,7 @@ if(is_admin()){
   require get_template_directory() . '/inc/admin/gutenberg/class-gutenberg.php';
   require get_template_directory() . '/inc/admin/backend/term-thumbnail.php';
   require get_template_directory() . '/inc/admin/backend/media-medium-large.php';
+  require get_template_directory() . '/inc/admin/backend/duplicate-post.php';
 }
 
 /**

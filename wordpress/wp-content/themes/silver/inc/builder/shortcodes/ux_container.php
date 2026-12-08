@@ -307,6 +307,67 @@ add_ux_builder_shortcode('ux_container', array(
 			'max' => 500,
 			'step' => 1,
 		),
+		// Border and rounded corners of the container, per screen. Empty
+		// fields print no CSS; a border without a color takes the theme
+		// control border (silver.css). The background follows the corners.
+		'border_options' => array(
+			'type' => 'group',
+			'heading' => __('Border', 'silver'),
+			'options' => array(
+				'border' => array(
+					'type' => 'margins',
+					'heading' => __('Border width', 'silver'),
+					'full_width' => true,
+					'responsive' => true,
+					'min' => 0,
+					'max' => 50,
+					'step' => 1,
+				),
+				'border_style' => array(
+					'type' => 'radio-buttons',
+					'heading' => __('Border style', 'silver'),
+					'full_width' => true,
+					'responsive' => true,
+					'conditions' => 'border',
+					'default' => 'solid',
+					'options' => array(
+						'solid' => array('title' => 'Solid'),
+						'dashed' => array('title' => 'Dashed'),
+						'dotted' => array('title' => 'Dotted'),
+						'double' => array('title' => 'Double'),
+					),
+				),
+				'border_color' => array(
+					'type' => 'colorpicker',
+					'heading' => __('Border color', 'silver'),
+					'conditions' => 'border',
+					'responsive' => true,
+					'alpha' => true,
+					'format' => 'rgb',
+					'position' => 'bottom right',
+					'helpers' => require __DIR__ . '/helpers/colors.php',
+				),
+				// Like the Icon Box: px, 999 for a pill.
+				'radius' => array(
+					'type' => 'slider',
+					'heading' => __('Border radius', 'silver'),
+					'responsive' => true,
+					'unit' => 'px',
+					'default' => 0,
+					'min' => 0,
+					'max' => 999,
+					'step' => 1,
+				),
+				// Content cut at the corners (images, cards...). Off: a part
+				// meant to stick out (badge, dropdown) stays visible.
+				'radius_clip' => array(
+					'type' => 'checkbox',
+					'heading' => __('Clip content to the corners', 'silver'),
+					'default' => 'false',
+					'conditions' => 'radius',
+				),
+			),
+		),
 		'background_options' => array(
 			'type' => 'group',
 			'heading' => __('Background', 'silver'),

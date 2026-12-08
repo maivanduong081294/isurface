@@ -118,6 +118,25 @@ function silver_font_size_parts( $tag ) {
 }
 
 /**
+ * Where the common font (base_*) of an element goes, relative to its root
+ * element ('' = the root itself, comma separated for several). Most elements
+ * pass it down by inheritance; an element whose text is a heading also needs
+ * it on the heading, which has its own font-weight / font-style (Customizer)
+ * and line-height (h1, h2) and would not inherit them from the wrapper.
+ *
+ * @param string $tag Shortcode tag without its _inner suffix.
+ * @return string
+ */
+function silver_font_base_selector( $tag ) {
+  $selectors = array(
+    // Wrapper (the link beside the heading follows it) + the heading. The
+    // size goes on both so the heading takes it as is, not its h1-h6 em.
+    'title' => ', > .section-title',
+  );
+  return apply_filters( 'silver_font_base_selector', $selectors[ $tag ] ?? '', $tag );
+}
+
+/**
  * CSS of options set per screen, each screen from its own breakpoint up
  * (min-width media queries).
  *
@@ -191,7 +210,7 @@ function silver_font_properties() {
 
 /**
  * Prints the "Font" group (common: base_font_size / base_font_weight /
- * base_font_style on the root element; parts: {part}_font_* on their
+ * base_font_style on the root element, see silver_font_base_selector(); parts: {part}_font_* on their
  * selector). Nothing is printed for empty fields.
  *
  * @param string       $output Shortcode output.
@@ -204,7 +223,7 @@ function silver_shortcode_base_font_size( $output, $tag, $atts ) {
   if ( ! is_array( $atts ) || ! class_exists( 'WP_HTML_Tag_Processor' ) || ! in_array( $tag, silver_base_font_size_tags(), true ) ) {
     return $output;
   }
-  $selectors = array( 'base' => '' );
+  $selectors = array( 'base' => silver_font_base_selector( $tag ) );
   foreach ( silver_font_size_parts( $tag ) as $part => $data ) {
     $selectors[ $part ] = $data[0];
   }

@@ -73,6 +73,8 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		'bg_overlay__md' => null,
 		'bg_overlay__ml' => null,
 		'effect' => '',
+		// Border (silver_ux_container_border_style()).
+		'radius_clip' => 'false',
 		// Link (commons/links.php): "link" is resolved by ux_builder_shortcode_atts().
 		'link' => '',
 		'link_label' => '',
@@ -117,6 +119,11 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 	$has_bg = silver_responsive_values($atts, 'bg') || silver_responsive_values($atts, 'bg_color') || silver_responsive_values($atts, 'bg_overlay');
 	if ($has_bg) {
 		$classes[] = 'has-bg';
+	}
+
+	$border_style = silver_ux_container_border_style($id, (array) $raw_atts);
+	if ($border_style !== '' && 'true' === $atts['radius_clip']) {
+		$classes[] = 'ux-container-clip';
 	}
 
 	$link = trim((string) $atts['link']);
@@ -179,9 +186,66 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 			),
 		), $atts); ?>
 		<?php echo silver_ux_container_layout_style($id, $atts); ?>
+		<?php echo $border_style; ?>
 	</div>
 <?php
 	return ob_get_clean();
+}
+
+/**
+ * Border and rounded corners of a container (Border options), per screen:
+ * only the options set; style and color only with a border width (Solid,
+ * the option default, is not saved by UX Builder); a radius of 0 on the base
+ * screen prints nothing. A border without a color takes the theme control
+ * border (.ux-container in silver.css).
+ *
+ * @param string $id       Container id.
+ * @param array  $raw_atts Shortcode attributes (responsive keys included).
+ * @return string Style tag, '' when nothing is set.
+ */
+function silver_ux_container_border_style($id, $raw_atts)
+{
+	$atts = array_filter($raw_atts, static function ($value) {
+		return is_scalar($value) && '' !== (string) $value;
+	});
+	$keys = static function ($name) use (&$atts) {
+		return preg_grep('/^' . $name . '(__(?:sm|md|ml|lg))?$/', array_keys($atts));
+	};
+
+	if (isset($atts['radius']) && '0' === (string) $atts['radius']) {
+		unset($atts['radius']);
+	}
+
+	$rules = array();
+	if ($keys('radius')) {
+		$rules['radius'] = array('selector' => '', 'property' => 'border-radius', 'unit' => 'px', 'css_value' => true);
+	}
+	if ($keys('border')) {
+		$rules['border']       = array('selector' => '', 'property' => 'border-width');
+		$rules['border_style'] = array('selector' => '', 'property' => 'border-style');
+		$rules['border_color'] = array('selector' => '', 'property' => 'border-color');
+		if (empty($atts['border_style'])) {
+			$atts['border_style'] = 'solid';
+		}
+		foreach ($keys('border_style') as $key) {
+			if (! in_array($atts[$key], array('solid', 'dashed', 'dotted', 'double'), true)) {
+				unset($atts[$key]);
+			}
+		}
+	}
+	if (! $rules) {
+		return '';
+	}
+
+	// The style helper skips a rule without its base key (a value set only
+	// for a larger screen).
+	// A border set only for a larger screen: width 0 below it, else the solid style would draw a medium (3px) border there.
+	if (isset($rules['border']) && ! isset($atts['border'])) {
+		$atts['border'] = '0';
+	}
+	$atts += array_fill_keys(array_keys($rules), '');
+
+	return ux_builder_element_style_tag($id, $rules, $atts);
 }
 
 /**
@@ -538,6 +602,15 @@ function silver_ux_container_layout_style($id, $atts)
 	$changed  = false;
 	$sized    = false;
 	$block_set = false;
+	// Gaps: the stylesheet sets the default (--row-gap / --column-gap on
+	// .ux-container-content). Only a Row gap / Column gap typed for a Flex /
+	// Grid screen is printed, and the default comes back on a larger screen
+	// that leaves it empty (or switches to Block).
+	$default_row_gap    = 'var(--row-gap, var(--fs-row-gap))';
+	$default_column_gap = 'var(--column-gap, var(--fs-column-gap))';
+	$gaps               = array();
+	$previous_gap_row   = '';
+	$previous_gap_col   = '';
 	$previous_cols = 0;
 	foreach ($layouts as $index => $layout) {
 		// Nested containers are width: 100%: in a Flex row they share the line
@@ -563,7 +636,25 @@ function silver_ux_container_layout_style($id, $atts)
 			$previous_cols = $cols;
 		}
 
-		if ($layout !== 'flex' && $layout !== 'grid') {
+		// Row gap / Column gap only apply to Flex / Grid ('' = stylesheet default).
+		$is_flex_grid = $layout === 'flex' || $layout === 'grid';
+		$gap_row      = $is_flex_grid ? silver_builder_css_value($gap_rows[$index], 'px') : '';
+		$gap_col      = $is_flex_grid ? silver_builder_css_value($gap_cols[$index], 'px') : '';
+		$gap          = array();
+		if ($gap_row !== $previous_gap_row) {
+			$gap[] = 'row-gap: ' . ($gap_row !== '' ? $gap_row : $default_row_gap);
+			$previous_gap_row = $gap_row;
+		}
+		if ($gap_col !== $previous_gap_col) {
+			$column_gap = $gap_col !== '' ? $gap_col : $default_column_gap;
+			$gap[] = 'column-gap: ' . $column_gap . '; --ux-gap-column: ' . $column_gap;
+			$previous_gap_col = $gap_col;
+		}
+		if ($gap) {
+			$gaps[$index] = implode('; ', $gap);
+		}
+
+		if (! $is_flex_grid) {
 			// Block: the content is a flex column, Justify
 			// places it vertically, Align items horizontally.
 			$justify = isset($flex_justify[$justifies[$index]]) ? $flex_justify[$justifies[$index]] : 'flex-start';
@@ -572,31 +663,23 @@ function silver_ux_container_layout_style($id, $atts)
 
 			if ($changed) {
 				// Block after a Flex / Grid screen: back to the default content box.
-				$values[$index] = 'display: flex; flex-direction: column; flex-wrap: nowrap; ' . $place . '; justify-items: normal; gap: normal; grid-template-columns: none; grid-template-rows: none';
+				$values[$index] = 'display: flex; flex-direction: column; flex-wrap: nowrap; ' . $place . '; justify-items: normal; grid-template-columns: none; grid-template-rows: none';
 			} elseif ($block_set || 'flex-start' !== $justify || 'stretch' !== $align) {
-				// The class defaults (top, stretch) need no CSS until a screen differs.
 				$values[$index] = $place;
 				$block_set      = true;
-			} else {
-				$values[$index] = null;
 			}
 			continue;
 		}
 		$changed = true;
 
-		$gap_row = silver_builder_css_value($gap_rows[$index], 'px');
-		$gap_col = silver_builder_css_value($gap_cols[$index], 'px');
-		$gap_col = $gap_col !== '' ? $gap_col : 'var(--column-gap, var(--fs-column-gap))';
-		$gap     = 'row-gap: ' . ($gap_row !== '' ? $gap_row : 'var(--row-gap, var(--fs-row-gap))')
-			. '; column-gap: ' . $gap_col . '; --ux-gap-column: ' . $gap_col;
-		$align   = 'align-items: ' . (isset($align_map[$aligns[$index]]) ? $align_map[$aligns[$index]] : 'stretch');
+		$align = 'align-items: ' . (isset($align_map[$aligns[$index]]) ? $align_map[$aligns[$index]] : 'stretch');
 
 		if ($layout === 'flex') {
 			$direction = in_array($directions[$index], array('row', 'column', 'row-reverse', 'column-reverse'), true) ? $directions[$index] : 'row';
 			$values[$index] = 'display: flex; flex-direction: ' . $direction
 				. '; flex-wrap: ' . ($wraps[$index] === 'nowrap' ? 'nowrap' : 'wrap')
 				. '; justify-content: ' . (isset($flex_justify[$justifies[$index]]) ? $flex_justify[$justifies[$index]] : 'flex-start')
-				. '; justify-items: normal; ' . $align . '; ' . $gap
+				. '; justify-items: normal; ' . $align
 				. '; grid-template-columns: none; grid-template-rows: none';
 			continue;
 		}
@@ -606,7 +689,7 @@ function silver_ux_container_layout_style($id, $atts)
 		$values[$index] = 'display: grid; grid-template-columns: ' . ($template_columns !== '' ? $template_columns : 'minmax(0, 1fr)')
 			. '; grid-template-rows: ' . ($template_rows !== '' ? $template_rows : 'none')
 			. '; ' . (isset($grid_justify[$justifies[$index]]) ? $grid_justify[$justifies[$index]] : $grid_justify['start'])
-			. '; ' . $align . '; ' . $gap;
+			. '; ' . $align;
 	}
 
 	$identity = static function ($declarations) {
@@ -617,6 +700,12 @@ function silver_ux_container_layout_style($id, $atts)
 		'layout' => array(
 			'selector'  => '> .ux-container-content',
 			'values'    => $values,
+			'important' => false,
+			'callback'  => $identity,
+		),
+		'layout|gap' => array(
+			'selector'  => '> .ux-container-content',
+			'values'    => $gaps,
 			'important' => false,
 			'callback'  => $identity,
 		),

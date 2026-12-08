@@ -17,72 +17,72 @@ add_ux_builder_shortcode( 'row', array(
     'presets' => array(
         array(
             'name' => __( '3 Columns' ),
-            'content' => '[row][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col]][/row]',
+            'content' => '[row][col span="4"][/col][col span="4"][/col][col span="4"][/col]][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-3-col' ),
         ),
         array(
             'name' => __( '2 Columns' ),
-            'content' => '[row][col span__lg="6" span="12"][/col][col span__lg="6" span="12"][/col][/row]',
+            'content' => '[row][col span="6"][/col][col span="6"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-2-col' ),
         ),
         array(
             'name' => __( '4 Columns' ),
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-4-col' ),
-            'content' => '[row][col span__lg="3" span="6"][/col][col span__lg="3" span="6"][/col][col span__lg="3" span="6"][/col][col span__lg="3" span="6"][/col][/row]'
+            'content' => '[row][col span="3"][/col][col span="3"][/col][col span="3"][/col][col span="3"][/col][/row]'
         ),
         array(
             'name' => __( 'One Column' ),
-            'content' => '[row][col span__lg="12" span="12"][/col][/row]',
+            'content' => '[row][col span="12"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-1-col' ),
         ),
         array(
             'name' => __( 'Large Right' ),
-            'content' => '[row][col span__lg="4" span="12"][/col][col span__lg="8" span="12"][/col][/row]',
+            'content' => '[row][col span="4"][/col][col span="8"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-1-3-col' ),
         ),
         array(
             'name' => __( 'Large Left' ),
-            'content' => '[row][col span__lg="8" span="12"][/col][col span__lg="4" span="12"][/col][/row]',
+            'content' => '[row][col span="8"][/col][col span="4"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-2-3-col' ),
         ),
         array(
             'name' => __( '2 Col - Full' ),
-            'content' => '[row style="collapse" width="full-width"][col span__lg="6"][/col][col span__lg="6"][/col][/row]',
+            'content' => '[row style="collapse" width="full-width"][col span="6"][/col][col span="6"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-2-col-full' ),
         ),
         array(
             'name' => __( '3 col - Full' ),
-            'content' => '[row style="collapse" width="full-width"][col span__lg="4"][/col][col span__lg="4"][/col][col span__lg="4"][/col][/row]',
+            'content' => '[row style="collapse" width="full-width"][col span="4"][/col][col span="4"][/col][col span="4"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-3-col-full' ),
         ),
         array(
             'name' => __( 'Media Left' ),
-            'content' => '[row  v_align="middle"][col span__lg="6" span="12"][ux_image][/col][col span__lg="6" span="12"][/col][/row]',
+            'content' => '[row  v_align="middle"][col span="6"][ux_image][/col][col span="6"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-image-left' ),
         ),
         array(
             'name' => __( 'Media Right' ),
-            'content' => '[row v_align="middle"][col span__lg="6" span="12"][/col][col span__lg="6" span="12"][ux_image][/col][/row]',
+            'content' => '[row v_align="middle"][col span="6"][/col][col span="6"][ux_image][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-image-right' ),
         ),
         array(
             'name' => __( 'Large Media Left' ),
-            'content' => '[row v_align="middle" style="collapse" width="full-width"][col span__lg="6" span="12"][ux_image][/col][col max_width="520px" padding="5% 5% 5% 5%" span__lg="6" span="12"][/col][/row]',
+            'content' => '[row v_align="middle" style="collapse" width="full-width"][col span="6"][ux_image][/col][col max_width="520px" padding="5% 5% 5% 5%" span="6"][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-image-left-large' ),
         ),
         array(
             'name' => __( 'Large Media Right' ),
-            'content' => '[row v_align="middle" style="collapse" width="full-width"][col max_width="520px" padding="5% 5% 5% 5%" span__lg="6" span="12" width=""][/col][col span__lg="6" span="12"][ux_image][/col][/row]',
+            'content' => '[row v_align="middle" style="collapse" width="full-width"][col max_width="520px" padding="5% 5% 5% 5%" span="6" width=""][/col][col span="6"][ux_image][/col][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-image-right-large' ),
         ),
         array(
             'name' => __( '3 Columns - Drop Shadow' ),
-            'content' => '[row depth="3" depth_hover="5"][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col]][/row]',
+            'content' => '[row depth="3" depth_hover="5"][col span="4"][/col][col span="4"][/col][col span="4"][/col]][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-3-shadow-col' ),
         ),
         array(
             'name' => __( '3 Columns - Dashed' ),
-            'content' => '[row col_style="dashed"][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col][col span__lg="4" span="12"][/col]][/row]',
+            'content' => '[row col_style="dashed"][col span="4"][/col][col span="4"][/col][col span="4"][/col][col span="4"][/col][col span="4"][/col][col span="4"][/col]][/row]',
             'thumbnail' =>  silver_ux_builder_thumbnail( 'row-3-col-dashed' ),
         )
     ),

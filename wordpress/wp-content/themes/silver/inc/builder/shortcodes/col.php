@@ -16,7 +16,7 @@ add_ux_builder_shortcode( 'col', array(
     'presets' => array(
         array(
             'name' => __( 'Default' ),
-            'content' => '[col span__lg="4" span="12"][/col]',
+            'content' => '[col span="4"][/col]',
         ),
     ),
 

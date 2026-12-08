@@ -622,6 +622,39 @@ function silver_critical_viewports() {
 }
 
 /**
+ * Layout classes: their rules are kept when they match an element anywhere
+ * in the page, not only on the first screen (grid columns, image ratio,
+ * containers, icon boxes). A part of the page seen before the full
+ * stylesheet loads (scroll position restored on reload, #anchor link, tall
+ * screen) then has its final size and does not jump (CLS).
+ *
+ * "name" for one class, "prefix-*" for every class starting with it.
+ * Filter silver_critical_layout_classes; generate the critical CSS again
+ * after a change.
+ *
+ * @return string[]
+ */
+function silver_critical_layout_classes() {
+	$classes = (array) apply_filters( 'silver_critical_layout_classes', array(
+		// Grid.
+		'row', 'col', 'col-inner', 'small-*', 'medium-*', 'large-*',
+		// Sections and containers.
+		'section', 'section-bg', 'section-content', 'fill',
+		'ux-container', 'ux-container-content',
+		'section-title-container', 'section-title', 'section-title-*',
+		// Images and media (ratio box, cover).
+		'img', 'img-inner', 'image-cover', 'image-cover--ratio', 'video-fit',
+		'banner', 'banner-inner', 'banner-layers', 'banner-bg',
+		// Icon boxes and icons.
+		'icon-box', 'icon-box-*', 'icon-inner', 'lucide',
+	) );
+
+	return array_values( array_filter( array_map( 'strval', $classes ), static function ( $name ) {
+		return (bool) preg_match( '/^[a-z0-9_-]+\*?$/i', $name );
+	} ) );
+}
+
+/**
  * Status of the option (Advanced > Performance), HTML.
  *
  * @return string
@@ -676,6 +709,7 @@ function silver_critical_admin_script( $hook ) {
 		'urls'        => silver_critical_sample_urls(),
 		'sheets'      => $sheets,
 		'viewports'   => silver_critical_viewports(),
+		'layout'      => silver_critical_layout_classes(),
 		'concurrency' => 2,
 	) );
 }

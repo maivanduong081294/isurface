@@ -24,7 +24,8 @@
       };
       this.change = function () {
         var value = String(this.draft || '').trim();
-        var property = this.option.css_property || 'gap';
+        // UX Builder passes option keys in camelCase (css_property -> cssProperty).
+        var property = this.option.cssProperty || this.option.css_property || 'gap';
         this.invalid = !!value && (property === 'order'
           ? !/^[+-]?\d+$/.test(value)
           : /[;{}<>\\]/.test(value) || !window.CSS.supports(property, length(value)));

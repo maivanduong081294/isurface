@@ -2152,12 +2152,12 @@ label:has(> input[type="radio"]) > input {
 }
 
 /* Featured box: a font icon takes the primary colour, like the bordered icon
-   (Icon Color still wins, it is an inline style). */
-.icon-box-img.has-font-icon:not(.has-icon-bg) .icon-inner {
+   (Icon Color still wins: it is set on .icon-inner, inside). */
+.icon-box-img.has-font-icon:not(.has-icon-bg) {
 	color: var(--sv-primary);
 }
 
-.dark .icon-box-img.has-font-icon:not(.has-icon-bg) .icon-inner {
+.dark .icon-box-img.has-font-icon:not(.has-icon-bg) {
 	color: inherit;
 }
 

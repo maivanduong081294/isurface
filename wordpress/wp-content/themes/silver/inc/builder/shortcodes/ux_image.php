@@ -59,11 +59,9 @@ add_ux_builder_shortcode('ux_image', array(
             'min' => 0,
             'max' => 1000,
             'step' => 1,
+            // No live style: the server prints the aspect-ratio frame
+            // (silver_ratio_height_css(), --sv-image-h).
             'helpers' => require(__DIR__ . '/helpers/image-heights.php'),
-            'on_change' => array(
-                'selector' => '.image-cover',
-                'style' => 'padding-top: {{ value }}'
-            )
         ),
         'margin' => array(
             'type' => 'margins',
@@ -84,16 +82,57 @@ add_ux_builder_shortcode('ux_image', array(
             'max' => 200,
             'step' => 1,
         ),
-        // Rounded corners, per screen: a number is px, or a unit (8px, 1rem, 50%).
-        'radius' => array(
-            'type' => 'scrubfield',
-            'heading' => __('Radius'),
-            'description' => 'Number = px. Or a unit: 8px, 1rem, 50%.',
-            'responsive' => true,
-            'default' => '',
-            'placeholder' => '0',
-            'min' => 0,
-            'step' => 1,
+        // Border of the element (around the padding / background) and its
+        // rounded corners, per screen. Empty fields print no CSS.
+        'border_options' => array(
+            'type' => 'group',
+            'heading' => __('Border'),
+            'options' => array(
+                'border' => array(
+                    'type' => 'margins',
+                    'heading' => __('Width'),
+                    'full_width' => true,
+                    'responsive' => true,
+                    'min' => 0,
+                    'max' => 50,
+                    'step' => 1,
+                ),
+                'border_style' => array(
+                    'type' => 'radio-buttons',
+                    'heading' => __('Style'),
+                    'full_width' => true,
+                    'responsive' => true,
+                    'conditions' => 'border',
+                    'default' => 'solid',
+                    'options' => array(
+                        'solid'  => array('title' => 'Solid'),
+                        'dashed' => array('title' => 'Dashed'),
+                        'dotted' => array('title' => 'Dotted'),
+                        'double' => array('title' => 'Double'),
+                    ),
+                ),
+                'border_color' => array(
+                    'type' => 'colorpicker',
+                    'heading' => __('Color'),
+                    'conditions' => 'border',
+                    'responsive' => true,
+                    'alpha' => true,
+                    'format' => 'rgb',
+                    'position' => 'bottom right',
+                    'helpers' => require(__DIR__ . '/helpers/colors.php'),
+                ),
+                // Rounded corners: a number is px, or a unit (8px, 1rem, 50%).
+                'radius' => array(
+                    'type' => 'scrubfield',
+                    'heading' => __('Radius'),
+                    'description' => 'Number = px. Or a unit: 8px, 1rem, 50%.',
+                    'responsive' => true,
+                    'default' => '',
+                    'placeholder' => '0',
+                    'min' => 0,
+                    'step' => 1,
+                ),
+            ),
         ),
         // Background behind the image (seen through the padding or a
         // transparent image), per screen.

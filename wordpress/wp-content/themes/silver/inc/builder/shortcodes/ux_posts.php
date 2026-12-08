@@ -29,6 +29,91 @@ foreach (silver_ux_posts_taxonomies() as $ux_posts_tax) {
 	);
 }
 
+// Meta Query: up to silver_ux_posts_meta_count() conditions (meta_key,
+// meta_key_2, meta_key_3...). A condition shows once the previous one has a
+// key; "Relation" once two have one.
+$ux_posts_meta_compares = array(
+	'='           => '=',
+	'!='          => '!=',
+	'>'           => '>',
+	'>='          => '>=',
+	'<'           => '<',
+	'<='          => '<=',
+	'LIKE'        => 'LIKE',
+	'NOT LIKE'    => 'NOT LIKE',
+	'IN'          => 'IN',
+	'NOT IN'      => 'NOT IN',
+	'BETWEEN'     => 'BETWEEN',
+	'NOT BETWEEN' => 'NOT BETWEEN',
+	'EXISTS'      => 'EXISTS',
+	'NOT EXISTS'  => 'NOT EXISTS',
+);
+$ux_posts_meta_types = array(
+	'CHAR'     => 'CHAR',
+	'NUMERIC'  => 'NUMERIC',
+	'DECIMAL'  => 'DECIMAL',
+	'DATE'     => 'DATE',
+	'DATETIME' => 'DATETIME',
+	'TIME'     => 'TIME',
+	'SIGNED'   => 'SIGNED',
+	'UNSIGNED' => 'UNSIGNED',
+	'BINARY'   => 'BINARY',
+);
+$ux_posts_meta_fields = array();
+for ($ux_posts_i = 1; $ux_posts_i <= silver_ux_posts_meta_count(); $ux_posts_i++) {
+	$ux_posts_sfx   = silver_ux_posts_meta_suffix($ux_posts_i);
+	$ux_posts_num   = $ux_posts_i > 1 ? ' ' . $ux_posts_i : '';
+	$ux_posts_key   = 'meta_key' . $ux_posts_sfx;
+	$ux_posts_shown = $ux_posts_i > 1 ? 'meta_key' . silver_ux_posts_meta_suffix($ux_posts_i - 1) . ' && ' : '';
+	$ux_posts_value = $ux_posts_key . ' && meta_compare' . $ux_posts_sfx . ' !== "EXISTS" && meta_compare' . $ux_posts_sfx . ' !== "NOT EXISTS"';
+
+	if (2 === $ux_posts_i) {
+		$ux_posts_meta_fields['meta_relation'] = array(
+			'type'        => 'radio-buttons',
+			'heading'     => __('Relation', 'silver'),
+			'description' => __('AND: bài phải khớp mọi điều kiện. OR: khớp một điều kiện là đủ.', 'silver'),
+			'default'     => 'AND',
+			'conditions'  => 'meta_key && meta_key_2',
+			'options'     => array(
+				'AND' => array('title' => 'AND'),
+				'OR'  => array('title' => 'OR'),
+			),
+		);
+	}
+
+	$ux_posts_meta_fields[$ux_posts_key] = array(
+		'type'        => 'textfield',
+		'heading'     => __('Meta key', 'silver') . $ux_posts_num,
+		'description' => $ux_posts_i === 1 ? __('Nhập key để thêm điều kiện tiếp theo.', 'silver') : '',
+		'default'     => '',
+		'placeholder' => 'price, _featured...',
+	);
+	if ($ux_posts_shown !== '') {
+		$ux_posts_meta_fields[$ux_posts_key]['conditions'] = rtrim($ux_posts_shown, ' &');
+	}
+	$ux_posts_meta_fields['meta_compare' . $ux_posts_sfx] = array(
+		'type'       => 'select',
+		'heading'    => __('Compare', 'silver') . $ux_posts_num,
+		'default'    => '=',
+		'conditions' => $ux_posts_key,
+		'options'    => $ux_posts_meta_compares,
+	);
+	$ux_posts_meta_fields['meta_value' . $ux_posts_sfx] = array(
+		'type'        => 'textfield',
+		'heading'     => __('Meta value', 'silver') . $ux_posts_num,
+		'description' => __('IN / NOT IN / BETWEEN: các giá trị cách nhau bởi dấu phẩy.', 'silver'),
+		'default'     => '',
+		'conditions'  => $ux_posts_value,
+	);
+	$ux_posts_meta_fields['meta_type' . $ux_posts_sfx] = array(
+		'type'       => 'select',
+		'heading'    => __('Type', 'silver') . $ux_posts_num,
+		'default'    => 'CHAR',
+		'conditions' => $ux_posts_value,
+		'options'    => $ux_posts_meta_types,
+	);
+}
+
 // Biến mặc định cho commons/repeater-options.php.
 $repeater_columns     = '4';
 $repeater_type        = 'row';
@@ -239,59 +324,7 @@ add_ux_builder_shortcode('ux_posts', array(
 		'meta_query_options' => array(
 			'type'    => 'group',
 			'heading' => __('Meta Query', 'silver'),
-			'options' => array(
-				'meta_key'     => array(
-					'type'    => 'textfield',
-					'heading' => __('Meta key', 'silver'),
-					'default' => '',
-				),
-				'meta_compare' => array(
-					'type'       => 'select',
-					'heading'    => __('Compare', 'silver'),
-					'default'    => '=',
-					'conditions' => 'meta_key',
-					'options'    => array(
-						'='           => '=',
-						'!='          => '!=',
-						'>'           => '>',
-						'>='          => '>=',
-						'<'           => '<',
-						'<='          => '<=',
-						'LIKE'        => 'LIKE',
-						'NOT LIKE'    => 'NOT LIKE',
-						'IN'          => 'IN',
-						'NOT IN'      => 'NOT IN',
-						'BETWEEN'     => 'BETWEEN',
-						'NOT BETWEEN' => 'NOT BETWEEN',
-						'EXISTS'      => 'EXISTS',
-						'NOT EXISTS'  => 'NOT EXISTS',
-					),
-				),
-				'meta_value'   => array(
-					'type'        => 'textfield',
-					'heading'     => __('Meta value', 'silver'),
-					'description' => __('IN / NOT IN / BETWEEN: các giá trị cách nhau bởi dấu phẩy.', 'silver'),
-					'default'     => '',
-					'conditions'  => 'meta_key && meta_compare !== "EXISTS" && meta_compare !== "NOT EXISTS"',
-				),
-				'meta_type'    => array(
-					'type'       => 'select',
-					'heading'    => __('Type', 'silver'),
-					'default'    => 'CHAR',
-					'conditions' => 'meta_key && meta_compare !== "EXISTS" && meta_compare !== "NOT EXISTS"',
-					'options'    => array(
-						'CHAR'     => 'CHAR',
-						'NUMERIC'  => 'NUMERIC',
-						'DECIMAL'  => 'DECIMAL',
-						'DATE'     => 'DATE',
-						'DATETIME' => 'DATETIME',
-						'TIME'     => 'TIME',
-						'SIGNED'   => 'SIGNED',
-						'UNSIGNED' => 'UNSIGNED',
-						'BINARY'   => 'BINARY',
-					),
-				),
-			),
+			'options' => $ux_posts_meta_fields,
 		),
 
 		'layout_options'        => $ux_posts_layout,

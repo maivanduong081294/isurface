@@ -161,6 +161,32 @@ add_ux_builder_shortcode( 'button', array(
 					'type'    => 'checkbox',
 					'heading' => 'Expand',
 				),
+				// Place of the button on its line (and of its text when
+				// expanded), per screen. Inherit: the text align of the column.
+				'text_align'  => array(
+					'type'       => 'radio-buttons',
+					'heading'    => __('Text align', 'silver'),
+					'responsive' => true,
+					'default'    => 'inherit',
+					'options'    => array(
+						'inherit' => array(
+							'title' => 'Inherit',
+							'icon'  => 'dashicons-editor-justify',
+						),
+						'left'    => array(
+							'title' => 'Left',
+							'icon'  => 'dashicons-editor-alignleft',
+						),
+						'center'  => array(
+							'title' => 'Center',
+							'icon'  => 'dashicons-editor-aligncenter',
+						),
+						'right'   => array(
+							'title' => 'Right',
+							'icon'  => 'dashicons-editor-alignright',
+						),
+					),
+				),
 			),
 		),
 		'icon_options'     => array(
@@ -179,6 +205,16 @@ add_ux_builder_shortcode( 'button', array(
 						''     => 'Right',
 						'left' => 'Left',
 					),
+				),
+				// Size of the icon, per screen: a number is px, or a unit / CSS
+				// function (1.2em, 20px, clamp(...)). Empty: the text size.
+				'icon_size'   => array(
+					'conditions'  => 'icon',
+					'type'        => 'textfield',
+					'heading'     => __( 'Font size', 'silver' ),
+					'responsive'  => true,
+					'default'     => '',
+					'placeholder' => '1.2em, 20px',
 				),
 				'icon_reveal' => array(
 					'conditions' => 'icon',

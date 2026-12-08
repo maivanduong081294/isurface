@@ -2,7 +2,7 @@
  * Customizer icon control (inc/admin/customizer/customizer-icon-control.php).
  *
  * The field shows the chosen icon and its name; clicking it opens the
- * Font Awesome picker of UX Builder (icon-picker-popup.js), the cross button
+ * icon picker of UX Builder (icon-picker-popup.js), the cross button
  * clears it. The setting holds the icon classes, or "" for none.
  */
 (function (api) {
@@ -23,16 +23,14 @@
 			var label = container.querySelector('.silver-icon-field__label');
 
 			function render(value) {
-				var icon = document.createElement(value ? 'i' : 'span');
-
 				if (value) {
-					icon.className = picker.iconClass(value);
-					icon.setAttribute('aria-hidden', 'true');
+					// Font Awesome <i> or Lucide sprite symbol.
+					preview.innerHTML = picker.iconHtml(value);
 				} else {
+					var icon = document.createElement('span');
 					icon.className = 'dashicons dashicons-plus-alt2';
+					preview.replaceChildren(icon);
 				}
-
-				preview.replaceChildren(icon);
 				label.textContent = value ? picker.iconLabel(value) : control.params.emptyLabel;
 				field.classList.toggle('has-icon', !!value);
 			}

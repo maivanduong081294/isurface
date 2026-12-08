@@ -3,10 +3,12 @@
   "private": true,
   "description": "Minify Silver theme CSS/JS from assets/*/src into assets/*.",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "icons": "node icons.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.0",
-    "lightningcss": "1.27.0"
+    "lightningcss": "1.27.0",
+    "lucide-static": "^1.88.0"
   }
 }

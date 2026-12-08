@@ -238,6 +238,23 @@
 	line-height: 1;
 }
 
+/* Lucide previews (sprite symbol, icon-picker-popup.js iconHtml()). */
+.silver-lucide {
+	display: inline-block;
+	flex: 0 0 auto;
+	height: 1em;
+	width: 1em;
+}
+
+.silver-icon-picker__item .silver-lucide {
+	height: 24px;
+	width: 24px;
+}
+
+.silver-icon-field__icon {
+	display: inline-flex;
+}
+
 .silver-icon-picker__item span {
 	font-size: 11px;
 	line-height: 1.2;

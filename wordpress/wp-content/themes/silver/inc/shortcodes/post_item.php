@@ -103,12 +103,14 @@ function silver_post_item_label_value($label, $value)
 function silver_post_title_shortcode($atts, $content = null, $tag = 'post_title')
 {
   $atts = ux_builder_shortcode_atts(
-    array('tag_name' => 'h3') + silver_post_item_common_atts(true),
+    // Same default as the builder option (Container): UX Builder does not
+    // save an option left at its default.
+    array('tag_name' => 'div') + silver_post_item_common_atts(true),
     $atts,
     $tag
   );
 
-  $tag_name = in_array($atts['tag_name'], array('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'p'), true) ? $atts['tag_name'] : 'h2';
+  $tag_name = in_array($atts['tag_name'], array('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'p'), true) ? $atts['tag_name'] : 'div';
   $title    = get_the_title();
   if ($title === '') return silver_post_item_wrap('title', '', $atts);
 
@@ -231,21 +233,423 @@ function silver_post_share_shortcode($atts, $content = null, $tag = 'post_share'
 add_shortcode('post_share', 'silver_post_share_shortcode');
 
 // [post_meta]
+
+/**
+ * Part of an array / object value by a dotted path (url, 0.title,
+ * address.city).
+ *
+ * @param mixed  $value Meta value.
+ * @param string $path  Keys joined by dots; '' for the whole value.
+ * @return mixed Null when missing.
+ */
+function silver_post_meta_path($value, $path)
+{
+  $path = trim((string) $path, " .\t");
+  if ($path === '') return $value;
+
+  foreach (explode('.', $path) as $key) {
+    $key = trim($key);
+    if (is_array($value) && array_key_exists($key, $value)) {
+      $value = $value[$key];
+    } elseif (is_object($value) && isset($value->$key)) {
+      $value = $value->$key;
+    } else {
+      return null;
+    }
+  }
+  return $value;
+}
+
+/**
+ * Scalar items of a meta value: an array gives its items (one level), an
+ * ACF image / file / link array or a post object its ID / URL; deeper arrays
+ * are left out (no "Array").
+ *
+ * @param mixed $value Meta value.
+ * @param bool  $deep  Whether the items of an array are read too.
+ * @return array
+ */
+function silver_post_meta_items($value, $deep = true)
+{
+  if ($value instanceof WP_Post) return array($value->ID);
+  if (is_object($value)) $value = get_object_vars($value);
+
+  if (is_array($value)) {
+    // ACF image / file array (ID, url), link array (url).
+    foreach (array('ID', 'id', 'url') as $field) {
+      if (isset($value[$field]) && is_scalar($value[$field]) && (string) $value[$field] !== '') {
+        return array($value[$field]);
+      }
+    }
+    if (! $deep) return array();
+    $items = array();
+    foreach ($value as $item) {
+      $items = array_merge($items, silver_post_meta_items($item, false));
+    }
+    return $items;
+  }
+
+  if (is_bool($value)) return $value ? array('1') : array();
+  return is_scalar($value) && (string) $value !== '' ? array($value) : array();
+}
+
+/** Attachment ID of a value, 0 when not one. */
+function silver_post_meta_attachment_id($value)
+{
+  $id = is_numeric($value) && (int) $value == $value ? (int) $value : 0;
+  return $id > 0 && 'attachment' === get_post_type($id) ? $id : 0;
+}
+
+/**
+ * Whether the key is an ACF media field (image, file, gallery): Auto then
+ * shows its attachment IDs as media. Other numbers stay text (a price of 125
+ * is not attachment 125).
+ *
+ * @param string $key Meta key.
+ * @return bool
+ */
+function silver_post_meta_is_acf_media($key)
+{
+  if (! function_exists('get_field_object')) return false;
+  $field = get_field_object($key, get_the_ID(), false, false);
+  return is_array($field) && isset($field['type']) && in_array($field['type'], array('image', 'file', 'gallery'), true);
+}
+
+/** Ratios of the Embed ratio option: value => width / height. */
+function silver_post_meta_embed_ratios()
+{
+  return array('16-9' => '16 / 9', '9-16' => '9 / 16', '4-3' => '4 / 3', '3-4' => '3 / 4', '1-1' => '1 / 1', '4-5' => '4 / 5', '21-9' => '21 / 9');
+}
+
+/** Whether a URL is a video / audio file (not a page of YouTube, TikTok...). */
+function silver_post_meta_is_media_file($url)
+{
+  return (bool) preg_match('/\.(mp4|m4v|webm|ogv|ogg|mov|mp3|m4a|wav|flac|aac)(\?.*)?$/i', (string) wp_parse_url($url, PHP_URL_PATH) . '');
+}
+
+/**
+ * Embed of a URL of a platform (YouTube, Shorts, TikTok, Vimeo...): an iframe
+ * in a box of the chosen ratio ("auto": the size given by the platform,
+ * Shorts / TikTok vertical, other videos 16:9). A TikTok video is the TikTok
+ * player iframe (no embed.js). Other embeds (X, a TikTok profile...) are
+ * printed as the platform gives them, without a ratio box.
+ *
+ * oEmbed answers are cached in the meta of the current post (WP_Embed).
+ *
+ * @param string $url  URL.
+ * @param array  $atts embed_ratio, embed_width.
+ * @return string '' when the URL can not be embedded.
+ */
+function silver_post_meta_embed($url, $atts)
+{
+  $ratio = '';
+  if (preg_match('#^https?://(?:www\.|m\.)?tiktok\.com/@[^/]+/video/(\d+)#i', $url, $match)) {
+    $html  = '<iframe src="' . esc_url('https://www.tiktok.com/player/v1/' . $match[1]) . '" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>';
+    $ratio = '9 / 16';
+  } else {
+    global $wp_embed;
+    $html = $wp_embed instanceof WP_Embed ? (string) $wp_embed->shortcode(array(), $url) : (string) wp_oembed_get($url);
+    // No embed: WP_Embed gives back a link (or the URL).
+    if (false === stripos($html, '<iframe') && false === stripos($html, '<blockquote')) return '';
+  }
+
+  $ratios = silver_post_meta_embed_ratios();
+  $iframe = preg_match('#^\s*<iframe\b[^>]*>\s*</iframe>\s*$#is', $html);
+  if ($iframe) {
+    if (isset($ratios[$atts['embed_ratio']])) {
+      $ratio = $ratios[$atts['embed_ratio']];
+    } elseif ($ratio === '') {
+      $w     = preg_match('/\swidth=["\']?(\d+)/i', $html, $m) ? (int) $m[1] : 0;
+      $h     = preg_match('/\sheight=["\']?(\d+)/i', $html, $m) ? (int) $m[1] : 0;
+      $ratio = $w > 0 && $h > 0 ? $w . ' / ' . $h : '16 / 9';
+    }
+    if (false === stripos($html, ' loading=')) $html = preg_replace('/<iframe\b/i', '<iframe loading="lazy"', $html, 1);
+    $html = '<div class="post-item-embed-ratio" style="aspect-ratio: ' . esc_attr($ratio) . '">' . $html . '</div>';
+  }
+
+  $width = silver_builder_css_value($atts['embed_width'], 'px');
+  return '<div class="post-item-embed"' . ($width !== '' ? ' style="max-width: ' . esc_attr($width) . '"' : '') . '>' . $html . '</div>';
+}
+
+/**
+ * oEmbed data of a URL (thumbnail_url, width, height...), cached: a day for
+ * TikTok (its thumbnail links expire), 30 days for the others.
+ *
+ * @param string $url URL.
+ * @return array Empty when the URL has no oEmbed.
+ */
+function silver_post_meta_oembed_data($url)
+{
+  $key  = 'silver_oembed_' . md5($url);
+  $data = get_transient($key);
+  if (false === $data) {
+    $object = function_exists('_wp_oembed_get_object') ? _wp_oembed_get_object()->get_data($url) : false;
+    $data   = is_object($object) ? get_object_vars($object) : array();
+    set_transient($key, $data, false !== stripos($url, 'tiktok.com') ? DAY_IN_SECONDS : 30 * DAY_IN_SECONDS);
+  }
+  return is_array($data) ? $data : array();
+}
+
+/**
+ * Whether an image of i.ytimg.com exists: hqdefault and mqdefault always do,
+ * the others are checked once (HEAD request, cached 30 days).
+ *
+ * @param string $id   Video ID.
+ * @param string $name Image name (hq720, sddefault...).
+ * @return bool
+ */
+function silver_post_meta_ytimg_exists($id, $name)
+{
+  if (in_array($name, array('mqdefault', 'hqdefault'), true)) return true;
+
+  $url    = 'https://i.ytimg.com/vi/' . $id . '/' . $name . '.jpg';
+  $key    = 'silver_ytimg_' . md5($url);
+  $exists = get_transient($key);
+  if (false === $exists) {
+    $response = wp_remote_head($url, array('timeout' => 3, 'redirection' => 0));
+    $exists   = ! is_wp_error($response) && 200 === (int) wp_remote_retrieve_response_code($response) ? 'yes' : 'no';
+    set_transient($key, $exists, 30 * DAY_IN_SECONDS);
+  }
+  return 'yes' === $exists;
+}
+
+/**
+ * Images of a YouTube video for a quality (the largest one allowed):
+ * - Shorts / vertical video (auto, max, high): oardefault, the vertical
+ *   image (720x1280), alone: there is no smaller vertical one;
+ * - else the sizes that exist up to the quality, for srcset: mqdefault 320w,
+ *   hqdefault 480w, sddefault 640w, hq720 / maxresdefault 1280w (auto prefers
+ *   hq720, max maxresdefault). low: 320, medium: 480, high: 640, auto / max:
+ *   1280.
+ * 4:3 images (hqdefault, sddefault) have black bars, cut by the 16:9 box
+ * (object-fit: cover): they look like the 16:9 ones.
+ *
+ * @param string $id       Video ID.
+ * @param string $quality  auto, max, high, medium, low.
+ * @param bool   $vertical Shorts or vertical video.
+ * @return array src (largest), srcset ('' with a single image).
+ */
+function silver_post_meta_youtube_thumbnail($id, $quality, $vertical)
+{
+  $base = 'https://i.ytimg.com/vi/' . $id . '/';
+  if (! in_array($quality, array('auto', 'max', 'high', 'medium', 'low'), true)) $quality = 'auto';
+
+  if ($vertical && in_array($quality, array('auto', 'max', 'high'), true) && silver_post_meta_ytimg_exists($id, 'oardefault')) {
+    return array('src' => $base . 'oardefault.jpg', 'srcset' => '');
+  }
+
+  $caps   = array('low' => 320, 'medium' => 480, 'high' => 640, 'auto' => 1280, 'max' => 1280);
+  $large  = 'max' === $quality ? array('maxresdefault', 'hq720') : array('hq720', 'maxresdefault');
+  $sizes  = array(320 => array('mqdefault'), 480 => array('hqdefault'), 640 => array('sddefault'), 1280 => $large);
+  $images = array();
+  foreach ($sizes as $width => $names) {
+    if ($width > $caps[$quality]) break;
+    foreach ($names as $name) {
+      if (silver_post_meta_ytimg_exists($id, $name)) {
+        $images[$width] = $base . $name . '.jpg';
+        break;
+      }
+    }
+  }
+
+  $srcset = array();
+  foreach ($images as $width => $src) {
+    $srcset[] = $src . ' ' . $width . 'w';
+  }
+  return array('src' => end($images), 'srcset' => count($images) > 1 ? implode(', ', $srcset) : '');
+}
+
+/**
+ * Thumbnail of a video URL (YouTube, Shorts, TikTok, Vimeo...), linked to
+ * the video, in a box of the Embed ratio ("auto": the ratio of the video;
+ * the image covers it, the black bars of a Shorts thumbnail are cut).
+ *
+ * @param string $url  URL.
+ * @param array  $atts embed_ratio, embed_width.
+ * @return string '' without a thumbnail.
+ */
+function silver_post_meta_video_thumbnail($url, $atts)
+{
+  $data     = silver_post_meta_oembed_data($url);
+  $thumb    = isset($data['thumbnail_url']) ? (string) $data['thumbnail_url'] : '';
+  $w        = isset($data['width']) ? (int) $data['width'] : 0;
+  $h        = isset($data['height']) ? (int) $data['height'] : 0;
+  $vertical = preg_match('#tiktok\.com|youtube\.com/shorts/#i', $url) || ($w > 0 && $h > $w);
+
+  // YouTube: the images of the chosen quality (vertical one for a Shorts).
+  $srcset = '';
+  if (preg_match('#(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})#i', $url, $match)) {
+    $images = silver_post_meta_youtube_thumbnail($match[1], $atts['thumb_quality'], $vertical);
+    $thumb  = $images['src'];
+    $srcset = $images['srcset'];
+  }
+  if ($thumb === '') return '';
+
+  $ratios = silver_post_meta_embed_ratios();
+  if (isset($ratios[$atts['embed_ratio']])) {
+    $ratio = $ratios[$atts['embed_ratio']];
+  } elseif ($vertical) {
+    $ratio = '9 / 16';
+  } else {
+    $ratio = $w > 0 && $h > 0 ? $w . ' / ' . $h : '16 / 9';
+  }
+
+  $title = isset($data['title']) ? (string) $data['title'] : '';
+  $width = silver_builder_css_value($atts['embed_width'], 'px');
+
+  // sizes: "auto" (lazy image, the browser measures the box: Chrome 126+),
+  // else the max width in px or about a column.
+  $sizes = '';
+  if ($srcset !== '') {
+    $sizes = preg_match('/^\d+(\.\d+)?px$/', $width) ? '(max-width: ' . $width . ') 100vw, ' . $width : '(max-width: 549px) 100vw, 50vw';
+    $sizes = 'auto, ' . $sizes;
+  }
+
+  return '<a class="post-item-embed post-item-video-thumbnail" href="' . esc_url($url) . '" target="_blank" rel="noopener"'
+    . ($width !== '' ? ' style="max-width: ' . esc_attr($width) . '"' : '')
+    . ($title !== '' ? ' title="' . esc_attr($title) . '"' : '') . '>'
+    . '<span class="post-item-embed-ratio" style="aspect-ratio: ' . esc_attr($ratio) . '">'
+    . '<img src="' . esc_url($thumb) . '"'
+    . ($srcset !== '' ? ' srcset="' . esc_attr($srcset) . '" sizes="' . esc_attr($sizes) . '"' : '')
+    . ' alt="' . esc_attr($title) . '" loading="lazy" decoding="async">'
+    . '</span></a>';
+}
+
+/**
+ * HTML of one item of a meta value.
+ *
+ * @param mixed $value Scalar item.
+ * @param array $atts  Shortcode attributes (display, image_size, _media: Auto
+ *                     reads attachment IDs).
+ * @param bool  $media Set to whether the item is a media (image, video...).
+ * @return string
+ */
+function silver_post_meta_render_item($value, $atts, &$media = false)
+{
+  $value   = (string) $value;
+  $display = $atts['display'];
+  if ('auto' === $display && ! empty($atts['_media'])) $display = 'media';
+  $id      = in_array($display, array('text', 'auto'), true) ? 0 : silver_post_meta_attachment_id($value);
+  $url     = $id ? (string) wp_get_attachment_url($id) : (wp_http_validate_url($value) ? $value : '');
+
+  if ('media' === $display) {
+    $mime    = $id ? (string) get_post_mime_type($id) : '';
+    $display = ! $id ? ($url !== '' ? 'link' : 'text')
+      : (0 === strpos($mime, 'image/') ? 'image' : (0 === strpos($mime, 'video/') ? 'video' : (0 === strpos($mime, 'audio/') ? 'audio' : 'file')));
+  } elseif ('auto' === $display) {
+    $display = $url !== '' ? 'link' : 'text';
+  }
+  $media = in_array($display, array('image', 'video', 'audio', 'embed', 'thumbnail'), true);
+
+  switch ($display) {
+    case 'image':
+      if ($id) {
+        $size = $atts['image_size'] !== '' ? $atts['image_size'] : 'large';
+        return wp_get_attachment_image($id, $size, false, array('class' => 'post-item-media'));
+      }
+      return $url !== '' ? '<img class="post-item-media" src="' . esc_url($url) . '" alt="" loading="lazy" decoding="async">' : '';
+
+    case 'video':
+      if ($url === '') return '';
+      // A page of YouTube, TikTok, Vimeo...: their player (embed).
+      if (! $id && ! silver_post_meta_is_media_file($url)) {
+        $embed = silver_post_meta_embed($url, $atts);
+        if ($embed !== '') return $embed;
+      }
+      return (string) wp_video_shortcode(array('src' => $url));
+
+    case 'thumbnail':
+      $thumb = $url !== '' && ! $id ? silver_post_meta_video_thumbnail($url, $atts) : '';
+      if ($thumb !== '') return $thumb;
+      $display = 'link';
+      $media   = false;
+      break;
+
+    case 'embed':
+      $embed = $url !== '' ? silver_post_meta_embed($url, $atts) : '';
+      if ($embed !== '') return $embed;
+      $display = 'link';
+      $media   = false;
+      break;
+
+    case 'audio':
+      return $url !== '' ? (string) wp_audio_shortcode(array('src' => $url)) : '';
+
+    default:
+      break;
+  }
+
+  // Link: file / link display, or an URL that can not be embedded.
+  if (in_array($display, array('file', 'link'), true)) {
+      if ($url === '') return wp_kses_post($value);
+      $text = $id ? get_the_title($id) : '';
+      if ($text === '') $text = $id ? wp_basename($url) : $url;
+      return '<a class="post-item-' . $display . '" href="' . esc_url($url) . '"'
+        . ('file' === $display ? ' download' : '') . '>' . esc_html($text) . '</a>';
+  }
+
+  return wp_kses_post($value);
+}
+
 function silver_post_meta_shortcode($atts, $content = null, $tag = 'post_meta')
 {
   $atts = ux_builder_shortcode_atts(
-    array('label' => '', 'meta_key' => '') + silver_post_item_common_atts(),
+    array(
+      'label'      => '',
+      'meta_key'   => '',
+      'sub_key'    => '',
+      'display'    => 'auto',
+      'image_size' => 'large',
+      'separator'   => 'auto',
+      'all_values'  => 'false',
+      'embed_ratio' => 'auto',
+      'embed_width' => '',
+      'thumb_quality' => 'auto',
+    ) + silver_post_item_common_atts(),
     $atts,
     $tag
   );
+  if (! in_array($atts['display'], array('auto', 'text', 'media', 'image', 'video', 'audio', 'embed', 'thumbnail', 'file', 'link'), true)) $atts['display'] = 'auto';
 
   $key = trim($atts['meta_key']);
   if ($key === '') return silver_post_item_wrap('meta', '', $atts);
+  $atts['_media'] = 'auto' === $atts['display'] && silver_post_meta_is_acf_media($key);
 
-  $value = get_post_meta(get_the_ID(), $key, true);
-  if (is_array($value)) $value = implode(', ', array_filter(array_map('strval', $value), 'strlen'));
-  if (! is_scalar($value) || (string) $value === '') return silver_post_item_wrap('meta', '', $atts);
+  $rows  = 'true' === $atts['all_values'] ? get_post_meta(get_the_ID(), $key, false) : array(get_post_meta(get_the_ID(), $key, true));
+  $items    = array();
+  $has_text = false;
+  foreach ((array) $rows as $row) {
+    foreach (silver_post_meta_items(silver_post_meta_path($row, $atts['sub_key'])) as $item) {
+      $media = false;
+      $html  = silver_post_meta_render_item($item, $atts, $media);
+      if ($html === '') continue;
+      $items[] = $html;
+      if (! $media) $has_text = true;
+    }
+  }
+  if (! $items) return silver_post_item_wrap('meta', '', $atts);
 
-  return silver_post_item_wrap('meta', silver_post_item_label_value($atts['label'], wp_kses_post((string) $value)), $atts);
+  // Auto: a comma between texts, media side by side.
+  $separator = $atts['separator'];
+  if ('auto' === $separator) $separator = $has_text ? 'comma' : 'none';
+
+  switch ($separator) {
+    case 'list':
+      $html = '<ul class="post-item-list"><li>' . implode('</li><li>', $items) . '</li></ul>';
+      break;
+    case 'br':
+      $html = implode('<br>', $items);
+      break;
+    case 'space':
+      $html = implode(' ', $items);
+      break;
+    case 'none':
+      $html = implode('', $items);
+      break;
+    default:
+      $html = implode(', ', $items);
+  }
+
+  return silver_post_item_wrap('meta', silver_post_item_label_value($atts['label'], $html), $atts);
 }
 add_shortcode('post_meta', 'silver_post_meta_shortcode');

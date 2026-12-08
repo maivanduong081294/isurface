@@ -72,6 +72,34 @@ add_ux_builder_shortcode('title', array(
 
 		),
 
+		// Simple only (the other styles lay the title out themselves). Inherit:
+		// the text-align of the parent (Column > Text align, .text-center...).
+		'text_align'       => array(
+			'type'       => 'radio-buttons',
+			'heading'    => __('Text align', 'silver'),
+			'responsive' => true,
+			'default'    => 'inherit',
+			'conditions' => 'style === "simple"',
+			'options'    => array(
+				'inherit' => array(
+					'title' => 'Inherit',
+					'icon'  => 'dashicons-editor-justify',
+				),
+				'left'    => array(
+					'title' => 'Left',
+					'icon'  => 'dashicons-editor-alignleft',
+				),
+				'center'  => array(
+					'title' => 'Center',
+					'icon'  => 'dashicons-editor-aligncenter',
+				),
+				'right'   => array(
+					'title' => 'Right',
+					'icon'  => 'dashicons-editor-alignright',
+				),
+			),
+		),
+
 		// Only offered when the Link options point to a post, a term or an archive.
 
 		'text_source'      => array(
@@ -250,7 +278,7 @@ add_ux_builder_shortcode('title', array(
 
 			'type'    => 'slider',
 
-			'heading' => __('Size (%) — cũ, dùng Font size tiêu đề', 'silver'),
+			'heading' => __('Size (%) — cũ, dùng Font tiêu đề › Cỡ chữ', 'silver'),
 
 			// Quoted: the condition parser prefixes bare numbers like option names.
 			'conditions' => 'size != "100"',

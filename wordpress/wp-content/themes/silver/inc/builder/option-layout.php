@@ -49,7 +49,7 @@ function silver_builder_option_layout_map() {
 			'content' => array( 'title', 'title_tag', 'title_small', 'title_small_tag', 'icon_type', 'img', 'inline_svg', 'icon', 'tooltip' ),
 			'layout'  => array( 'pos', 'box_align', 'img_width', 'icon_ratio', 'icon_gap', 'icon_padding', 'text_gap', 'margin' ),
 			'font'    => array( 'font_size' ),
-			'style'   => array( 'title_color', 'title_small_color', 'icon_color', 'icon_bg', 'icon_border', 'icon_radius' ),
+			'style'   => array( 'title_color', 'title_small_color', 'icon_color', 'icon_bg', 'icon_border', 'icon_radius', '@box_options' ),
 		),
 		'row'          => array(
 			'content' => array( 'label' ),
@@ -65,7 +65,7 @@ function silver_builder_option_layout_map() {
 		),
 		'title'        => array(
 			'content' => array( 'text_source', 'text', 'highlight_text', 'tag_name', 'icon' ),
-			'layout'  => array( 'style', 'width', 'margin_top', 'margin_bottom' ),
+			'layout'  => array( 'style', 'text_align', 'width', 'margin_top', 'margin_bottom' ),
 			'font'    => array( 'size' ),
 			'style'   => array( 'color', 'highlight_color' ),
 		),
@@ -123,7 +123,8 @@ function silver_builder_responsive_colors( $data, $tag ) {
 		'row'           => array( 'col_bg' ),
 		'section'       => array( 'divider_top_fill', 'divider_fill' ),
 		'ux_banner'     => array( 'divider_top_fill', 'divider_fill' ),
-		'ux_image'      => array( 'bg_color' ),
+		'ux_image'      => array( 'bg_color', 'border_color' ),
+		'featured_box'  => array( 'box_bg', 'box_border_color' ),
 	);
 	$map = silver_responsive_color_map( $tag ) + array_fill_keys( $native[ $tag ] ?? array(), true );
 	if ( $map ) {

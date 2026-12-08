@@ -111,8 +111,11 @@ function ux_image($atts, $content = null)
 	}
 	// Responsive height: the smallest screen with a value is the base.
 	$height = silver_responsive_base($atts, 'height') ?: $height;
+	// Height: aspect-ratio frame (.image-cover--ratio, silver.css), as the
+	// blog posts: a % of the width is a ratio, any other length a fixed height.
 	if ($height) {
 		$classes_inner[] = 'image-cover';
+		$classes_inner[] = 'image-cover--ratio';
 	}
 	if ($depth) {
 		$classes_inner[] = 'box-shadow-' . $depth;
@@ -126,11 +129,11 @@ function ux_image($atts, $content = null)
 		$parallax = 'data-parallax-fade="true" data-parallax="' . esc_attr($parallax) . '"';
 	}
 
-	// Set image height.
-	$css_image_height = array(
-		array('attribute' => 'padding-top', 'value' => $height),
-		array('attribute' => 'margin', 'value' => $margin),
-	);
+	// Image frame: height (ratio) and margin.
+	$inner_style = trim(silver_ratio_height_css($height, '--sv-image-h'));
+	if ($margin) {
+		$inner_style .= ($inner_style !== '' ? '; ' : '') . 'margin: ' . $margin;
+	}
 
 	$classes       = implode(" ", $classes);
 	$classes_inner = implode(" ", $classes_inner);
@@ -141,7 +144,7 @@ function ux_image($atts, $content = null)
 		<?php echo $link_start; ?>
 		<?php if ($parallax) echo '<div ' . $parallax . '>'; ?>
 		<?php if ($animate) echo '<div data-animate="' . esc_attr($animate) . '">'; ?>
-		<div class="<?php echo esc_attr($classes_inner); ?> dark" <?php echo get_shortcode_inline_css($css_image_height); ?>>
+		<div class="<?php echo esc_attr($classes_inner); ?> dark" <?php if ($inner_style !== '') echo 'style="' . esc_attr($inner_style) . '"'; ?>>
 			<?php echo silver_get_image($image_id, $image_size, $caption, false, $image_title); ?>
 			<?php if ($image_overlay) { ?>
 				<div class="overlay" style="<?php echo esc_attr( silver_overlay_style( $image_overlay ) ); ?>"></div>
@@ -188,15 +191,51 @@ function ux_image($atts, $content = null)
 				'unit'      => 'px',
 				'css_value' => true,
 			),
+			// Border (Border group), per screen. Style and color only print
+			// with a width set on some screen.
+			'border' => array(
+				'selector' => '',
+				'property' => 'border-width',
+			),
+			'border_style' => array(
+				'selector' => '',
+				'property' => 'border-style',
+			),
+			'border_color' => array(
+				'selector' => '',
+				'property' => 'border-color',
+			),
 		);
+		$atts = is_array($atts) ? $atts : array();
+		$border_keys = preg_grep('/^border(__(?:sm|md|ml|lg))?$/', array_keys(array_filter($atts, 'strlen')));
+		if ($border_keys) {
+			// Solid is the option default, which UX Builder does not save.
+			if (! isset($atts['border_style']) || $atts['border_style'] === '') $atts['border_style'] = 'solid';
+			// The style helper skips a rule without its base key (a value set
+			// only for a larger screen).
+			// A border set only for a larger screen: width 0 below it, else the solid style would draw a medium (3px) border there.
+			if (! isset($atts['border']) || '' === (string) $atts['border']) $atts['border'] = '0';
+			$atts += array('border_color' => '');
+			foreach (preg_grep('/^border_style(__(?:sm|md|ml|lg))?$/', array_keys($atts)) as $key) {
+				if (! in_array($atts[$key], array('solid', 'dashed', 'dotted', 'double'), true)) $atts[$key] = '';
+			}
+		} else {
+			unset($args['border'], $args['border_style'], $args['border_color']);
+		}
 		if (! array_key_exists('radius', (array) $atts)) $atts['radius'] = '';
 		if (! array_key_exists('padding', (array) $atts)) $atts['padding'] = '';
 		if (! array_key_exists('bg_color', (array) $atts)) $atts['bg_color'] = '';
 		echo ux_builder_element_style_tag($_id, $args, $atts);
 
-		// Responsive height (larger screens).
+		// Responsive height (larger screens): ratio or fixed height.
 		echo silver_responsive_style_tag($_id, $atts, array(
-			'height' => array('selector' => '.img-inner', 'property' => 'padding-top', 'only_overrides' => true),
+			'height' => array(
+				'selector'       => '.img-inner',
+				'only_overrides' => true,
+				'callback'       => function ($value) {
+					return silver_ratio_height_css($value, '--sv-image-h');
+				},
+			),
 		));
 		?>
 	</div>
