@@ -49,6 +49,7 @@ add_ux_builder_shortcode( 'ux_price_table', array(
       ),
       'bg_color' => array(
         'type' => 'colorpicker',
+        'gradient' => true,
         'helpers' => require( __DIR__ . '/helpers/colors.php' ),
         'heading' => __('Bg Color'),
         'responsive' => true,
@@ -95,6 +96,7 @@ add_ux_builder_shortcode( 'ux_price_table', array(
             'class' => 'box-shadow-{{ value }}-hover'
           ),
       ),
+      'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
       'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     )
 ) );

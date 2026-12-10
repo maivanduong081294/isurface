@@ -267,6 +267,7 @@ add_ux_builder_shortcode('ux_image', array(
         ),
         'link_options' => require(__DIR__ . '/commons/links.php'),
         'position_options' => $position_options,
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'advanced_options' => require(__DIR__ . '/commons/advanced.php'),
     ),
 ));

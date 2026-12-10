@@ -156,6 +156,7 @@ add_ux_builder_shortcode( 'map', array(
         ),
       ),
     ),
+    'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
     'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
   ),
 ) );

@@ -5,7 +5,7 @@
     'aspect-ratio' : ((shortcode.options.height + '').indexOf('%') > -1 && shortcode.options.height !== '100%') ? '100 / ' + (shortcode.options.height + '').replace('%', '') : null,
     'height' : (shortcode.options.height && ((shortcode.options.height + '').indexOf('%') < 0 || shortcode.options.height === '100%')) ? (shortcode.options.height | heightCheck) : null,
     'min-height' : shortcode.options.minHeight ? (((shortcode.options.minHeight + '') === ((shortcode.options.minHeight * 1) + '')) ? shortcode.options.minHeight + 'px' : shortcode.options.minHeight) : null,
-    'background-color' : shortcode.options.bgColor}">
+    'background' : shortcode.options.bgColor}">
   <div class="banner-inner fill">
     <div class="banner-bg fill"  data-parallax-container=".banner" data-parallax-background
         ng-attr-data-parallax="-{{ shortcode.options.parallax }}" >
@@ -20,7 +20,7 @@
         <source ng-if="shortcode.options.videoWebm" ng-src="{{ shortcode.options.videoWebm | trusted: 'resourceUrl' }}" type="video/webm">
       </video>
 
-      <div ng-if="shortcode.options.bgOverlay" class="overlay" style="background-color: {{ shortcode.options.bgOverlay }}"></div>
+      <div ng-if="shortcode.options.bgOverlay" class="overlay" style="background: {{ shortcode.options.bgOverlay }}"></div>
       <div ng-if="shortcode.options.effect" class="effect-{{ shortcode.options.effect }} bg-effect fill"></div>
       <div ng-if="shortcode.options.youtube" class="uxb-youtube-overlay absolute fill" style="background-color: rgba(0, 86, 130, .8); padding:30%;"><span style="color:#FFF">YouTube video only loads on Front-end. Save and visit page to preview.</span></div>
       <div ng-if="shortcode.options.videoMp4" class="video-overlay absolute fill"></div>

@@ -31,6 +31,38 @@ jQuery(function ($) {
 		syncBuilderLayout();
 	}
 
+	// Delete: confirmed in a Silver Dialog (the browser confirm without it).
+	$editor.find('.silver-content-delete').on('click', function (event) {
+		const button = this;
+		if (button.dataset.confirmed) {
+			return;
+		}
+		event.preventDefault();
+		const submit = function () {
+			button.dataset.confirmed = '1';
+			button.click();
+		};
+		if (!window.silverDialog) {
+			if (window.confirm(button.dataset.confirmText)) {
+				submit();
+			}
+			return;
+		}
+		window.silverDialog
+			.confirm(button.dataset.confirmHtml, {
+				title: button.dataset.confirmTitle,
+				icon: 'warning',
+				html: true,
+				danger: true,
+				yesText: button.dataset.confirmYes,
+			})
+			.then(function (yes) {
+				if (yes) {
+					submit();
+				}
+			});
+	});
+
 	if (!$.fn.selectWoo) {
 		return;
 	}

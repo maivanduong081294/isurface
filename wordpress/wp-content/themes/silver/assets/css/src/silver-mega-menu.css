@@ -35,7 +35,7 @@
   color: var(--ux-mega-trigger-color, var(--ux-mega-accent));
   cursor: pointer;
   display: inline-flex;
-  font-weight: 600;
+  font-weight: 700;
   gap: 0.6em;
   line-height: 1.2;
   margin: 0;
@@ -43,6 +43,11 @@
   padding: 0.85em 1.4em;
   text-transform: none;
   white-space: nowrap;
+}
+/* Button icon > Icon size (--ux-mega-trigger-icon-size); the drawer icon
+   (below) keeps the size of the trigger (Drawer icon size). */
+.ux-mega-menu-trigger > i {
+  font-size: var(--ux-mega-trigger-icon-size, 1em);
 }
 /* --ux-mega-left / --ux-mega-fit-width / --ux-mega-shift are set by
    silver-mega-menu.js: "Container" alignment and keeping the panel on screen. */
@@ -151,7 +156,7 @@
   align-items: center;
   display: inline-flex;
   font-size: 1.25em;
-  font-weight: 600;
+  font-weight: 700;
   gap: 10px;
 }
 .ux-mega-menu-heading-media,
@@ -163,7 +168,7 @@
   border-radius: 99px;
   color: var(--ux-mega-accent);
   font-size: 0.9em;
-  font-weight: 600;
+  font-weight: 700;
   padding: 0.45em 1em;
   white-space: nowrap;
 }
@@ -299,6 +304,9 @@
     padding: 0;
     width: 40px;
   }
+  .ux-mega-menu-icon-sm > .ux-mega-menu-trigger > i {
+    font-size: 1em;
+  }
   .ux-mega-menu-icon-sm > .ux-mega-menu-trigger .ux-mega-menu-trigger-text {
     clip-path: inset(50%);
     height: 1px;
@@ -322,6 +330,9 @@
     padding: 0;
     width: 40px;
   }
+  .ux-mega-menu-icon-md > .ux-mega-menu-trigger > i {
+    font-size: 1em;
+  }
   .ux-mega-menu-icon-md > .ux-mega-menu-trigger .ux-mega-menu-trigger-text {
     clip-path: inset(50%);
     height: 1px;
@@ -342,6 +353,9 @@
     padding: 0;
     width: 40px;
   }
+  .ux-mega-menu-icon-ml > .ux-mega-menu-trigger > i {
+    font-size: 1em;
+  }
   .ux-mega-menu-icon-ml > .ux-mega-menu-trigger .ux-mega-menu-trigger-text {
     clip-path: inset(50%);
     height: 1px;
@@ -361,6 +375,9 @@
     justify-content: center;
     padding: 0;
     width: 40px;
+  }
+  .ux-mega-menu-icon-lg > .ux-mega-menu-trigger > i {
+    font-size: 1em;
   }
   .ux-mega-menu-icon-lg > .ux-mega-menu-trigger .ux-mega-menu-trigger-text {
     clip-path: inset(50%);

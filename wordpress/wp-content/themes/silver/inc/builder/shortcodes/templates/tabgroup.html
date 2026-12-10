@@ -3,13 +3,20 @@
         {{ shortcode.options.title }}
     </h4>
 
-    <ul class="nav nav-{{ shortcode.options.style }} nav-{{ shortcode.options.navStyle }} nav-size-{{ shortcode.options.navSize }} nav-spacing-{{ shortcode.options.navSpacing }} nav-{{ shortcode.options.align }}" ng-class="{ 'nav-vertical': shortcode.options.type === 'vertical' }">
+    <ul class="nav nav-{{ shortcode.options.style }} nav-{{ shortcode.options.navStyle }} nav-size-{{ shortcode.options.navSize }} nav-spacing-{{ shortcode.options.navSpacing }} nav-{{ shortcode.options.align }}" ng-class="{ 'nav-vertical': shortcode.options.type === 'vertical' }"
+        ng-style="{'gap' : shortcode.options.tabGap ? (shortcode.options.tabGap * 1 == shortcode.options.tabGap ? shortcode.options.tabGap + 'px' : shortcode.options.tabGap) : ''}">
         <li class="tab"
+            ng-style="{'margin-left' : $customCtrl.shortcode.options.tabGap ? '0' : '', 'margin-right' : $customCtrl.shortcode.options.tabGap ? '0' : ''}"
             ng-repeat="shortcode in $customCtrl.shortcode.children track by shortcode.$id"
             ng-class="{ 'active': $customCtrl.shortcode.states.activeTab === shortcode.index }">
             <a href="javascript:void(0);"
+               ng-style="{'column-gap' : $customCtrl.shortcode.options.iconGap ? ($customCtrl.shortcode.options.iconGap * 1 == $customCtrl.shortcode.options.iconGap ? $customCtrl.shortcode.options.iconGap + 'px' : $customCtrl.shortcode.options.iconGap) : '', 'font-size' : $customCtrl.shortcode.options.fontSize ? ($customCtrl.shortcode.options.fontSize * 1 == $customCtrl.shortcode.options.fontSize ? $customCtrl.shortcode.options.fontSize + 'px' : $customCtrl.shortcode.options.fontSize) : ''}"
                ng-click="$customCtrl.setTab($index); $event.stopPropagation();">
-                {{ shortcode.options.title }}
+                <i ng-if="shortcode.options.icon && shortcode.options.iconPos == 'left'" class="{{ shortcode.options.icon }}"
+                    ng-style="{'font-size' : shortcode.options.iconSize ? (shortcode.options.iconSize * 1 == shortcode.options.iconSize ? shortcode.options.iconSize + 'px' : shortcode.options.iconSize) : '', 'color' : shortcode.options.iconColor}"></i>
+                <span>{{ shortcode.options.title }}</span>
+                <i ng-if="shortcode.options.icon && shortcode.options.iconPos !== 'left'" class="{{ shortcode.options.icon }}"
+                    ng-style="{'font-size' : shortcode.options.iconSize ? (shortcode.options.iconSize * 1 == shortcode.options.iconSize ? shortcode.options.iconSize + 'px' : shortcode.options.iconSize) : '', 'color' : shortcode.options.iconColor}"></i>
             </a>
         </li>
     </ul>

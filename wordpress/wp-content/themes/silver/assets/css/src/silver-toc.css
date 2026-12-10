@@ -132,7 +132,7 @@
 	flex: 0 0 28px;
 	font-size: 0.8125rem;
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: 700;
 	height: 28px;
 	justify-content: center;
 	transition: background-color 0.2s, color 0.2s;
@@ -224,7 +224,7 @@
 }
 
 .ux-toc__subitem > .ux-toc__link.is-active {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .ux-toc__subitem > .ux-toc__link.is-active::before {
@@ -301,7 +301,7 @@
 	color: var(--sv-primary, #2563eb);
 	flex: 1 1 auto;
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;

@@ -208,6 +208,8 @@ add_ux_builder_shortcode( 'button', array(
 				),
 				// Size of the icon, per screen: a number is px, or a unit / CSS
 				// function (1.2em, 20px, clamp(...)). Empty: the text size.
+				'icon_color'       => silver_ux_builder_icon_color_option(),
+				'icon_color_hover' => silver_ux_builder_icon_color_option( __( 'Icon color (hover)', 'silver' ) ),
 				'icon_size'   => array(
 					'conditions'  => 'icon',
 					'type'        => 'textfield',
@@ -229,6 +231,7 @@ add_ux_builder_shortcode( 'button', array(
 		),
 		'link_options'     => require __DIR__ . '/commons/links.php',
 		'font_options' => silver_ux_builder_font_size_group( 'button' ),
+		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ) );

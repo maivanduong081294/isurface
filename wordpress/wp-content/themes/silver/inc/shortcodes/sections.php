@@ -68,7 +68,7 @@ function ux_section( $atts, $content = null ) {
 		'border_margin'    => '',
 		'border_radius'    => '',
 		'border_style'     => '',
-	), $atts );
+	) + silver_builder_box_shadow_atts(), $atts );
 
 	extract( $atts );
 
@@ -236,6 +236,7 @@ function ux_section( $atts, $content = null ) {
 			) );
 		}
 		echo ux_builder_element_style_tag( $_id, $args, $atts );
+		echo silver_builder_box_shadow_style( $_id, $atts );
 
 		// Responsive text color (Light / Dark) for larger screens.
 		echo silver_responsive_style_tag( $_id, $atts, silver_responsive_scheme_rules( 'dark', '', 'true', 'false', array( 'only_overrides' => true, 'default' => 'false' ) ) );

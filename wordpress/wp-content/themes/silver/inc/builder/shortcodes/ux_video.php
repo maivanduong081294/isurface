@@ -60,6 +60,7 @@ add_ux_builder_shortcode( 'ux_video', array(
                 'class' => 'box-shadow-{{ value }}-hover'
             )
         ),
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

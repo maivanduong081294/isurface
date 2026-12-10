@@ -162,6 +162,45 @@ function silver_product_siblings_save( $post_id ) {
 }
 add_action( 'save_post_product', 'silver_product_siblings_save' );
 
+/**
+ * Products list (wp-admin): the columns share the width of the table.
+ *
+ * WooCommerce gives most columns a fixed width (name, SKU, GTIN, stock,
+ * price, categories, tags, date...) and the table is "table-layout: fixed":
+ * the columns without one (this group column, Rank Math SEO details) were
+ * left with nearly no room, their text one letter per line. On screens
+ * where the table is shown as a table (783px and up), the layout follows
+ * the content again, the widths are smaller and the columns without one get
+ * a width: no column narrower than its longest word. Below, the responsive
+ * list of WordPress is kept.
+ *
+ * @param string $hook Admin page.
+ */
+function silver_product_list_columns_css( $hook ) {
+	if ( 'edit.php' !== $hook || 'product' !== get_current_screen()->post_type ) {
+		return;
+	}
+
+	$css = '@media screen and (min-width:783px){'
+		. '.post-type-product table.wp-list-table.fixed{table-layout:auto}'
+		. '.post-type-product table.wp-list-table .column-name{width:20%}'
+		. '.post-type-product table.wp-list-table .column-sku{width:8%}'
+		. '.post-type-product table.wp-list-table .column-global_unique_id{width:12ch}'
+		. '.post-type-product table.wp-list-table :is(.column-product_cat,.column-product_tag){width:9%!important}'
+		. '.post-type-product table.wp-list-table .column-date{width:9%}'
+		. '.post-type-product table.wp-list-table .column-taxonomy-product_brand{width:9%}'
+		. '.post-type-product table.wp-list-table .column-taxonomy-' . SILVER_SIBLING_TAXONOMY . '{width:9%}'
+		. '.post-type-product table.wp-list-table .column-rank_math_seo_details{width:150px}'
+		. '.post-type-product table.wp-list-table :is(.column-is_in_stock,.column-price){white-space:nowrap}'
+		. '.post-type-product table.wp-list-table .column-price del{display:block}'
+		. '}';
+
+	wp_register_style( 'silver-product-list', false, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
+	wp_enqueue_style( 'silver-product-list' );
+	wp_add_inline_style( 'silver-product-list', $css );
+}
+add_action( 'admin_enqueue_scripts', 'silver_product_list_columns_css', 20 );
+
 /*
  * Front end.
  */

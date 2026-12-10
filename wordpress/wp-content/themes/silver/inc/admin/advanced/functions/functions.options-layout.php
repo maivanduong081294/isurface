@@ -101,6 +101,7 @@ function silver_of_options_labels() {
 		'perf_defer_js'                             => __( 'Defer JavaScript', 'silver' ),
 		'perf_defer_js_exclude'                     => __( 'Do not defer these scripts', 'silver' ),
 		'perf_critical_css'                         => __( 'Critical CSS', 'silver' ),
+		'perf_critical_auto'                        => __( 'Regenerate automatically', 'silver' ),
 		'perf_inline_css'                           => __( 'Inline small CSS', 'silver' ),
 		'perf_async_css'                            => __( 'Non-blocking CSS', 'silver' ),
 		'perf_preconnect'                           => __( 'Preconnect to domains', 'silver' ),

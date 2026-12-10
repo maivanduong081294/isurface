@@ -19,7 +19,8 @@
         text-shadow-{{ shortcode.options.textDepth }}
         box-shadow-{{ shortcode.options.depth }}
         box-shadow-{{ shortcode.options.depthHover }}-hover"
-	    ng-class="{'dark' : shortcode.options.textColor == 'light'}"
+	    ng-class="{'dark' : shortcode.options.textColor == 'light', 'has-silver-text': shortcode.options.fontColor}"
+	    ng-style="{'color': shortcode.options.fontColor}"
 	    data-parallax-fade="true"
       ng-attr-data-parallax="{{ shortcode.options.parallax }}">
          <div ng-if="shortcode.options.border" class="is-border is-{{shortcode.options.borderStyle}}"

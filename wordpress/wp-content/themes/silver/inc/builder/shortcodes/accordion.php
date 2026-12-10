@@ -37,6 +37,7 @@ add_ux_builder_shortcode( 'accordion', array(
 				'true' => array( 'title' => 'On' ),
 			),
 		),
+		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'class'           => array(
 			'type'        => 'textfield',
 			'heading'     => 'Custom Class',

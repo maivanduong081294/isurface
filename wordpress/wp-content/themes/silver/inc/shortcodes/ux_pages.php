@@ -23,8 +23,6 @@ function ux_pages($atts) {
       'width' => '',
       'grid' => '1',
       'grid_height' => '600px',
-      'grid_height__md' => '500px',
-      'grid_height__sm' => '400px',
       'slider_nav_style' => 'reveal',
       'slider_nav_position' => '',
       'slider_nav_color' => '',
@@ -94,7 +92,7 @@ function ux_pages($atts) {
         $current_grid = 0;
         $grid = silver_get_grid($grid);
         $grid_total = count($grid);
-        silver_get_grid_height($grid_height, $_id);
+        silver_get_grid_height(silver_grid_height_screens($atts, $grid_height), $_id);
       }
 
       // Add Animations

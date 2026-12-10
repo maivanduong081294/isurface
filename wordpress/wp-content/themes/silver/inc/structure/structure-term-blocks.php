@@ -45,6 +45,22 @@ function silver_term_blocks_taxonomies() {
 	if ( taxonomy_exists( 'product_cat' ) ) {
 		$taxonomies[] = 'product_cat';
 	}
+	// Content type tool: taxonomies with "UX Block trước/sau nội dung", and
+	// those whose blocks the posts of a CPT inherit.
+	if ( function_exists( 'silver_content_types_config' ) ) {
+		$config = silver_content_types_config();
+		foreach ( $config['taxonomies'] as $taxonomy => $item ) {
+			if ( ! empty( $item['content_blocks'] ) ) {
+				$taxonomies[] = $taxonomy;
+			}
+		}
+		foreach ( $config['post_types'] as $item ) {
+			if ( ! empty( $item['block_taxonomy'] ) ) {
+				$taxonomies[] = $item['block_taxonomy'];
+			}
+		}
+		$taxonomies = array_values( array_unique( array_filter( $taxonomies, 'taxonomy_exists' ) ) );
+	}
 
 	return apply_filters( 'silver_term_blocks_taxonomies', $taxonomies );
 }
@@ -52,15 +68,53 @@ function silver_term_blocks_taxonomies() {
 /**
  * Post types that get the fields, with the category taxonomy of their items.
  *
- * @return array<string, string> Post type => taxonomy.
+ * @return array<string, string> Post type => taxonomy ('' = none).
  */
 function silver_content_blocks_post_types() {
 	$types = array( 'post' => 'category' );
 	if ( post_type_exists( 'product' ) ) {
 		$types['product'] = 'product_cat';
 	}
+	// Content type tool: CPTs with "UX Block trước/sau nội dung".
+	if ( function_exists( 'silver_content_types_config' ) ) {
+		foreach ( silver_content_types_config()['post_types'] as $post_type => $item ) {
+			if ( ! empty( $item['content_blocks'] ) && post_type_exists( $post_type ) ) {
+				$types[ $post_type ] = (string) ( $item['block_taxonomy'] ?? '' );
+			}
+		}
+	}
 
 	return apply_filters( 'silver_content_blocks_post_types', $types );
+}
+
+/**
+ * Default block of a CPT or taxonomy of the content type tool, by its UX
+ * Block path ("archive_before_block", "single_after_block"...).
+ *
+ * @param string $group post_types or taxonomies.
+ * @param string $key   Post type or taxonomy.
+ * @param string $field Setting.
+ * @return int UX Block ID, 0 = none.
+ */
+function silver_content_block_tool_default( $group, $key, $field ) {
+	if ( ! function_exists( 'silver_content_types_config' ) || ! function_exists( 'silver_content_get_layout_block' ) ) {
+		return 0;
+	}
+	$path  = (string) ( silver_content_types_config()[ $group ][ $key ][ $field ] ?? '' );
+	$block = '' !== $path ? silver_content_get_layout_block( $path ) : null;
+
+	return $block && silver_is_content_block( $block->ID ) ? $block->ID : 0;
+}
+
+/**
+ * Whether a taxonomy / post type belongs to the content type tool.
+ *
+ * @param string $group post_types or taxonomies.
+ * @param string $key   Name.
+ * @return bool
+ */
+function silver_content_block_is_tool( $group, $key ) {
+	return function_exists( 'silver_content_types_config' ) && isset( silver_content_types_config()[ $group ][ $key ] );
 }
 
 /**
@@ -140,6 +194,16 @@ function silver_content_block_id( $position ) {
 	$own_key  = $before ? SILVER_TERM_BLOCK_BEFORE : SILVER_TERM_BLOCK_AFTER;
 	$item_key = $before ? SILVER_TERM_ITEM_BLOCK_BEFORE : SILVER_TERM_ITEM_BLOCK_AFTER;
 
+	// Combined archive with its combined page: the page's own field first,
+	// else the block of the archive it is shown as (prefix term...).
+	$combo_page = function_exists( 'silver_content_combo_current_page' ) ? silver_content_combo_current_page() : null;
+	if ( $combo_page ) {
+		$value = silver_content_block_value( get_post_meta( $combo_page->ID, $own_key, true ) );
+		if ( null !== $value ) {
+			return $value;
+		}
+	}
+
 	// Shop page.
 	if ( function_exists( 'is_shop' ) && is_shop() && ! is_search() ) {
 		$value = silver_content_block_value( get_post_meta( wc_get_page_id( 'shop' ), $own_key, true ) );
@@ -147,33 +211,57 @@ function silver_content_block_id( $position ) {
 	}
 
 	// Category archives.
-	if ( is_category() || is_tax( 'product_cat' ) ) {
+	if ( is_category() || is_tax() ) {
 		$term = get_queried_object();
-		if ( ! $term instanceof WP_Term || ! in_array( $term->taxonomy, silver_term_blocks_taxonomies(), true ) ) {
+		if ( ! $term instanceof WP_Term ) {
 			return 0;
 		}
-		$value = silver_content_block_value( get_term_meta( $term->term_id, $own_key, true ) );
-		if ( null !== $value ) {
-			return $value;
-		}
-		return silver_content_block_option( 'product_cat' === $term->taxonomy ? 'product_archive' : 'blog_archive', $position );
-	}
-
-	// Blog posts and products.
-	$types = silver_content_blocks_post_types();
-	if ( is_singular( array_keys( $types ) ) ) {
-		$post_id   = get_queried_object_id();
-		$post_type = get_post_type( $post_id );
-
-		$value = silver_content_block_value( get_post_meta( $post_id, $own_key, true ) );
-		if ( null !== $value ) {
-			return $value;
-		}
-		foreach ( silver_content_block_post_terms( $post_id, $types[ $post_type ] ) as $term_id ) {
-			$value = silver_content_block_value( get_term_meta( $term_id, $item_key, true ) );
+		if ( in_array( $term->taxonomy, silver_term_blocks_taxonomies(), true ) ) {
+			$value = silver_content_block_value( get_term_meta( $term->term_id, $own_key, true ) );
 			if ( null !== $value ) {
 				return $value;
 			}
+		}
+		if ( 'product_cat' === $term->taxonomy || 'category' === $term->taxonomy ) {
+			return silver_content_block_option( 'product_cat' === $term->taxonomy ? 'product_archive' : 'blog_archive', $position );
+		}
+		return silver_content_block_tool_default( 'taxonomies', $term->taxonomy, 'archive_' . $position . '_block' );
+	}
+
+	// CPT archives of the content type tool.
+	if ( is_post_type_archive() ) {
+		$post_type = get_query_var( 'post_type' );
+		$post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
+		return is_string( $post_type ) ? silver_content_block_tool_default( 'post_types', $post_type, 'archive_' . $position . '_block' ) : 0;
+	}
+
+	// Blog posts, products and CPT posts.
+	if ( is_singular() ) {
+		$post_id   = get_queried_object_id();
+		$post_type = (string) get_post_type( $post_id );
+		$types     = silver_content_blocks_post_types();
+		$is_tool   = silver_content_block_is_tool( 'post_types', $post_type );
+		if ( ! isset( $types[ $post_type ] ) && ! $is_tool ) {
+			return 0;
+		}
+
+		if ( isset( $types[ $post_type ] ) ) {
+			$value = silver_content_block_value( get_post_meta( $post_id, $own_key, true ) );
+			if ( null !== $value ) {
+				return $value;
+			}
+		}
+		$taxonomy = $types[ $post_type ] ?? (string) ( silver_content_types_config()['post_types'][ $post_type ]['block_taxonomy'] ?? '' );
+		if ( '' !== $taxonomy && taxonomy_exists( $taxonomy ) ) {
+			foreach ( silver_content_block_post_terms( $post_id, $taxonomy ) as $term_id ) {
+				$value = silver_content_block_value( get_term_meta( $term_id, $item_key, true ) );
+				if ( null !== $value ) {
+					return $value;
+				}
+			}
+		}
+		if ( $is_tool ) {
+			return silver_content_block_tool_default( 'post_types', $post_type, 'single_' . $position . '_block' );
 		}
 		return silver_content_block_option( 'product' === $post_type ? 'product_single' : 'blog_single', $position );
 	}
@@ -202,14 +290,42 @@ function silver_term_block_html( $key ) {
 	return '<div class="term-content-block term-content-block--' . $position . '">' . $html . '</div>';
 }
 
-/** Before content. */
+/** Before content (once). */
 function silver_term_block_before() {
+	static $done = false;
+	if ( $done ) {
+		return;
+	}
+	$done = true;
 	echo silver_term_block_html( SILVER_TERM_BLOCK_BEFORE ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- UX Block output.
 }
 
-/** After content. */
+/** After content (once: the blog layouts, else before the footer). */
 function silver_term_block_after() {
+	static $done = false;
+	if ( $done ) {
+		return;
+	}
+	$done = true;
 	echo silver_term_block_html( SILVER_TERM_BLOCK_AFTER ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- UX Block output.
+}
+
+/**
+ * Whether the page is a CPT / taxonomy page of the content type tool.
+ *
+ * @return bool
+ */
+function silver_term_block_is_tool_page() {
+	if ( is_tax() ) {
+		$term = get_queried_object();
+		return $term instanceof WP_Term && silver_content_block_is_tool( 'taxonomies', $term->taxonomy );
+	}
+	if ( is_post_type_archive() ) {
+		$post_type = get_query_var( 'post_type' );
+		$post_type = is_array( $post_type ) ? reset( $post_type ) : $post_type;
+		return is_string( $post_type ) && silver_content_block_is_tool( 'post_types', $post_type );
+	}
+	return is_singular() && silver_content_block_is_tool( 'post_types', (string) get_post_type( get_queried_object_id() ) );
 }
 
 /** Register once the queried page is known. The shop toolbar runs at 10. */
@@ -225,6 +341,13 @@ function silver_term_block_register() {
 		// After the custom "top content" of the product (10).
 		add_action( 'silver_before_product_page', 'silver_term_block_before', 20 );
 		add_action( 'silver_after_product_page', 'silver_term_block_after', 20 );
+	} elseif ( silver_term_block_is_tool_page() ) {
+		// CPT / taxonomy of the content type tool: like blog posts; layouts
+		// without the blog section (UX Block in #main, Page) get the after
+		// block before the footer.
+		add_action( 'silver_after_header', 'silver_term_block_before', 50 );
+		add_action( 'silver_after_blog', 'silver_term_block_after', 30 );
+		add_action( 'get_footer', 'silver_term_block_after', 5 );
 	}
 }
 add_action( 'wp', 'silver_term_block_register' );
@@ -278,7 +401,8 @@ function silver_term_blocks_fields( $object = null ) {
 	$is_term  = $object instanceof WP_Term;
 	$is_post  = $object instanceof WP_Post;
 	$taxonomy = $is_term ? $object->taxonomy : ( is_string( $object ) ? $object : '' );
-	$default  = __( 'Default: the theme options.', 'silver' );
+	$is_tool  = '' !== $taxonomy && silver_content_block_is_tool( 'taxonomies', $taxonomy );
+	$default  = $is_tool ? __( 'Mặc định: theo cấu hình taxonomy trong tool Loại nội dung.', 'silver' ) : __( 'Default: the theme options.', 'silver' );
 
 	$fields = array(
 		SILVER_TERM_BLOCK_BEFORE => array(
@@ -297,6 +421,9 @@ function silver_term_blocks_fields( $object = null ) {
 		$items    = $products
 			? __( 'Used by the products of this category (and of its subcategories) that keep "Default". Default: the theme options.', 'silver' )
 			: __( 'Used by the posts of this category (and of its subcategories) that keep "Default". Default: the theme options.', 'silver' );
+		if ( $is_tool ) {
+			$items = __( 'Áp dụng cho các bài thuộc mục này (và các mục con) đang để "Mặc định", với loại nội dung lấy block theo taxonomy này. Mặc định: theo cấu hình loại nội dung trong tool.', 'silver' );
+		}
 
 		$fields[ SILVER_TERM_ITEM_BLOCK_BEFORE ] = array(
 			'label' => $products ? __( 'Before content of its products (UX Block)', 'silver' ) : __( 'Before content of its posts (UX Block)', 'silver' ),
@@ -397,6 +524,11 @@ function silver_post_blocks_fields( $post ) {
 	$help     = $products
 		? __( 'Default: the block of its category, else the theme options (Product Page).', 'silver' )
 		: __( 'Default: the block of its category, else the theme options (Blog Single Post).', 'silver' );
+	if ( silver_content_block_is_tool( 'post_types', $post->post_type ) ) {
+		$help = '' !== ( silver_content_blocks_post_types()[ $post->post_type ] ?? '' )
+			? __( 'Mặc định: block của danh mục, sau đó theo cấu hình loại nội dung trong tool.', 'silver' )
+			: __( 'Mặc định: theo cấu hình loại nội dung trong tool.', 'silver' );
+	}
 
 	wp_nonce_field( 'silver_term_blocks', 'silver_term_blocks_nonce' );
 	foreach ( array(
@@ -466,7 +598,8 @@ function silver_term_blocks_admin_scripts() {
 	}
 	$is_term = in_array( $screen->base, array( 'edit-tags', 'term' ), true ) && in_array( $screen->taxonomy, silver_term_blocks_taxonomies(), true );
 	$is_shop = 'post' === $screen->base && 'page' === $screen->post_type && function_exists( 'wc_get_page_id' ) && get_the_ID() === wc_get_page_id( 'shop' );
-	$is_item = 'post' === $screen->base && array_key_exists( $screen->post_type, silver_content_blocks_post_types() );
+	$is_item = 'post' === $screen->base && ( array_key_exists( $screen->post_type, silver_content_blocks_post_types() )
+		|| ( defined( 'SILVER_COMBO_PAGE_TYPE' ) && SILVER_COMBO_PAGE_TYPE === $screen->post_type ) );
 	if ( ! $is_term && ! $is_shop && ! $is_item ) {
 		return;
 	}
@@ -492,7 +625,7 @@ function silver_term_blocks_admin_scripts() {
 }
 add_action( 'admin_enqueue_scripts', 'silver_term_blocks_admin_scripts', 20 );
 
-/** Hooks for each taxonomy (on init, after WooCommerce registers product_cat). */
+/** Hooks for each taxonomy (on init, after WooCommerce registers product_cat and the tool its taxonomies at 20). */
 function silver_term_blocks_register() {
 	foreach ( silver_term_blocks_taxonomies() as $taxonomy ) {
 		add_action( "{$taxonomy}_add_form_fields", 'silver_term_blocks_add_fields', 30 );
@@ -501,4 +634,4 @@ function silver_term_blocks_register() {
 		add_action( "edited_{$taxonomy}", 'silver_term_blocks_save' );
 	}
 }
-add_action( 'init', 'silver_term_blocks_register', 20 );
+add_action( 'init', 'silver_term_blocks_register', 25 );

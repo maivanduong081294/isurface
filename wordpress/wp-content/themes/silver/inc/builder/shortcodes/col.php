@@ -121,6 +121,7 @@ add_ux_builder_shortcode( 'col', array(
 
         'bg_color' => array(
             'type' => 'colorpicker',
+            'gradient' => true,
             'heading' => __('Bg Color'),
             'responsive' => true,
             'format' => 'rgb',
@@ -234,6 +235,7 @@ add_ux_builder_shortcode( 'col', array(
         ),
 	    'border_options' => require( __DIR__ . '/commons/border.php' ),
         'font_options' => silver_ux_builder_font_size_group( 'col' ),
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

@@ -112,7 +112,30 @@ add_ux_builder_shortcode( 'testimonial', array(
                'max' => 5,
                'min' => 0,
         ),
+        // Background of the box (over the skin's), per screen; a gradient too.
+        'bg_color' => array(
+            'type' => 'colorpicker',
+            'gradient' => true,
+            'heading' => __( 'Background', 'silver' ),
+            'responsive' => true,
+            'alpha' => true,
+            'format' => 'rgb',
+            'position' => 'bottom right',
+            'helpers' => require( __DIR__ . '/helpers/colors.php' ),
+        ),
+        // Padding of the box, per screen. Empty: the skin's (1.5em...).
+        'padding' => array(
+            'type' => 'margins',
+            'heading' => __( 'Padding', 'silver' ),
+            'full_width' => true,
+            'responsive' => true,
+            'min' => 0,
+            'max' => 200,
+            'step' => 1,
+        ),
+        'border_options' => require( __DIR__ . '/commons/border.php' ),
         'font_options' => silver_ux_builder_font_size_group( 'testimonial' ),
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     )
 ) );

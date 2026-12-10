@@ -180,6 +180,11 @@ $options = array_merge($options, $box_styles);
 
 $options['image_options']['conditions'] = 'style !== "default"';
 $options['text_options']['conditions'] = 'style !== "default"';
+// The builder applies every on_change once when it loads an element, hidden
+// options included: Align put its default (text-center) on the cards of the
+// Default style, which follow Theme Options (Product Catalog > Grid Style) on
+// the site. Their text box is .box-text-products, left out here.
+$options['text_options']['options']['text_align']['on_change']['selector'] = '.box-text:not(.box-text-products)';
 $options['layout_options']['options']['depth']['conditions'] = 'style !== "default"';
 $options['layout_options']['options']['depth_hover']['conditions'] = 'style !== "default"';
 
@@ -198,6 +203,8 @@ $options['post_options']['options']['tags'] = array(
       ),
   )
 );
+
+$options['shadow_options'] = require __DIR__ . '/commons/box-shadow.php';
 
 add_ux_builder_shortcode( 'ux_products', array(
     'name' => 'Products',

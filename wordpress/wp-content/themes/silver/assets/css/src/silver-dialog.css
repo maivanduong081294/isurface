@@ -189,7 +189,7 @@
 /* Không có tiêu đề và nội dung ngắn: nội dung là dòng chính, to và đậm hơn. */
 .silver-dialog--headline .silver-dialog__message {
 	font-size: 1.15em;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.4;
 	color: var(--silver-dialog-title);
 }
@@ -223,7 +223,7 @@
 	border: 0;
 	border-radius: var(--silver-dialog-btn-radius);
 	font-size: 1em;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.2;
 	text-transform: none;
 	letter-spacing: 0;

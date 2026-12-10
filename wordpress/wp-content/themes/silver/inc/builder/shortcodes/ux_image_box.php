@@ -56,11 +56,11 @@ add_ux_builder_shortcode( 'ux_image_box', array(
         'image_text_gap' => array(
             'type' => 'textfield',
             'heading' => __( 'Image–Text Gap', 'silver' ),
-            'description' => __( 'Space between the image and the text. Leave empty to use the row gap. A number is in pixels.', 'silver' ),
+            'description' => __( 'Space between the image and the text. Leave empty to use the theme row gap (--fs-row-gap). A number is in pixels.', 'silver' ),
             'conditions' => 'style !== "none" && style !== "overlay" && style !== "shade" && style !== "badge" && style !== "label" && style !== "push"',
             'responsive' => true,
             'default' => '',
-            'placeholder' => 'var(--row-gap)',
+            'placeholder' => 'var(--fs-row-gap)',
         ),
         'depth' => array(
             'type' => 'slider',
@@ -82,6 +82,8 @@ add_ux_builder_shortcode( 'ux_image_box', array(
                 'class' => 'box-shadow-{{ value }}-hover'
             )
         ),
+        'box_options' => require __DIR__ . '/commons/box-frame.php',
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'link_group' => require( __DIR__ . '/commons/links.php' ),
         'font_options' => silver_ux_builder_font_size_group( 'ux_image_box' ),
     ),

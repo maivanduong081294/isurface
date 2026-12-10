@@ -13,7 +13,15 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		unset($atts['query']);
 	}
 
-	$defined_atts = $atts;
+	// PHP callers only: attributes sent to Relay (AJAX pagination) instead of
+	// $atts, e.g. [ux_posts] without a template re-renders with its own atts.
+	$relay_atts = null;
+	if (is_array($atts) && isset($atts['_relay_atts'])) {
+		$relay_atts = is_array($atts['_relay_atts']) ? $atts['_relay_atts'] : null;
+		unset($atts['_relay_atts']);
+	}
+
+	$defined_atts = null !== $relay_atts ? $relay_atts : $atts;
 	$normal_layout = in_array(isset($atts['style']) ? $atts['style'] : '', array('', 'normal'), true)
 		&& (! isset($atts['type']) || 'grid' !== $atts['type']);
 
@@ -33,8 +41,6 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		'width' => '',
 		'grid' => '1',
 		'grid_height' => '600px',
-		'grid_height__md' => '500px',
-		'grid_height__sm' => '400px',
 		'slider_nav_style' => 'reveal',
 		'slider_nav_position' => '',
 		'slider_nav_color' => '',
@@ -80,7 +86,7 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		'show_category' => $normal_layout ? 'label' : 'false',
 
 		//Title
-		'title_size' => 'large',
+		'title_size' => '', // Normal (builder default): the size of the box text.
 		'title_style' => '',
 		'title_tag' => 'div', // h2 / h3 / h4 / p / div. Blog page and archives: h2 (archive-items.php).
 
@@ -103,7 +109,7 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		'image_depth' => '',
 		'image_depth_hover' => '',
 
-	), $atts));
+	) + silver_builder_box_shadow_atts(), $atts));
 
 	// Stop if visibility is hidden
 	if ($visibility == 'hidden') return;
@@ -165,7 +171,8 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 	// Text classes
 	if ($text_hover) $classes_text[] = 'show-on-hover hover-' . $text_hover;
 	if ($text_align) $classes_text[] = 'text-' . $text_align;
-	if ($text_size) $classes_text[] = 'is-' . $text_size;
+	// Medium (builder default, M): the font size of the element around (silver.css).
+	$classes_text[] = 'is-' . ($text_size ? $text_size : 'medium');
 	if ($text_color == 'dark') $classes_text[] = 'dark';
 
 	$css_args_img = array(
@@ -285,9 +292,11 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 	Silver_Relay::render_container_open($recentPosts, $tag, $defined_atts, $atts);
 
 	if ($type == 'grid') {
-		silver_get_grid_height($grid_height, $_id);
+		silver_get_grid_height(silver_grid_height_screens($atts, $grid_height), $_id);
 	}
 
+	// Box Shadow of each item (get_silver_repeater_start()).
+	$repeater['shadow_atts'] = $atts;
 	get_silver_repeater_start($repeater);
 
 	while ($recentPosts->have_posts()) : $recentPosts->the_post();
@@ -331,7 +340,7 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 								$card_categories = get_the_category();
 								$card_category = $card_categories ? reset($card_categories) : null;
 								if ($card_category) { ?>
-									<span class="blog-post-category"><?php echo esc_html($card_category->name); ?></span>
+									<a class="blog-post-category" href="<?php echo esc_url(get_category_link($card_category)); ?>"><?php echo esc_html($card_category->name); ?></a>
 								<?php }
 							} ?>
 							<?php if ($post_icon && $post_icon !== 'false' && get_post_format()) { ?>
@@ -351,8 +360,9 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 							<?php if ((!$normal_layout || $show_category === 'text') && $show_category !== 'false') { ?>
 								<p class="cat-label <?php if ($show_category == 'label') echo 'tag-label'; ?> is-xxsmall op-7">
 									<?php
+									// Each category links to its archive.
 									foreach ((get_the_category()) as $cat) {
-										echo wp_kses_post($cat->cat_name) . ' ';
+										echo '<a href="' . esc_url(get_category_link($cat)) . '">' . esc_html($cat->cat_name) . '</a> ';
 									}
 									?>
 								</p>
@@ -360,7 +370,7 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 							<?php if ($normal_layout && $show_date !== 'false' && ($show_date !== 'badge' || !has_post_thumbnail())) { ?>
 								<div class="post-meta is-small op-8"><time datetime="<?php echo esc_attr(get_the_date('Y-m-d')); ?>"><?php echo esc_html(get_the_date('d/m/Y')); ?></time></div>
 							<?php } ?>
-							<<?php echo $title_tag; // phpcs:ignore WordPress.Security.EscapeOutput -- whitelisted above. ?> class="post-title <?php if (isset($defined_atts['title_size']) && $defined_atts['title_size'] !== '') echo 'has-custom-title-size '; ?>is-<?php echo esc_attr($title_size); ?> <?php echo esc_attr($title_style); ?>">
+							<<?php echo $title_tag; // phpcs:ignore WordPress.Security.EscapeOutput -- whitelisted above. ?> class="post-title heading-font is-<?php echo esc_attr($title_size ? $title_size : 'normal'); ?> <?php echo esc_attr($title_style); ?>">
 								<a href="<?php the_permalink() ?>" class="plain"><?php the_title(); ?></a>
 							</<?php echo $title_tag; // phpcs:ignore WordPress.Security.EscapeOutput ?>>
 							<?php if (!$normal_layout && ((!has_post_thumbnail() && $show_date !== 'false') || $show_date == 'text')) { ?><div class="post-meta is-small op-8"><?php echo esc_html(get_the_date('d/m/Y')); ?></div><?php } ?>

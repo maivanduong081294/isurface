@@ -42,6 +42,7 @@ function silver_mega_menu_shortcode($atts, $content = null, $tag = 'ux_mega_menu
     'visibility'    => '',
     'text'          => __('Danh mục sản phẩm', 'silver'),
     'icon'          => 'fa-solid fa-bars',
+    'icon_size'     => '',
     'trigger'       => 'hover', // hover / click (desktop; mobile always uses click)
     'panel_width'   => '1100px',
     'panel_align'   => 'left',
@@ -136,6 +137,11 @@ function silver_mega_menu_shortcode($atts, $content = null, $tag = 'ux_mega_menu
       'drawer_columns'    => array('selector' => '', 'property' => '--ux-mega-drawer-columns', 'important' => false),
       'drawer_icon_size'  => array('selector' => '', 'property' => '--ux-mega-drawer-icon-size', 'unit' => 'px', 'important' => false),
       'drawer_icon_color' => array('selector' => '', 'property' => '--ux-mega-drawer-icon-color', 'important' => false),
+      // Button icon size (button mode; the drawer icon has its own size).
+      'icon_size'         => array('selector' => '', 'important' => false, 'callback' => static function ($value) {
+        $css = silver_builder_css_value($value, 'px');
+        return $css !== '' ? '--ux-mega-trigger-icon-size: ' . $css : '';
+      }),
     ));
     ?>
   </div>
@@ -302,6 +308,15 @@ function silver_mega_menu_item_shortcode($atts, $content = null, $tag = 'ux_mega
     echo silver_responsive_style_tag($id, $atts, array( // phpcs:ignore WordPress.Security.EscapeOutput
       'columns' => array('selector' => '', 'property' => '--ux-mega-columns', 'important' => false),
     ));
+    // Icon size (per screen), in the tab and the drawer heading.
+    if ('icon' === $atts['icon_type'] && $atts['icon']) {
+      echo silver_responsive_style_tag($id, $raw_atts + array('icon_size' => ''), array( // phpcs:ignore WordPress.Security.EscapeOutput
+        'icon_size' => array('selector' => '.ux-mega-menu-tab-media > i, .ux-mega-menu-heading-media > i', 'important' => false, 'callback' => static function ($value) {
+          $css = silver_builder_css_value($value, 'px');
+          return $css !== '' ? 'font-size: ' . $css : '';
+        }),
+      ));
+    }
     ?>
   </div>
 <?php

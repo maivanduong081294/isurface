@@ -58,6 +58,7 @@ require_once __DIR__ . '/shortcodes/ux_stack.php';
 require_once __DIR__ . '/shortcodes/ux_container.php';
 require_once __DIR__ . '/shortcodes/ux_lottie.php';
 require_once __DIR__ . '/shortcodes/post_item.php';
+require_once __DIR__ . '/shortcodes/term_item.php';
 // Posts lists Silver CPTs and taxonomies, which register later on init (priority 20).
 if ( doing_action( 'init' ) ) {
 	add_action( 'init', static function () {

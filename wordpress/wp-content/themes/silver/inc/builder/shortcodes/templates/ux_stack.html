@@ -24,5 +24,6 @@
     #{{:: shortcode.$id }} .stack-inner {
       --stack-gap: {{ (shortcode.options.gap | silverCssValue) || 'initial' }};
     }
+    {{ shortcode.options | silverBoxShadow : shortcode.$id }}
   </style>
 </div>

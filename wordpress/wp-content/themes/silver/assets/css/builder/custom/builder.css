@@ -51,3 +51,34 @@
   outline: 2px solid #7cc9ff;
   outline-offset: 2px;
 }
+
+/* Presets of a css-value option (e.g. the theme gap): click to use. */
+.silver-builder-css-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.silver-builder-css-presets > button {
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid #4b535b;
+  border-radius: 4px;
+  background: #292f35;
+  color: #dce2e8;
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+
+.silver-builder-css-presets > button:hover,
+.silver-builder-css-presets > button.is-active {
+  border-color: #7cc9ff;
+  background: #414952;
+  color: #fff;
+}
+
+.silver-builder-css-presets > button:focus-visible {
+  outline: 2px solid #7cc9ff;
+  outline-offset: 2px;
+}

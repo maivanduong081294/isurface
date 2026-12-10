@@ -35,7 +35,7 @@ function ux_image($atts, $content = null)
 		'link_label'          => '',
 		'target'              => '_self',
 		'rel'                 => '',
-	), $atts));
+	) + silver_builder_box_shadow_atts(), $atts));
 
 	if (empty($image_id)) {
 		return '<div class="uxb-no-content uxb-image">Upload Image...</div>';
@@ -226,6 +226,8 @@ function ux_image($atts, $content = null)
 		if (! array_key_exists('padding', (array) $atts)) $atts['padding'] = '';
 		if (! array_key_exists('bg_color', (array) $atts)) $atts['bg_color'] = '';
 		echo ux_builder_element_style_tag($_id, $args, $atts);
+		// Box Shadow on the image, like Depth.
+		echo silver_builder_box_shadow_style($_id, $atts, '.img-inner');
 
 		// Responsive height (larger screens): ratio or fixed height.
 		echo silver_responsive_style_tag($_id, $atts, array(

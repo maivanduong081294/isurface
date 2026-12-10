@@ -1,5 +1,27 @@
 <?php
 
+/**
+ * Grid Height of every screen for silver_get_grid_height() (mobile-first):
+ * the base value is the mobile height, grid_height__md/__ml/__lg override it
+ * from their screen up, an empty one inherits from the smaller screen.
+ *
+ * @param array       $atts Shortcode attributes (raw or parsed).
+ * @param string|null $base Base height (parsed value with its default).
+ * @return array
+ */
+function silver_grid_height_screens( $atts, $base = null ) {
+  $atts = (array) $atts;
+  $get  = function ( $key ) use ( $atts ) {
+    return isset( $atts[ $key ] ) ? trim( (string) $atts[ $key ] ) : '';
+  };
+  return array(
+    'sm' => null !== $base ? trim( (string) $base ) : $get( 'grid_height' ),
+    'md' => $get( 'grid_height__md' ),
+    'ml' => $get( 'grid_height__ml' ),
+    'lg' => $get( 'grid_height__lg' ),
+  );
+}
+
 function silver_get_grid_height( $height, $id ) {
   // Mobile-first heights keyed by breakpoint. A plain value is a desktop height.
   if ( ! is_array( $height ) ) $height = array( 'lg' => $height );

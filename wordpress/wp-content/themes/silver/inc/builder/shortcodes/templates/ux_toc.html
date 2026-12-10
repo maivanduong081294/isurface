@@ -1,6 +1,7 @@
 <div class="ux-toc-layout ux-toc-builder {{ shortcode.options.class }} {{ shortcode.options.visibility }}">
     <div class="ux-toc-builder__label">{{ shortcode.options.title || 'Table of contents' }} &middot; {{ shortcode.options.levels }}</div>
     <div class="ux-toc-layout__content">
+        <p ng-if="!shortcode.children.length" class="ux-toc-builder__hint" style="margin: 0; padding: 12px 14px; border: 1px dashed rgba(0, 0, 0, .25); border-radius: 6px; font-size: 13px; opacity: .7;">Chưa bọc nội dung: mục lục lấy nội dung của trang hiện tại (nội dung bài, mô tả danh mục, trang kết hợp). Kéo element vào đây để dùng nội dung riêng.</p>
         <content></content>
     </div>
 </div>

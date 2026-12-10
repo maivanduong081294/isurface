@@ -38,6 +38,7 @@ add_ux_builder_shortcode( 'ux_menu', array(
 				'solid' => array( 'title' => __( 'Solid', 'silver' ) ),
 			),
 		),
+		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'advanced_options' => require __DIR__ . '/commons/advanced.php',
 	),
 ) );

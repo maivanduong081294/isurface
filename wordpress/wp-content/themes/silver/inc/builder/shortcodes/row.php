@@ -116,6 +116,8 @@ add_ux_builder_shortcode( 'row', array(
             'default' => '',
             'css_property' => 'row-gap',
             'placeholder' => '16px',
+            // Click to use the theme gap (Theme Options).
+            'presets' => array( array( 'value' => 'var(--fs-row-gap)', 'label' => '--fs-row-gap' ) ),
         ),
 
         'column_gap' => array(
@@ -125,6 +127,8 @@ add_ux_builder_shortcode( 'row', array(
             'default' => '',
             'css_property' => 'column-gap',
             'placeholder' => '16px',
+            // Click to use the theme gap (Theme Options).
+            'presets' => array( array( 'value' => 'var(--fs-column-gap)', 'label' => '--fs-column-gap' ) ),
         ),
 
         'col_style' => array(
@@ -271,6 +275,7 @@ add_ux_builder_shortcode( 'row', array(
         ),
 
        'font_options' => silver_ux_builder_font_size_group( 'row' ),
+       'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
        'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

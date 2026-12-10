@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/content-taxonomy-urls.php';
+require_once __DIR__ . '/content-taxonomy-combo.php';
 
 function silver_content_types_config() {
 	return (array) get_option( 'silver_content_types', array() ) + array(
@@ -131,6 +132,22 @@ function silver_register_content_types() {
 }
 add_action( 'init', 'silver_register_content_types', 20 );
 
+/**
+ * Rank Math caches its post type names (Helper::choices_post_types()) on the
+ * first call, which can run before these types exist (init 20/21): their tabs
+ * in Titles & Meta, General and Sitemap then show an icon without a name.
+ * Rebuild the list for the settings pages.
+ */
+foreach ( array( 'titles', 'general', 'sitemap' ) as $silver_rank_math_page ) {
+	add_filter( "rank_math/admin/options/{$silver_rank_math_page}_data", static function ( $data ) {
+		if ( isset( $data['choices'] ) && is_array( $data['choices'] ) && class_exists( '\RankMath\Helper' ) ) {
+			$data['choices']['postTypes'] = \RankMath\Helper::choices_post_types( true );
+		}
+		return $data;
+	} );
+}
+unset( $silver_rank_math_page );
+
 function silver_content_refresh_rewrites() {
 	if ( (int) get_option( 'silver_content_flat_rewrites' ) >= 2 ) {
 		return;
@@ -170,7 +187,7 @@ add_filter( 'request', 'silver_content_resolve_flat_request' );
 function silver_content_redirect_legacy_taxonomy() {
 	global $wp, $wp_rewrite;
 
-	if ( ! is_tax() ) {
+	if ( ! is_tax() || silver_content_combo_current() ) {
 		return;
 	}
 	$term = get_queried_object();
@@ -614,7 +631,7 @@ add_filter( 'ux_builder_can_save', static function ( $allowed, $data ) {
 function silver_content_layout_is_available( $layout ) {
 	return match ( $layout ) {
 		'builder' => function_exists( 'add_ux_builder_post_type' ),
-		'ux-block', 'ux-block-main' => post_type_exists( 'blocks' ) && shortcode_exists( 'block' ),
+		'ux-block', 'ux-block-main', 'term-block' => post_type_exists( 'blocks' ) && shortcode_exists( 'block' ),
 		default => true,
 	};
 }
@@ -658,8 +675,55 @@ function silver_content_layout_options( $is_post_type ) {
 			),
 			'single_layout' => array( __( 'Bố cục bài chi tiết', 'silver' ), $layouts + $block_layouts + $page_layouts ),
 		) + $fields;
+	} else {
+		// Taxonomies: each term can pick its own UX Block (term meta), the
+		// shared block of the taxonomy otherwise.
+		$fields['archive_layout'][1] = array_slice( $fields['archive_layout'][1], 0, -1, true )
+			+ array( 'term-block' => __( 'UX Block riêng từng mục (trong #main)', 'silver' ) )
+			+ $page_layouts;
 	}
 	return $fields;
+}
+
+/** Term meta: UX Block ID used as the layout of the term ("term-block"). */
+const SILVER_TERM_LAYOUT_BLOCK = 'silver_layout_block';
+
+/**
+ * UX Block laid out on a term page with the "term-block" layout: the block
+ * of the term, else the shared block of the taxonomy.
+ *
+ * @param WP_Term $term     Term.
+ * @param array   $settings Taxonomy settings.
+ * @return WP_Post|null
+ */
+function silver_content_term_layout_block( $term, $settings ) {
+	if ( ! $term instanceof WP_Term || ! silver_content_layout_is_available( 'term-block' ) ) {
+		return null;
+	}
+	$block_id = absint( get_term_meta( $term->term_id, SILVER_TERM_LAYOUT_BLOCK, true ) );
+	if ( $block_id ) {
+		$localized_id = function_exists( 'silver_get_block_id' ) ? (int) silver_get_block_id( $block_id ) : 0;
+		$block = get_post( $localized_id ?: $block_id );
+		if ( $block && 'blocks' === $block->post_type && 'publish' === $block->post_status && '' === $block->post_password && '' !== trim( $block->post_content ) ) {
+			return $block;
+		}
+	}
+	return silver_content_get_layout_block( $settings['archive_block'] ?? '' );
+}
+
+/**
+ * Whether a layout block lists the posts of the archive (the "Bài theo danh
+ * mục" element or a Posts element set to "Query hiện tại"); without one the
+ * paginated URLs only repeat the first page.
+ */
+function silver_content_block_lists_posts( $block ) {
+	if ( ! $block instanceof WP_Post ) {
+		return false;
+	}
+	if ( has_shortcode( $block->post_content, 'ux_content_taxonomy_posts' ) || has_shortcode( $block->post_content, 'ux_content_post_type_posts' ) ) {
+		return true;
+	}
+	return function_exists( 'silver_ux_posts_find_current' ) && null !== silver_ux_posts_find_current( $block->post_content );
 }
 
 function silver_content_get_layout_block( $path ) {
@@ -703,8 +767,11 @@ function silver_content_get_layout_page( $path ) {
 /**
  * UX Block or page used as the archive layout of a CPT or taxonomy.
  */
-function silver_content_archive_layout_post( $settings ) {
+function silver_content_archive_layout_post( $settings, $term = null ) {
 	$layout = $settings['archive_layout'] ?? '';
+	if ( 'term-block' === $layout ) {
+		return silver_content_term_layout_block( $term, $settings );
+	}
 	if ( in_array( $layout, array( 'ux-block', 'ux-block-main' ), true ) ) {
 		return silver_content_get_layout_block( $settings['archive_block'] ?? '' );
 	}
@@ -826,7 +893,7 @@ function silver_content_is_layout_post( $post ) {
 }
 
 function silver_content_use_layout_block( $layout, $path, $template_filter ) {
-	$block = silver_content_get_layout_block( $path );
+	$block = $path instanceof WP_Post ? $path : silver_content_get_layout_block( $path );
 	if ( ! $block ) {
 		return;
 	}
@@ -1067,7 +1134,7 @@ function silver_content_archive_block_query( $query ) {
 		$post_type = $query->get( 'post_type' );
 		$settings = is_string( $post_type ) ? ( $config['post_types'][ $post_type ] ?? array() ) : array();
 	}
-	$block = silver_content_archive_layout_post( $settings );
+	$block = silver_content_archive_layout_post( $settings, $query->is_tax() ? $query->get_queried_object() : null );
 	$atts = $block ? silver_ux_posts_find_current( $block->post_content ) : null;
 	if ( null !== $atts ) {
 		silver_ux_posts_apply_to_query( $query, $atts );
@@ -1118,6 +1185,21 @@ function silver_content_apply_layout() {
 		$page = silver_content_get_layout_page( $settings['archive_page'] ?? '' );
 		if ( $page ) {
 			silver_content_use_layout_page( $page );
+		}
+		unset( $settings['archive_layout'] );
+	} elseif ( 'term-block' === $layout && is_tax() ) {
+		$block = silver_content_term_layout_block( $object, $settings );
+		if ( $block ) {
+			// A block without the posts of the term: /page/2/... would repeat
+			// the first page.
+			if ( is_paged() && ! silver_content_block_lists_posts( $block ) ) {
+				$link = get_term_link( $object );
+				if ( ! is_wp_error( $link ) ) {
+					wp_safe_redirect( $link, 301 );
+					exit;
+				}
+			}
+			silver_content_use_layout_block( 'ux-block-main', $block, 'taxonomy_template' );
 		}
 		unset( $settings['archive_layout'] );
 	} elseif ( in_array( $layout, array( 'ux-block', 'ux-block-main' ), true ) ) {

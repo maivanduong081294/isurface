@@ -447,7 +447,9 @@ function silver_blog_promo_section() {
 	}
 	$style = $vars ? ' style="' . esc_attr( implode( ';', $vars ) ) . '"' : '';
 
-	echo '<section class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $style . '>' . $title . $products . '</section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcode output, escaped attributes.
+	// The background spans the page; the heading and the products sit in the
+	// container (page width), as the other bands of the theme.
+	echo '<section class="' . esc_attr( implode( ' ', $classes ) ) . '"' . $style . '><div class="container blog-promo-inner">' . $title . $products . '</div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcode output, escaped attributes.
 }
 add_action( 'silver_after_blog', 'silver_blog_promo_section', 5 );
 

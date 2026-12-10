@@ -43,6 +43,11 @@ $item_atts = array_merge(array(
 if ('vertical' === $style) {
 	$item_atts['image_width'] = '40';
 }
+// Card styles keep their large titles ("Use style default" in the Customizer);
+// the normal style has its own 16px title (silver.css).
+if ('normal' !== $style) {
+	$item_atts['title_size'] = 'large';
+}
 $item_options = require get_template_directory() . '/inc/helpers/blog-post-item-options.php';
 foreach ($item_options as $attribute => $field) {
 	$value = get_theme_mod('blog_item_' . $attribute, '');

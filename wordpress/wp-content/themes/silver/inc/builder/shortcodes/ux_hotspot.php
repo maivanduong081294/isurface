@@ -112,6 +112,7 @@ add_ux_builder_shortcode( 'ux_hotspot', array(
               'min' => '0',
       ),
       'position_options' => $position_options,
+      'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
       'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
 
   )

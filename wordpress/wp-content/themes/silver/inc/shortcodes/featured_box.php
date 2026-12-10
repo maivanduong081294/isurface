@@ -34,7 +34,7 @@ function featured_box($atts, $content = null)
 			'text_gap'     => '',
 			'title_tag'       => 'div',
 			'title_small_tag' => 'div',
-		), $atts)
+		) + silver_builder_box_shadow_atts(), $atts)
 	);
 
 	if ($visibility == 'hidden') return;
@@ -44,40 +44,28 @@ function featured_box($atts, $content = null)
 	// with a width (the color falls back to the stylesheet's).
 	$box_style = '';
 	$box_atts  = is_array($atts) ? array_filter($atts, 'strlen') : array();
-	$box_set   = static function ($name) use ($box_atts) {
-		return (bool) preg_grep('/^' . $name . '(__(?:sm|md|ml|lg))?$/', array_keys($box_atts));
-	};
-	// The slider default (0) prints nothing.
-	foreach (preg_grep('/^box_radius(__(?:sm|md|ml|lg))?$/', array_keys($box_atts)) as $key) {
-		if ('box_radius' === $key && '0' === (string) $box_atts[$key]) unset($box_atts[$key]);
-	}
-	if ($box_set('box_bg') || $box_set('box_padding') || $box_set('box_border') || $box_set('box_radius')) {
+	if (preg_grep('/^box_(bg|padding|border|radius)(__(?:sm|md|ml|lg))?$/', array_keys($box_atts))) {
 		if (! $_id) {
 			$_id = 'featured-box-' . wp_rand();
 		}
-		$box_rules = array(
-			'box_bg'      => array('selector' => '', 'property' => 'background-color'),
-			'box_padding' => array('selector' => '', 'property' => 'padding'),
-			'box_radius' => array('selector' => '', 'property' => 'border-radius', 'unit' => 'px', 'css_value' => true),
-		);
-		if ($box_set('box_border')) {
-			$box_rules += array(
-				'box_border'       => array('selector' => '', 'property' => 'border-width'),
-				'box_border_style' => array('selector' => '', 'property' => 'border-style'),
-				'box_border_color' => array('selector' => '', 'property' => 'border-color'),
-			);
-			// Solid is the option default, which UX Builder does not save.
-			if (empty($box_atts['box_border_style'])) $box_atts['box_border_style'] = 'solid';
-			foreach (preg_grep('/^box_border_style(__(?:sm|md|ml|lg))?$/', array_keys($box_atts)) as $key) {
-				if (! in_array($box_atts[$key], array('solid', 'dashed', 'dotted', 'double'), true)) unset($box_atts[$key]);
-			}
+		// Border without a color: the theme control border (.icon-box in silver.css).
+		$box_style = silver_builder_box_style($_id, $box_atts);
+	}
+	// Text padding (.icon-box-text), per screen.
+	$text_atts = is_array($atts) ? array_filter($atts, 'strlen') : array();
+	if (preg_grep('/^text_padding(__(?:sm|md|ml|lg))?$/', array_keys($text_atts))) {
+		if (! $_id) {
+			$_id = 'featured-box-' . wp_rand();
 		}
-		// The style helper skips a rule without its base key (a value set
-		// only for a larger screen).
-		// A border set only for a larger screen: width 0 below it, else the solid style would draw a medium (3px) border there.
-		if (isset($box_rules['box_border']) && ! isset($box_atts['box_border'])) $box_atts['box_border'] = '0';
-		$box_atts += array_fill_keys(array_keys($box_rules), '');
-		$box_style = ux_builder_element_style_tag($_id, $box_rules, $box_atts);
+		$box_style .= ux_builder_element_style_tag($_id, array(
+			'text_padding' => array('selector' => '> .icon-box-text', 'property' => 'padding'),
+		), $text_atts + array('text_padding' => ''));
+	}
+	if (silver_builder_has_box_shadow($atts)) {
+		if (! $_id) {
+			$_id = 'featured-box-' . wp_rand();
+		}
+		$box_style .= silver_builder_box_shadow_style($_id, $atts);
 	}
 
 	$classes     = array('featured-box');

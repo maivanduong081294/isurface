@@ -210,12 +210,44 @@ add_ux_builder_shortcode('title', array(
 
 		),
 
-		'icon'             => array(
-
-			'type'    => 'icon',
-
-			'heading' => 'Icon',
-
+		'icon_options'     => array(
+			'type'    => 'group',
+			'heading' => __('Icon', 'silver'),
+			'options' => array(
+				'icon'      => array(
+					'type'    => 'icon',
+					'heading' => 'Icon',
+				),
+				'icon_pos'  => array(
+					'type'       => 'select',
+					'heading'    => __('Position', 'silver'),
+					'default'    => '',
+					'conditions' => 'icon',
+					'options'    => array(
+						''      => 'Left',
+						'right' => 'Right',
+					),
+				),
+				// Per screen: a number is px, or a unit / CSS value (1.2em, clamp()...).
+				'icon_color' => silver_ux_builder_icon_color_option(),
+				'icon_size' => array(
+					'type'        => 'textfield',
+					'heading'     => __('Size', 'silver'),
+					'responsive'  => true,
+					'default'     => '',
+					'placeholder' => '1em, 20px',
+					'conditions'  => 'icon',
+				),
+				// Space between the icon and the title text, per screen.
+				'icon_gap'  => array(
+					'type'        => 'textfield',
+					'heading'     => __('Gap', 'silver'),
+					'responsive'  => true,
+					'default'     => '',
+					'placeholder' => '0.5em',
+					'conditions'  => 'icon',
+				),
+			),
 		),
 
 		'width'            => array(

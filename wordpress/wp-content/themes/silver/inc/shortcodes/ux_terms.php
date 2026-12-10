@@ -128,7 +128,7 @@ function silver_terms_thumbnail($term, $meta_key, $size)
 function silver_terms_shortcode($atts, $content = null, $tag = 'ux_terms')
 {
   $raw_atts = (array) $atts;
-  $atts     = ux_builder_shortcode_atts(array(
+  $atts     = ux_builder_shortcode_atts(silver_builder_box_shadow_atts() + array(
     '_id'        => 'ux-terms-' . wp_rand(),
     'class'      => '',
     'visibility' => '',
@@ -225,8 +225,10 @@ function silver_terms_shortcode($atts, $content = null, $tag = 'ux_terms')
 
   ob_start();
 
-  if ($grid) silver_get_grid_height($atts['grid_height'], $atts['_id']);
+  if ($grid) silver_get_grid_height(silver_grid_height_screens($atts), $atts['_id']);
 
+  // Box Shadow of each item (get_silver_repeater_start()).
+  $repeater['shadow_atts'] = $atts;
   get_silver_repeater_start($repeater);
 
   foreach ($terms as $index => $term) {

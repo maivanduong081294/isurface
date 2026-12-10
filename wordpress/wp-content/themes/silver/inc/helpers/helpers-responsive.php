@@ -80,6 +80,38 @@ function silver_responsive_has_overrides($atts, $name)
  * @param array  $rules Rules, see above.
  * @return string
  */
+/**
+ * Whether a color option holds a CSS gradient (color options with
+ * 'gradient' => true in UX Builder, see assets/js/builder/custom/theme-colors.js).
+ * Only plain gradient syntax: functions, colors, numbers, units, var().
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function silver_css_is_gradient($value)
+{
+	if (! is_string($value)) return false;
+	$value = trim($value);
+	return (bool) preg_match('/^(repeating-)?(linear|radial|conic)-gradient\(/i', $value)
+		&& (bool) preg_match('/^[a-z0-9#%.,()\s\-]+$/i', $value);
+}
+
+/**
+ * Declarations of a background-color value: a gradient goes to
+ * background-image (a background-color can not hold one); a color of an option
+ * that holds a gradient on another screen also removes that gradient.
+ *
+ * @param string $value        Color or gradient.
+ * @param bool   $has_gradient Whether the option holds a gradient on a screen.
+ * @return array
+ */
+function silver_css_background_declarations($value, $has_gradient = false)
+{
+	if (silver_css_is_gradient($value)) return array('background-image: ' . trim($value));
+	if ($has_gradient) return array('background-color: ' . $value, 'background-image: none');
+	return array('background-color: ' . $value);
+}
+
 function silver_responsive_style_tag($id, $atts, $rules)
 {
 	if (! $id || empty($atts)) return '';
@@ -97,6 +129,7 @@ function silver_responsive_style_tag($id, $atts, $rules)
 			? (array) $rule['values']
 			: silver_responsive_values($atts, $name, isset($rule['default']) ? $rule['default'] : null);
 		$previous  = null;
+		$has_gradient = ! empty($rule['property']) && count(array_filter($values, 'silver_css_is_gradient')) > 0;
 
 		ksort($values);
 		foreach ($values as $index => $value) {
@@ -117,7 +150,11 @@ function silver_responsive_style_tag($id, $atts, $rules)
 			} elseif (! empty($rule['property'])) {
 				if (isset($rule['unit']) && is_numeric($value)) $value = floatval($value) . $rule['unit'];
 				foreach (array_map('trim', explode(',', $rule['property'])) as $property) {
-					if ($property !== '') $declarations[] = $property . ': ' . $value;
+					if ($property === 'background-color') {
+						$declarations = array_merge($declarations, silver_css_background_declarations($value, $has_gradient));
+					} elseif ($property !== '') {
+						$declarations[] = $property . ': ' . $value;
+					}
 				}
 			}
 

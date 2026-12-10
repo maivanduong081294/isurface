@@ -319,7 +319,9 @@
 		});
 	}
 
-	function generate(button, status) {
+	// button: the "Generate" button (disabled while it runs), or null; quiet:
+	// no log of the pages (background run on another wp-admin page).
+	function generate(button, status, quiet) {
 		// Sets of critical CSS (page-12, single-post, tax-category...: see
 		// silver_critical_sample_urls()), each handle => rule id => rule.
 		var sets = {};
@@ -348,19 +350,20 @@
 		var done = 0;
 		var failed = [];
 		var started = Date.now();
-		button.disabled = true;
+		if (button) button.disabled = true;
 
 		// Log: one line per page and screen, "…" while read, then ✓ / ✗.
-		var log = document.getElementById('silver-critical-log');
-		if (!log) {
+		var log = quiet ? null : document.getElementById('silver-critical-log');
+		if (!log && !quiet) {
 			log = document.createElement('ol');
 			log.id = 'silver-critical-log';
 			log.style.cssText = 'margin:8px 0 0;padding:8px 12px 8px 36px;max-height:280px;overflow:auto;background:#f6f7f7;border:1px solid #dcdcde;font:12px/1.8 Consolas,Monaco,monospace;color:#3c434a;';
 			status.parentNode.insertBefore(log, status.nextSibling);
 		}
-		log.innerHTML = '';
+		if (log) log.innerHTML = '';
 
 		function logLine(job, index) {
+			if (!log) return null;
 			var line = document.createElement('li');
 			line.textContent = '[' + index + '/' + jobs.length + '] ' + job.url + ' (' + job.viewport.name + ' ' + job.viewport.width + 'px) …';
 			log.appendChild(line);
@@ -369,6 +372,7 @@
 		}
 
 		function logResult(line, job, index, ok, detail) {
+			if (!line) return;
 			line.textContent = '[' + index + '/' + jobs.length + '] ' + (ok ? '✓ ' : '✗ ') + job.url
 				+ ' (' + job.viewport.name + ' ' + job.viewport.width + 'px) — ' + detail;
 			line.style.color = ok ? '#008a20' : '#b32d2e';
@@ -470,10 +474,13 @@
 			var seconds = Math.round((Date.now() - started) / 1000);
 			status.innerHTML = data.status + ' (' + seconds + ' s)'
 				+ (failed.length ? '<br><span style="color:#996800">Pages not read: ' + failed.join(', ') + '</span>' : '');
+			return true;
 		}).catch(function (error) {
 			status.textContent = 'Error: ' + error.message;
-		}).then(function () {
-			button.disabled = false;
+			return false;
+		}).then(function (ok) {
+			if (button) button.disabled = false;
+			return ok;
 		});
 	}
 
@@ -483,4 +490,45 @@
 		event.preventDefault();
 		generate(button, document.getElementById('silver-critical-status'));
 	});
+
+	// "Regenerate automatically": the theme CSS changed since the critical CSS
+	// was generated (silverCritical.auto, see silver_critical_auto_due()). On
+	// the options page the button runs; on another wp-admin page a small box
+	// at the bottom right shows the progress.
+	function autoRun() {
+		var button = document.getElementById('silver-critical-generate');
+		var status = document.getElementById('silver-critical-status');
+		if (button && status) {
+			generate(button, status);
+			return;
+		}
+		var box = document.createElement('div');
+		box.id = 'silver-critical-auto';
+		box.setAttribute('role', 'status');
+		box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;max-width:360px;padding:10px 14px;background:#fff;border-left:4px solid #72aee6;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:12px;line-height:1.5;color:#1d2327;';
+		var title = document.createElement('strong');
+		title.textContent = 'Critical CSS (auto)';
+		status = document.createElement('div');
+		status.textContent = 'Starting…';
+		box.appendChild(title);
+		box.appendChild(status);
+		document.body.appendChild(box);
+		generate(null, status, true).then(function (ok) {
+			box.style.borderLeftColor = ok ? '#00a32a' : '#d63638';
+			if (ok) {
+				status.textContent = 'Generated again.';
+				setTimeout(function () {
+					box.remove();
+				}, 8000);
+			}
+		});
+	}
+
+	if (config.auto) {
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', autoRun);
+		} else {
+			autoRun();
+		}
+	}
 })();

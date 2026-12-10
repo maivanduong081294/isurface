@@ -1,7 +1,8 @@
 <?php
 /**
- * Element "Table of Contents": wraps content and lists its headings.
- * Render: inc/shortcodes/ux_toc.php.
+ * Element "Table of Contents": wraps content and lists its headings. Empty,
+ * it lists the content of the current page (post content, term description,
+ * combined page). Render: inc/shortcodes/ux_toc.php.
  */
 
 add_ux_builder_shortcode( 'ux_toc', array(
@@ -16,6 +17,10 @@ add_ux_builder_shortcode( 'ux_toc', array(
 		array(
 			'name'    => __( 'Default' ),
 			'content' => '[ux_toc][ux_text]<h2>Heading 1</h2><p>Lorem ipsum dolor sit amet, consectetuer adipiscing elit.</p><h2>Heading 2</h2><p>Lorem ipsum dolor sit amet, consectetuer adipiscing elit.</p><h3>Sub heading</h3><p>Lorem ipsum dolor sit amet, consectetuer adipiscing elit.</p>[/ux_text][/ux_toc]',
+		),
+		array(
+			'name'    => __( 'Nội dung trang hiện tại', 'silver' ),
+			'content' => '[ux_toc][/ux_toc]',
 		),
 	),
 	'options'   => array(

@@ -27,7 +27,7 @@ function ux_row($atts, $content = null)
     'padding__md' => null,
     'col_bg' => '',
     'col_bg_radius' => ''
-  ), $atts));
+  ) + silver_builder_box_shadow_atts(), $atts));
 
   // Stop if visibility is hidden
   if ($visibility == 'hidden') return;
@@ -93,7 +93,9 @@ function ux_row($atts, $content = null)
 
   $classes =  implode(" ", $classes);
 
-  return '<div class="' . esc_attr($classes) . '" ' . $custom_width . ' id="' . esc_attr($_id) . '">' . do_shortcode($content) . ux_builder_element_style_tag($_id, $args, $atts) . silver_row_responsive_style($_id, $atts) . '</div>';
+  return '<div class="' . esc_attr($classes) . '" ' . $custom_width . ' id="' . esc_attr($_id) . '">' . do_shortcode($content) . ux_builder_element_style_tag($_id, $args, $atts) . silver_row_responsive_style($_id, $atts)
+    // Box Shadow: each column, like Depth (hover: the column hovered).
+    . silver_builder_box_shadow_style($_id, $atts, '> .col > .col-inner', '> .col > .col-inner:hover') . '</div>';
 }
 
 /**
@@ -211,7 +213,7 @@ function ux_col($atts, $content = null)
     'border_radius' => '',
     'border_color'  => '',
     'border_hover'  => '',
-  ), $atts));
+  ) + silver_builder_box_shadow_atts(), $atts));
 
   // Hide if visibility is hidden
   if ($visibility == 'hidden') return;
@@ -316,6 +318,7 @@ function ux_col($atts, $content = null)
     </div>
     <?php if ($sticky) silver_sticky_column_close(); ?>
     <?php echo ux_builder_element_style_tag($_id, $args, $atts); ?>
+    <?php echo silver_builder_box_shadow_style($_id, $atts, $col_inner); ?>
     <?php
     // Responsive text align / text color / background (larger screens).
     echo silver_responsive_style_tag($_id, $atts, array_merge(

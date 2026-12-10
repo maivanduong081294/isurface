@@ -180,6 +180,11 @@ class ArrayToString extends Transformer {
       $default_value = $option->get_data( 'default' );
       $save_when_default = $option->get_data( 'save_when_default' );
       $org_name = $option->get_data( '$org_name' );
+      // Options with 'encode' => 'base64' (e.g. Custom CSS): quotes and
+      // brackets of the value can not break the shortcode.
+      if ( 'base64' === $option->get_data( 'encode' ) && function_exists( 'silver_custom_css_encode' ) ) {
+        $value = silver_custom_css_encode( $value );
+      }
       // Save param if not empty and not equals the default value.
       if ( strval( $value ) != '' && ( $value != $default_value || $save_when_default == true ) ) {
         $string .= ' ' . $org_name . '="' . $value . '"';

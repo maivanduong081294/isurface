@@ -70,6 +70,7 @@ require get_template_directory() . '/inc/functions/function-presets.php';
  */
 require get_template_directory() . '/inc/helpers/helpers-frontend.php';
 require get_template_directory() . '/inc/helpers/helpers-shortcode.php';
+require get_template_directory() . '/inc/helpers/helpers-custom-css.php';
 require get_template_directory() . '/inc/helpers/helpers-markup.php';
 require get_template_directory() . '/inc/helpers/helpers-grid.php';
 require get_template_directory() . '/inc/helpers/helpers-responsive.php';
@@ -155,6 +156,7 @@ require get_template_directory() . '/inc/shortcodes/ux_text.php';
 require get_template_directory() . '/inc/shortcodes/ux_lottie.php';
 
 require get_template_directory() . '/inc/shortcodes/post_item.php';
+require get_template_directory() . '/inc/shortcodes/term_item.php';
 require get_template_directory() . '/inc/shortcodes/ux_posts.php';
 require get_template_directory() . '/inc/shortcodes/ux_mega_menu.php';
 require get_template_directory() . '/inc/shortcodes/ux_shortcode.php';

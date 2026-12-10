@@ -49,7 +49,8 @@ function silver_builder_option_layout_map() {
 			'content' => array( 'title', 'title_tag', 'title_small', 'title_small_tag', 'icon_type', 'img', 'inline_svg', 'icon', 'tooltip' ),
 			'layout'  => array( 'pos', 'box_align', 'img_width', 'icon_ratio', 'icon_gap', 'icon_padding', 'text_gap', 'margin' ),
 			'font'    => array( 'font_size' ),
-			'style'   => array( 'title_color', 'title_small_color', 'icon_color', 'icon_bg', 'icon_border', 'icon_radius', '@box_options' ),
+			// The Box group (Hộp) stays whole, like on the Image Box.
+			'style'   => array( 'title_color', 'title_small_color', 'icon_color', 'icon_bg', 'icon_border', 'icon_radius' ),
 		),
 		'row'          => array(
 			'content' => array( 'label' ),
@@ -87,7 +88,65 @@ function silver_builder_added_text_colors() {
 		'search'       => array( 'text_color' => __( 'Màu chữ ô tìm kiếm', 'silver' ) ),
 		'map'          => array( 'content_color' => __( 'Màu chữ khung nội dung', 'silver' ) ),
 		'row'          => array( 'col_color' => __( 'Màu chữ cột', 'silver' ) ),
+	) + array_fill_keys( array_keys( silver_builder_legacy_text_schemes() ), array( 'font_color' => __( 'Màu chữ', 'silver' ) ) );
+}
+
+/**
+ * Elements whose Light / Dark text option gives way to a color (Màu chữ,
+ * font_color): tag => array( option key, default ). The old option is only
+ * shown while a value other than its default is set (blocks made before keep
+ * their class "dark" / "light").
+ *
+ * @return array
+ */
+function silver_builder_legacy_text_schemes() {
+	$box = array( 'text_color', 'light' );
+	return array(
+		'section'               => array( 'dark', 'false' ),
+		'col'                   => array( 'color', 'dark' ),
+		'text_box'              => array( 'text_color', 'light' ),
+		'message_box'           => array( 'text_color', 'dark' ),
+		'page_header'           => array( 'text_color', 'light' ),
+		'ux_price_table'        => array( 'color', 'light' ),
+		'ux_countdown'          => array( 'color', 'dark' ),
+		// Box styles (text of the items of the grids).
+		'blog_posts'            => $box,
+		'team_member'           => $box,
+		'ux_gallery'            => $box,
+		'ux_image_box'          => $box,
+		'ux_pages'              => $box,
+		'ux_portfolio'          => $box,
+		'ux_products'           => $box,
+		'ux_product_categories' => $box,
+		'ux_posts'              => $box, // Without a template (Blog posts layout).
 	);
+}
+
+/**
+ * Hides the old Light / Dark option (in groups too) unless it holds a value
+ * other than its default; its heading says it is the old one.
+ *
+ * @param array  $options Options.
+ * @param string $key     Option key.
+ * @param string $default Default value.
+ * @return array
+ */
+function silver_builder_hide_legacy_scheme( $options, $key, $default ) {
+	foreach ( $options as $name => $option ) {
+		if ( 'group' === ( $option['type'] ?? '' ) && ! empty( $option['options'] ) ) {
+			$options[ $name ]['options'] = silver_builder_hide_legacy_scheme( $option['options'], $key, $default );
+		} elseif ( $name === $key && 'radio-buttons' === ( $option['type'] ?? '' ) ) {
+			$condition = $key . ' !== "' . $default . '"';
+			$current   = empty( $option['conditions'] ) ? '' : (string) $option['conditions'];
+			if ( '' !== $current ) {
+				// Brackets only when needed (|| in the condition).
+				$condition = ( false !== strpos( $current, '||' ) ? '(' . $current . ')' : $current ) . ' && ' . $condition;
+			}
+			$options[ $name ]['conditions'] = $condition;
+			$options[ $name ]['heading']    = ( is_string( $option['heading'] ?? null ) ? $option['heading'] : 'Color' ) . ' (cũ, dùng Màu chữ)';
+		}
+	}
+	return $options;
 }
 
 /**
@@ -113,6 +172,14 @@ function silver_builder_responsive_colors( $data, $tag ) {
 			'position'   => 'bottom right',
 			'helpers'    => require __DIR__ . '/shortcodes/helpers/colors-text.php',
 		);
+		// Posts: the box text only exists without a UX Block template.
+		if ( 'ux_posts' === $tag ) {
+			$data['options'][ $key ]['conditions'] = '!template';
+		}
+	}
+	$legacy = silver_builder_legacy_text_schemes()[ $tag ] ?? null;
+	if ( $legacy ) {
+		$data['options'] = silver_builder_hide_legacy_scheme( $data['options'], $legacy[0], $legacy[1] );
 	}
 	// Colors the element already prints per screen, without the option saying so.
 	$native = array(

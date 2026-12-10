@@ -78,6 +78,18 @@ function ux_image_box( $atts, $content = null ) {
 	}
 	$image_height = silver_responsive_base( $atts, 'image_height' ) ?: $image_height;
 	list( $_id, $responsive_style ) = silver_responsive_single_box( $_id, $atts, 'image-box-' );
+	// Box (.box): background, padding, border and rounded corners, per screen,
+	// like the Icon Box. Border without a color: the theme control border.
+	$box_atts = is_array( $atts ) ? array_filter( $atts, 'strlen' ) : array();
+	if ( preg_grep( '/^box_(bg|padding|border|radius)(__(?:sm|md|ml|lg))?$/', array_keys( $box_atts ) ) ) {
+		if ( ! $_id ) $_id = 'image-box-' . wp_rand();
+		// Rounded corners clip the image too.
+		$responsive_style .= silver_builder_box_style( $_id, $box_atts, 'var(--sv-control-border, #ececec)', true );
+	}
+	if ( silver_builder_has_box_shadow( $atts ) ) {
+		if ( ! $_id ) $_id = 'image-box-' . wp_rand();
+		$responsive_style .= silver_builder_box_shadow_style( $_id, $atts );
+	}
 
 	// Image padding (top / right / bottom / left) and background, per screen.
 	if ( ! array_key_exists( 'image_padding', $atts ) ) $atts['image_padding'] = '';
@@ -102,7 +114,7 @@ function ux_image_box( $atts, $content = null ) {
 
 	// Layouts where the text sits outside the image: a flex box (silver.css
 	// .image-box-flex, a column, a row for Vertical from 550px) and the
-	// Image–Text Gap is its gap. Empty = the row gap (in the CSS).
+	// Image–Text Gap is its gap. Empty = the theme row gap (--fs-row-gap, in the CSS).
 	if ( ! in_array( $style, array( 'none', 'overlay', 'shade', 'badge', 'label', 'push' ), true ) ) {
 		$classes_box[] = 'image-box-flex';
 		$gap_values = array_map( static function ( $value ) {

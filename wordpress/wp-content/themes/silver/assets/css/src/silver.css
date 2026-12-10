@@ -24,9 +24,9 @@ p:last-child {
   min-height: 1px;
   z-index: 1;
   /* Default gaps: the shortcode only prints Row gap / Column gap when set. */
-  row-gap: var(--row-gap, var(--fs-row-gap));
-  column-gap: var(--column-gap, var(--fs-column-gap));
-  --ux-gap-column: var(--column-gap, var(--fs-column-gap));
+  row-gap: var(--fs-row-gap);
+  column-gap: var(--fs-column-gap);
+  --ux-gap-column: var(--fs-column-gap);
 }
 .ux-container > .ux-container-effect {
   position: absolute;
@@ -1441,17 +1441,17 @@ body.framed header {
   overflow: hidden;
   row-gap: 0;
 }
-.row-dashed .col,
-.row-solid .col {
+.row-dashed>.col,.row-dashed>.swiper-viewport>.swiper-slider>.col,
+.row-solid>.col,.row-solid>.swiper-viewport>.swiper-slider>.col {
   padding: 0;
   position: relative;
 }
-.row-dashed .col-inner,
-.row-solid .col-inner {
+.row-dashed>.col>.col-inner,.row-dashed>.swiper-viewport>.swiper-slider>.col>.col-inner,
+.row-solid>.col>.col-inner,.row-solid>.swiper-viewport>.swiper-slider>.col>.col-inner {
   padding: calc(var(--column-gap) / 2);
 }
-.row-dashed .col:before,
-.row-solid .col:before {
+.row-dashed>.col:before,.row-dashed>.swiper-viewport>.swiper-slider>.col:before,
+.row-solid>.col:before,.row-solid>.swiper-viewport>.swiper-slider>.col:before {
   border-left: 1px dashed #ddd;
   content: " ";
   height: 100%;
@@ -1459,8 +1459,8 @@ body.framed header {
   position: absolute;
   top: 0;
 }
-.row-dashed .col:after,
-.row-solid .col:after {
+.row-dashed>.col:after,.row-dashed>.swiper-viewport>.swiper-slider>.col:after,
+.row-solid>.col:after,.row-solid>.swiper-viewport>.swiper-slider>.col:after {
   border-bottom: 1px dashed #ddd;
   bottom: -1px;
   content: " ";
@@ -1470,16 +1470,16 @@ body.framed header {
   top: auto;
   width: 100%;
 }
-.row-solid .col:before {
+.row-solid>.col:before,.row-solid>.swiper-viewport>.swiper-slider>.col:before {
   border-left-style: solid;
 }
-.row-solid .col:after {
+.row-solid>.col:after,.row-solid>.swiper-viewport>.swiper-slider>.col:after {
   border-bottom-style: solid;
 }
-.dark .row-dashed .col:after,
-.dark .row-dashed .col:before,
-.dark .row-solid .col:after,
-.dark .row-solid .col:before {
+.dark .row-dashed>.col:after,.dark .row-dashed>.swiper-viewport>.swiper-slider>.col:after,
+.dark .row-dashed>.col:before,.dark .row-dashed>.swiper-viewport>.swiper-slider>.col:before,
+.dark .row-solid>.col:after,.dark .row-solid>.swiper-viewport>.swiper-slider>.col:after,
+.dark .row-solid>.col:before,.dark .row-solid>.swiper-viewport>.swiper-slider>.col:before {
   border-color: hsla(0, 0%, 100%, 0.2);
 }
 .block-html-after-header .row {
@@ -2022,7 +2022,7 @@ li.hide-title > a {
   border-radius: 999px;
   color: var(--sv-heading, #0f172a);
   display: flex;
-  font-weight: 600;
+  font-weight: 700;
   height: 2.25em;
   justify-content: center;
   line-height: 1;
@@ -2089,7 +2089,7 @@ li.hide-title > a {
   border-radius: 999px;
   box-shadow: 0 8px 16px -8px var(--fs-color-primary);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 44px;
   margin: 0;
@@ -2438,6 +2438,16 @@ li.hide-title > a {
 .tabbed-content .tab-panels {
   width: 100%;
 }
+/* Icon and title of a tab (Tab Panel > Icon): one gap between them, set by
+   Tabs > Icon gap (--tabs-icon-gap), instead of the margins of the menu
+   icons (.nav > li > a > i + span...), which added up on a left icon. */
+.tabbed-content > .nav > li > a {
+  column-gap: var(--tabs-icon-gap, 5px);
+}
+.tabbed-content > .nav > li > a > :is(i, span) {
+  margin-left: 0;
+  margin-right: 0;
+}
 .tab-panels {
   padding-top: 1em;
 }
@@ -2749,7 +2759,7 @@ li.hide-title > a {
   display: flex;
   flex-direction: row;
   font-size: 0.9em;
-  font-weight: 600;
+  font-weight: 700;
   height: 50px;
   justify-content: space-between;
   padding: 12px 15px;
@@ -2947,12 +2957,6 @@ li.hide-title > a {
   height: 100%;
   max-height: 100%;
   position: relative;
-}
-@media (max-width: 549px) {
-  .banner-layers {
-    -webkit-overflow-scrolling: touch;
-    overflow: auto;
-  }
 }
 .banner-layers > * {
   position: absolute !important;
@@ -3205,7 +3209,7 @@ li.hide-title > a {
 .image-box-flex {
   display: flex;
   flex-direction: column;
-  gap: var(--row-gap, var(--fs-row-gap, 0px));
+  gap: var(--fs-row-gap, 0px);
 }
 .image-box-flex > .box-image,
 .image-box-flex > .box-text {
@@ -4018,9 +4022,6 @@ input.wpcf7-not-valid {
   height: 100%;
   transition: all 0.3s;
   width: 100%;
-}
-.icon-box-img svg path {
-  fill: currentColor;
 }
 .icon-box:hover .has-icon-bg i,
 .icon-box:hover .has-icon-bg svg,
@@ -6534,7 +6535,7 @@ th {
 }
 span.widget-title {
   font-size: 1em;
-  font-weight: 600;
+  font-weight: 700;
 }
 .is-normal {
   font-weight: 400;
@@ -6612,7 +6613,6 @@ span.widget-title {
 .box-text h5,
 .box-text h6,
 .box-text .header-title {
-  line-height: 1.3;
   margin-bottom: 0.1em;
   margin-top: 0.1em;
 }
@@ -6685,9 +6685,6 @@ span.widget-title {
 }
 [data-line-height="xl"] {
   line-height: 1.6 !important;
-}
-.nav > li > a {
-  font-size: 0.8em;
 }
 .nav > li.html {
   font-size: 0.85em;
@@ -9431,6 +9428,14 @@ a.hotspot:hover {
 .hover-dark:hover p {
   color: #fff;
 }
+/* Màu chữ (font_color) of Section, Col, Text box, Message box, Page header,
+   Price table, Countdown, and of the item text of the grids (box styles): the
+   element gets the color, its headings, paragraphs, lists... inherit it, so
+   an inner element with its own color wins. */
+.has-silver-text :is(h1, h2, h3, h4, h5, h6, p, li, td, th, label, blockquote, .heading-font),
+.has-silver-box-text .box-text :is(h1, h2, h3, h4, h5, h6, p, li, td, th, label, blockquote, .heading-font, a:not(.button)) {
+  color: inherit;
+}
 .dark .product-footer .woocommerce-tabs,
 .dark .product-section,
 .dark .stars a + a {
@@ -10819,10 +10824,18 @@ html {
 }
 .section-title i {
   margin-right: 0.5em;
-  opacity: 0.6;
 }
 .section-title i.icon-angle-right {
   margin-left: 10px;
+  margin-right: 0;
+}
+/* [title icon=""]: Icon > Gap (--title-icon-gap), Position right. */
+.section-title .section-title-main > i {
+  margin-left: 0;
+  margin-right: var(--title-icon-gap, 0.5em);
+}
+.section-title.has-icon-right .section-title-main > i {
+  margin-left: var(--title-icon-gap, 0.5em);
   margin-right: 0;
 }
 .section-title span {
@@ -11294,7 +11307,6 @@ html {
   margin-right: auto;
 }
 .social-icons {
-  color: #999;
   display: inline-block;
   font-size: 0.85em;
   vertical-align: middle;
@@ -11311,10 +11323,6 @@ html {
 }
 .social-icons i {
   min-width: 1em;
-}
-.dark .social-icons,
-.nav-dark .social-icons {
-  color: #fff;
 }
 .dark .social-icons .button.is-outline,
 .nav-dark .social-icons .button.is-outline {
@@ -11819,7 +11827,7 @@ ul.product-card-attrs--plain {
 /* The selling price: heavy and tight, like the reference card. */
 .box-card .price > .woocommerce-Price-amount,
 .box-card .price ins .woocommerce-Price-amount {
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 :where(.box-card) .price > .woocommerce-Price-amount,
@@ -12218,12 +12226,6 @@ body.mobile-menu-disabled
   font-weight: inherit;
   text-transform: inherit;
 }
-.ux-wp-menu-vertical .nav-vertical {
-  color: rgba(74, 74, 74, 0.85);
-}
-.dark .ux-wp-menu-vertical .nav-vertical {
-  color: hsla(0, 0%, 100%, 0.8);
-}
 .ux-wp-menu-vertical .nav-vertical > li > a {
   font-weight: 400;
 }
@@ -12268,10 +12270,36 @@ body.mobile-menu-disabled
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
-  pointer-events: none;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+.box-blog-post.blog-post-normal .blog-post-category:hover {
+  background: var(--fs-color-primary);
+  color: #fff;
+}
+/* Category links of the box text (text and label): the color of the label. */
+.box-blog-post .box-text .cat-label a {
+  color: inherit;
+  transition:
+    color 0.3s,
+    opacity 0.3s;
+}
+.box-blog-post .box-text .cat-label:not(.tag-label) a:hover {
+  color: var(--fs-color-primary);
+}
+.box-blog-post .box-text .cat-label.tag-label a:hover {
+  text-decoration: underline;
 }
 .box-blog-post.blog-post-normal > .box-text {
   padding: 0;
+}
+/* Blog posts: text size M (default) takes the font size of the element
+   around (no 0.9em / 85% of .box-text); title size Normal the size of the
+   box text (whatever its tag, h2 included). */
+.box-blog-post .box-text.is-medium,
+.box-blog-post .post-title.is-normal {
+  font-size: inherit;
 }
 /* Article boxes with separate image and text blocks: a flex box
    (.image-box-flex, blog_posts.php) spaced by a 12px gap. */
@@ -12284,14 +12312,13 @@ body.mobile-menu-disabled
   font-weight: 400;
   line-height: 1.6;
 }
-.box-blog-post.blog-post-normal .post-title:not(.has-custom-title-size) {
-  font-size: 16px;
-}
 .box-blog-post.blog-post-normal .post-title {
   margin: 0;
-  font-weight: 650;
-  line-height: 1.45;
+  font-weight: 700;
   overflow-wrap: anywhere;
+}
+.box-blog-post .box-text .post-title a:hover {
+  color: var(--fs-color-primary);
 }
 .box-blog-post.blog-post-normal .post-title a {
   display: -webkit-box;

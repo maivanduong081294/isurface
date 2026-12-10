@@ -691,8 +691,18 @@ function silver_critical_status_html() {
  * @param string $hook Admin page.
  */
 function silver_critical_admin_script( $hook ) {
-	if ( ! isset( $_GET['page'] ) || 'optionsframework' !== $_GET['page'] || ! current_user_can( 'manage_options' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
+	}
+	$options_page = isset( $_GET['page'] ) && 'optionsframework' === $_GET['page']; // phpcs:ignore WordPress.Security.NonceVerification
+	$auto         = silver_critical_auto_due();
+	if ( ! $options_page && ! $auto ) {
+		return;
+	}
+	if ( $auto ) {
+		// One run at a time (other tabs, other admins); a run left before the
+		// end lets the next one start once the lock expires.
+		set_transient( 'silver_critical_auto_lock', time(), 15 * MINUTE_IN_SECONDS );
 	}
 
 	$file = '/assets/js/admin/silver-critical-css.js';
@@ -711,9 +721,31 @@ function silver_critical_admin_script( $hook ) {
 		'viewports'   => silver_critical_viewports(),
 		'layout'      => silver_critical_layout_classes(),
 		'concurrency' => 2,
+		'auto'        => $auto,
 	) );
 }
 add_action( 'admin_enqueue_scripts', 'silver_critical_admin_script' );
+
+/**
+ * Whether this wp-admin page regenerates the critical CSS in the background:
+ * option "Regenerate automatically" on, critical CSS on and generated once,
+ * the theme CSS changed since, no run going on. Not in UX Builder, the
+ * editor frames and other frame requests.
+ *
+ * @return bool
+ */
+function silver_critical_auto_due() {
+	if ( ! silver_perf( 'perf_critical_css' ) || ! silver_perf( 'perf_critical_auto' ) || ! current_user_can( 'manage_options' ) ) {
+		return false;
+	}
+	if ( wp_doing_ajax() || ( defined( 'IFRAME_REQUEST' ) && IFRAME_REQUEST ) || isset( $_GET['app'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		return false;
+	}
+	if ( get_transient( 'silver_critical_auto_lock' ) ) {
+		return false;
+	}
+	return silver_critical_is_stale();
+}
 
 /**
  * Saves the critical CSS sent by the generator, one set per request (step
@@ -820,6 +852,7 @@ function silver_critical_save() {
 	if ( function_exists( 'silver_page_cache_clear' ) ) {
 		silver_page_cache_clear();
 	}
+	delete_transient( 'silver_critical_auto_lock' );
 
 	wp_send_json_success( array( 'status' => silver_critical_status_html() ) );
 }
@@ -854,6 +887,14 @@ function silver_critical_stale_notice() {
 		return;
 	}
 	$url = admin_url( 'admin.php?page=optionsframework&tab=of-option-performance' );
+	if ( silver_perf( 'perf_critical_auto' ) ) {
+		echo '<div class="notice notice-info"><p>' . wp_kses_post( sprintf(
+			/* translators: %s: link to the Performance options */
+			__( 'Critical CSS: the theme CSS changed since it was generated, it is generated again automatically in the background (keep a wp-admin page open a few minutes). <a href="%s">Options</a>.', 'silver' ),
+			esc_url( $url )
+		) ) . '</p></div>';
+		return;
+	}
 	echo '<div class="notice notice-warning"><p>' . wp_kses_post( sprintf(
 		/* translators: %s: link to the Performance options */
 		__( 'Critical CSS: the theme CSS changed since it was generated, the theme stylesheets load as usual (blocking). <a href="%s">Generate it again</a>.', 'silver' ),

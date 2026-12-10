@@ -45,6 +45,8 @@ $options = array(
 $box_styles = require( __DIR__ . '/commons/box-styles.php' );
 $options = array_merge($options, $box_styles);
 
+$options['shadow_options'] = require __DIR__ . '/commons/box-shadow.php';
+
 add_ux_builder_shortcode( 'ux_gallery', array(
   'name' => __( 'Gallery','ux-builder'),
   'category' => __( 'Content' ),

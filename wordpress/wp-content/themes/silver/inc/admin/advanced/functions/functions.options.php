@@ -337,6 +337,14 @@ if ( ! function_exists( 'of_options' ) ) {
 		);
 
 		$of_options[] = array(
+			'name' => 'Regenerate automatically',
+			'id'   => 'perf_critical_auto',
+			'std'  => 0,
+			'type' => 'checkbox',
+			'desc' => 'When the theme CSS changed since the critical CSS was generated (theme update, deploy), it is generated again in the background the next time an administrator opens a wp-admin page (progress at the bottom right; keep the page open a few minutes; if it is left before the end, it starts again from the beginning on a later wp-admin page). One run at a time. Needs "Critical CSS" on and generated once.',
+		);
+
+		$of_options[] = array(
 			'name' => '',
 			'type' => 'info',
 			'desc' => '<p><button type="button" class="button button-secondary" id="silver-critical-generate">Generate critical CSS</button></p>'

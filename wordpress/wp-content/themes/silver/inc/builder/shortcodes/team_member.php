@@ -88,6 +88,7 @@ add_ux_builder_shortcode( 'team_member', array(
                 'discord' => array( 'type' => 'textfield','heading' => 'Discord', 'default' => ''),
             ),
         ),
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'link_group' => require( __DIR__ . '/commons/links.php' ),
         'font_options' => silver_ux_builder_font_size_group( 'team_member' ),
     ),

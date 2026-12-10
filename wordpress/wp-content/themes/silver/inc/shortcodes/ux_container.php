@@ -80,7 +80,7 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		'link_label' => '',
 		'target' => '',
 		'rel' => '',
-	), $raw_atts, $tag);
+	) + silver_builder_box_shadow_atts(), $raw_atts, $tag);
 
 	// UX Builder renders a container with a Text element holding the
 	// <content> placeholder ([ux_text]<content></content>[/ux_text], see
@@ -187,6 +187,7 @@ function silver_render_ux_container_shortcode($atts, $content = null, $tag = 'ux
 		), $atts); ?>
 		<?php echo silver_ux_container_layout_style($id, $atts); ?>
 		<?php echo $border_style; ?>
+		<?php echo silver_builder_box_shadow_style($id, $atts); ?>
 	</div>
 <?php
 	return ob_get_clean();
@@ -602,12 +603,12 @@ function silver_ux_container_layout_style($id, $atts)
 	$changed  = false;
 	$sized    = false;
 	$block_set = false;
-	// Gaps: the stylesheet sets the default (--row-gap / --column-gap on
+	// Gaps: the stylesheet sets the default (--fs-row-gap / --fs-column-gap on
 	// .ux-container-content). Only a Row gap / Column gap typed for a Flex /
 	// Grid screen is printed, and the default comes back on a larger screen
 	// that leaves it empty (or switches to Block).
-	$default_row_gap    = 'var(--row-gap, var(--fs-row-gap))';
-	$default_column_gap = 'var(--column-gap, var(--fs-column-gap))';
+	$default_row_gap    = 'var(--fs-row-gap)';
+	$default_column_gap = 'var(--fs-column-gap)';
 	$gaps               = array();
 	$previous_gap_row   = '';
 	$previous_gap_col   = '';

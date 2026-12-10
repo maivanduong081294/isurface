@@ -189,6 +189,7 @@ add_ux_builder_shortcode( 'text_box', array(
     ), // Frame
     'border_options' => require( __DIR__ . '/commons/border.php' ),
     'font_options' => silver_ux_builder_font_size_group( 'text_box' ),
+    'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
     'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
   )
 ));

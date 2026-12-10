@@ -174,7 +174,7 @@ function silver_content_breadcrumbs_enabled( $enabled ) {
 	if ( ! $view ) {
 		return $enabled;
 	}
-	if ( in_array( $view['layout'], array( 'page', 'ux-block', 'ux-block-main', 'builder' ), true ) ) {
+	if ( in_array( $view['layout'], array( 'page', 'ux-block', 'ux-block-main', 'term-block', 'builder' ), true ) ) {
 		return false;
 	}
 	$override = silver_breadcrumbs_override();
@@ -230,13 +230,40 @@ function silver_content_breadcrumb_crumbs() {
 function silver_content_woocommerce_breadcrumb( $crumbs ) {
 	$content = silver_content_breadcrumb_crumbs();
 	if ( null === $content ) {
-		return $crumbs;
+		return silver_content_woocommerce_breadcrumb_strip_taxonomy( $crumbs );
 	}
 	$home = isset( $crumbs[0][1] ) && untrailingslashit( $crumbs[0][1] ) === untrailingslashit( home_url() ) ? array( $crumbs[0] ) : array();
 
 	return array_merge( $home, $content );
 }
 add_filter( 'woocommerce_get_breadcrumb', 'silver_content_woocommerce_breadcrumb', 20 );
+
+/**
+ * A tool taxonomy with no CPT trail (e.g. attached to Bài viết only):
+ * WooCommerce puts the taxonomy name, without a link, before the term
+ * (Trang chủ > Dịch vụ > Vệ sinh máy lạnh). With "Bỏ tiền tố URL" on, the
+ * URL has no taxonomy segment either, so drop that crumb; with the prefix
+ * kept, the crumb matches the URL and stays.
+ *
+ * @param array $crumbs List of array( name, url ).
+ * @return array
+ */
+function silver_content_woocommerce_breadcrumb_strip_taxonomy( $crumbs ) {
+	$object = get_queried_object();
+	if ( ! is_tax() || ! $object instanceof WP_Term || ! function_exists( 'silver_content_types_config' )
+		|| empty( silver_content_types_config()['taxonomies'][ $object->taxonomy ]['strip_base'] ) ) {
+		return $crumbs;
+	}
+	$taxonomy = get_taxonomy( $object->taxonomy );
+	$label    = $taxonomy ? $taxonomy->labels->name : '';
+	foreach ( $crumbs as $index => $crumb ) {
+		if ( $index > 0 && ( $crumb[0] ?? '' ) === $label && empty( $crumb[1] ) ) {
+			unset( $crumbs[ $index ] );
+			break;
+		}
+	}
+	return array_values( $crumbs );
+}
 
 /**
  * Main term of a CPT post: the taxonomy used in its URLs, else its first

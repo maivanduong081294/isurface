@@ -1,4 +1,4 @@
-<section id="{{:: shortcode.$id }}" class="section mask-{{ shortcode.options.mask }} {{ shortcode.options.visibility }} {{ shortcode.options.class }}" ng-class="{dark: shortcode.options.dark == 'true', 'has-mask': shortcode.options.mask,'has-parallax' : shortcode.options.parallax, 'uxb-sticky-section': shortcode.options.sticky == 'true', 'has-hover': shortcode.options.borderHover}">
+<section id="{{:: shortcode.$id }}" class="section mask-{{ shortcode.options.mask }} {{ shortcode.options.visibility }} {{ shortcode.options.class }}" ng-class="{dark: shortcode.options.dark == 'true', 'has-silver-text': shortcode.options.fontColor, 'has-mask': shortcode.options.mask,'has-parallax' : shortcode.options.parallax, 'uxb-sticky-section': shortcode.options.sticky == 'true', 'has-hover': shortcode.options.borderHover}">
       <div class="section-bg fill" data-parallax-container=".section" data-parallax-background
         ng-attr-data-parallax="-{{ shortcode.options.parallax }}" >
 
@@ -46,13 +46,15 @@
 
      <style>
         #{{:: shortcode.$id }} {min-height: {{ shortcode.options.height }};}
-       	#{{:: shortcode.$id }} {background-color: {{ shortcode.options.bgColor }}!important;}
+       	#{{:: shortcode.$id }} {background: {{ shortcode.options.bgColor }}!important;}
+        #{{:: shortcode.$id }} {color: {{ shortcode.options.fontColor }}!important;}
       	#{{:: shortcode.$id }} {padding-top: {{ shortcode.options.padding }}; padding-bottom: {{ shortcode.options.padding }};}
       	#{{:: shortcode.$id }} {margin-bottom: {{ shortcode.options.margin }};}
-        #{{:: shortcode.$id }} .section-bg-overlay {background-color: {{ shortcode.options.bgOverlay }} }
+        #{{:: shortcode.$id }} .section-bg-overlay {background: {{ shortcode.options.bgOverlay }} }
         #{{:: shortcode.$id }} .ux-shape-divider--top svg {height: {{ shortcode.options.dividerTopHeight }}; width: calc({{ shortcode.options.dividerTopWidth }}% + 2px); }
         #{{:: shortcode.$id }} .ux-shape-divider--top .ux-shape-fill {fill: {{ shortcode.options.dividerTopFill }}; }
         #{{:: shortcode.$id }} .ux-shape-divider--bottom svg {height: {{ shortcode.options.dividerHeight}}; width: calc({{ shortcode.options.dividerWidth }}% + 2px); }
         #{{:: shortcode.$id }} .ux-shape-divider--bottom .ux-shape-fill {fill: {{ shortcode.options.dividerFill }}; }
+        {{ shortcode.options | silverBoxShadow : shortcode.$id }}
      </style>
 </section>

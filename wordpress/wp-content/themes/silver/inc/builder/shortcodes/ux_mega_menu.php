@@ -58,6 +58,7 @@ add_ux_builder_shortcode('ux_mega_menu', array(
 			'heading' => __('Button icon', 'silver'),
 			'default' => 'fa-solid fa-bars',
 		),
+		'icon_size'     => silver_ux_builder_icon_size_option(),
 		'trigger'       => array(
 			'type'        => 'radio-buttons',
 			'heading'     => __('Open on', 'silver'),
@@ -238,6 +239,9 @@ add_ux_builder_shortcode('ux_mega_menu_item', array(
 			'heading'    => __('Icon', 'silver'),
 			'conditions' => 'icon_type === "icon"',
 		),
+		'icon_size'         => silver_ux_builder_icon_size_option( 'icon_type === "icon"' ),
+		'icon_color'        => silver_ux_builder_icon_color_option( '', 'icon_type === "icon"' ),
+		'icon_color_active' => silver_ux_builder_icon_color_option( __( 'Icon color (active / hover)', 'silver' ), 'icon_type === "icon"' ),
 		'img'          => array(
 			'type'       => 'image',
 			'heading'    => __('Image', 'silver'),

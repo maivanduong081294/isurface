@@ -72,6 +72,15 @@ add_ux_builder_shortcode( 'tabgroup', array(
             'default' => 'medium',
             'options' => require( __DIR__ . '/values/text-sizes.php' ),
         ),
+        // Font size of the tab titles, per screen: a number is px, or a unit /
+        // CSS function. Empty: the Size above.
+        'font_size' => array(
+            'type'        => 'textfield',
+            'heading'     => __( 'Font size', 'silver' ),
+            'responsive'  => true,
+            'default'     => '',
+            'placeholder' => '16px, 1em',
+        ),
 
         'align' => array(
             'responsive' => true,
@@ -79,6 +88,24 @@ add_ux_builder_shortcode( 'tabgroup', array(
             'heading' => 'Tabs Align',
             'default' => 'left',
             'options' => require( __DIR__ . '/values/align-radios.php' ),
+        ),
+        // Space between the tabs, per screen: a number is px, or a unit / CSS
+        // function. Empty: the margins of the style (7px each side...).
+        'tab_gap' => array(
+            'type'        => 'textfield',
+            'heading'     => __( 'Tab gap', 'silver' ),
+            'responsive'  => true,
+            'default'     => '',
+            'placeholder' => '14px',
+        ),
+        // Space between the icon and the title of the tabs (Tab Panel > Icon),
+        // per screen: a number is px, or a unit / CSS function. Empty: 5px.
+        'icon_gap' => array(
+            'type'        => 'textfield',
+            'heading'     => __( 'Icon gap', 'silver' ),
+            'responsive'  => true,
+            'default'     => '',
+            'placeholder' => '5px',
         ),
         'bahavior_group' => array(
 	        'type' => 'group',
@@ -97,6 +124,7 @@ add_ux_builder_shortcode( 'tabgroup', array(
 	        ),
         ),
         'font_options' => silver_ux_builder_font_size_group( 'tabgroup' ),
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

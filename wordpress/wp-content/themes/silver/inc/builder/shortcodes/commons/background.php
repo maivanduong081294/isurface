@@ -33,6 +33,7 @@ return array(
         ),
         'bg_color' => array(
           'type' => 'colorpicker',
+          'gradient' => true,
           'heading' => __('Color'),
           'responsive' => true,
           'format' => 'rgb',
@@ -41,6 +42,7 @@ return array(
         ),
         'bg_overlay' => array(
           'type' => 'colorpicker',
+          'gradient' => true,
           'heading' => __('Overlay'),
           'responsive' => true,
           'alpha' => true,

@@ -54,7 +54,7 @@
   padding: 0;
   color: #fff;
   font-size: clamp(24px, 3vw, 34px);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.15;
 }
 
@@ -303,8 +303,49 @@
 
 .silver-content-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px 12px;
   border-radius: 0 0 11px 11px;
+}
+
+/* Delete: on the left, away from Save. */
+.silver-content-types .silver-content-actions .silver-content-delete {
+  order: -1;
+  margin-inline-end: auto;
+  border-color: #d63638;
+  background: #fff;
+  color: #d63638;
+}
+
+.silver-content-types .silver-content-actions .silver-content-delete:hover:not(:disabled),
+.silver-content-types .silver-content-actions .silver-content-delete:focus-visible:not(:disabled) {
+  border-color: #b32d2e;
+  background: #d63638;
+  color: #fff;
+}
+
+.silver-content-types .silver-content-actions .silver-content-delete:disabled {
+  border-color: var(--silver-line);
+  background: #fff;
+  color: var(--silver-muted);
+  cursor: not-allowed;
+}
+
+.silver-content-delete .dashicons {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.silver-content-delete-help {
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  color: var(--silver-muted);
+  font-size: 13px;
 }
 
 .silver-content-fields {
@@ -436,6 +477,12 @@
   margin: 0 0 12px;
 }
 
+.silver-content-fields > p.description {
+  margin: 0;
+  color: var(--silver-muted);
+  font-size: 13px;
+}
+
 .silver-content-flags {
   min-width: 0;
 }
@@ -454,6 +501,27 @@
 .silver-content-flag-list {
   display: grid;
   gap: 8px;
+}
+
+.silver-content-combo {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--silver-line);
+}
+
+.silver-content-combo h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.silver-content-combo > .description {
+  margin: 4px 0 16px;
+  color: var(--silver-muted);
+  font-size: 13px;
+}
+
+.silver-content-combo-fields {
+  row-gap: 20px;
 }
 
 .silver-content-flag input[type="checkbox"] {
@@ -609,7 +677,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .silver-content-project {
+  .silver-content-project,
+  .silver-content-full {
     grid-column: 1 / -1;
   }
 }

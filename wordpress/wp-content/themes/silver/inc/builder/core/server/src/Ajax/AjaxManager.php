@@ -223,7 +223,12 @@ class AjaxManager {
 
 		check_ajax_referer( 'ux-builder-' . $post_id, 'security' );
 
-		if ( ! empty( $_POST['data'] ) && ! empty( $_POST['data']['shortcode'] ) ) {
+		// JSON (editor.js): a large element as form fields went past
+		// max_input_vars and PHP dropped its last children.
+		if ( isset( $_POST['shortcode_json'] ) && is_string( $_POST['shortcode_json'] ) ) {
+			$decoded   = json_decode( wp_unslash( $_POST['shortcode_json'] ), true );
+			$shortcode = is_array( $decoded ) ? $decoded : array();
+		} elseif ( ! empty( $_POST['data'] ) && ! empty( $_POST['data']['shortcode'] ) ) {
 			$shortcode = wp_unslash( (array) $_POST['data']['shortcode'] );
 		}
 

@@ -232,6 +232,7 @@ add_ux_builder_shortcode('ux_terms', array(
 
 		'layout_options'        => require __DIR__ . '/commons/repeater-options.php',
 		'layout_options_slider' => require __DIR__ . '/commons/repeater-slider.php',
+		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'advanced_options'      => require __DIR__ . '/commons/advanced.php',
 	),
 ));

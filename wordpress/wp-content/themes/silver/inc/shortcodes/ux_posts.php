@@ -284,7 +284,7 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
   static $depth = 0;
 
   $raw_atts = (array) $atts;
-  $atts     = ux_builder_shortcode_atts(silver_ux_posts_query_defaults() + array(
+  $atts     = ux_builder_shortcode_atts(silver_builder_box_shadow_atts() + silver_ux_posts_query_defaults() + array(
     '_id'        => 'ux-posts-' . wp_rand(),
     'class'      => '',
     'visibility' => '',
@@ -328,11 +328,16 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
 
   if ('hidden' === $atts['visibility']) return '';
 
-  // Template: UX Block đã publish.
-  $template_id = silver_get_block_id($atts['template']);
-  $template    = $template_id ? get_post($template_id) : null;
-  if (! $template || 'blocks' !== $template->post_type || 'publish' !== $template->post_status) {
-    return current_user_can('edit_pages') ? '<p class="text-center"><mark>' . esc_html__('Posts: chưa chọn template (UX Block).', 'silver') . '</mark></p>' : '';
+  // Template: UX Block đã publish. Để trống: item theo layout style của
+  // Blog posts (shortcode_latest_from_blog()).
+  $blog_layout = '' === trim((string) $atts['template']);
+  $template    = null;
+  if (! $blog_layout) {
+    $template_id = silver_get_block_id($atts['template']);
+    $template    = $template_id ? get_post($template_id) : null;
+    if (! $template || 'blocks' !== $template->post_type || 'publish' !== $template->post_status) {
+      return current_user_can('edit_pages') ? '<p class="text-center"><mark>' . esc_html__('Posts: template (UX Block) không tồn tại hoặc chưa publish.', 'silver') . '</mark></p>' : '';
+    }
   }
 
   // Tránh lặp vô hạn khi template lại chứa [ux_posts].
@@ -372,6 +377,32 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
   if (in_array($atts['h_align'], array('center', 'right', 'between', 'around'), true)) $row_class[] = 'align-' . $atts['h_align'];
   if ($atts['class']) $row_class[] = $atts['class'];
 
+  if ($blog_layout) {
+    // Style, tiêu đề, meta, ảnh, text... lấy từ attribute của Posts; layout và
+    // phân trang theo Posts. Relay AJAX gọi lại [ux_posts] với attribute gốc.
+    $blog_atts = array_merge($raw_atts, array(
+      '_id'         => $atts['_id'],
+      'class'       => implode(' ', $row_class),
+      'type'        => $atts['type'],
+      'columns'     => $atts['columns'],
+      'columns__lg' => $atts['columns__lg'],
+      'col_spacing' => $atts['col_spacing'],
+      'relay'       => $use_current ? '' : $atts['relay'],
+      'page_number' => $atts['page_number'],
+      'query'       => $query,
+      '_relay_atts' => $raw_atts,
+    ));
+
+    ob_start();
+    if ($url_pagination && in_array($atts['relay_control_position'], array('top', 'top-bottom'), true)) silver_posts_pagination();
+    echo shortcode_latest_from_blog($blog_atts, null, $tag); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    if ($use_current) $query->rewind_posts();
+    if ($url_pagination && 'top' !== $atts['relay_control_position']) silver_posts_pagination();
+
+    $depth--;
+    return ob_get_clean();
+  }
+
   $repeater = array(
     'id'                  => $atts['_id'],
     'tag'                 => $tag,
@@ -409,9 +440,11 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
   }
 
   if ('grid' === $atts['type']) {
-    silver_get_grid_height($atts['grid_height'], $atts['_id']);
+    silver_get_grid_height(silver_grid_height_screens($atts), $atts['_id']);
   }
 
+  // Box Shadow of each item (get_silver_repeater_start()).
+  $repeater['shadow_atts'] = $atts;
   get_silver_repeater_start($repeater);
 
   $index = 0;

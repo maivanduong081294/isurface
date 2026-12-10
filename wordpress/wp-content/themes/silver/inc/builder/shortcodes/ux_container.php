@@ -200,17 +200,23 @@ add_ux_builder_shortcode('ux_container', array(
 					),
 				),
 				'gap_row' => array(
-					'type' => 'textfield',
+					'type' => 'css-value',
 					'heading' => __('Row gap', 'silver'),
+					'css_property' => 'row-gap',
 					'placeholder' => 'px, rem...',
+					// Click to use the theme gap (Theme Options).
+					'presets' => array( array( 'value' => 'var(--fs-row-gap)', 'label' => '--fs-row-gap' ) ),
 					'responsive' => true,
 					'conditions' => 'layout === "flex" || layout === "grid"',
 					'default' => '',
 				),
 				'gap_column' => array(
-					'type' => 'textfield',
+					'type' => 'css-value',
 					'heading' => __('Column gap', 'silver'),
+					'css_property' => 'column-gap',
 					'placeholder' => 'px, rem...',
+					// Click to use the theme gap (Theme Options).
+					'presets' => array( array( 'value' => 'var(--fs-column-gap)', 'label' => '--fs-column-gap' ) ),
 					'responsive' => true,
 					'conditions' => 'layout === "flex" || layout === "grid"',
 					'default' => '',
@@ -368,6 +374,8 @@ add_ux_builder_shortcode('ux_container', array(
 				),
 			),
 		),
+		// Shadow of the container (commons/box-shadow.php); it follows the Border radius.
+		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'background_options' => array(
 			'type' => 'group',
 			'heading' => __('Background', 'silver'),
@@ -407,6 +415,7 @@ add_ux_builder_shortcode('ux_container', array(
 				),
 				'bg_color' => array(
 					'type' => 'colorpicker',
+					'gradient' => true,
 					'heading' => __('Color', 'silver'),
 					'responsive' => true,
 					'format' => 'rgb',
@@ -415,6 +424,7 @@ add_ux_builder_shortcode('ux_container', array(
 				),
 				'bg_overlay' => array(
 					'type' => 'colorpicker',
+					'gradient' => true,
 					'heading' => __('Overlay', 'silver'),
 					'responsive' => true,
 					'alpha' => true,

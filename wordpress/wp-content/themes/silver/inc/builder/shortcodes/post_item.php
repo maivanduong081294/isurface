@@ -188,7 +188,8 @@ add_ux_builder_shortcode('post_meta', array(
 	'thumbnail' => silver_ux_builder_thumbnail('woo_meta'),
 	'info'      => '{{ meta_key }}',
 	'wrap'      => false,
-	'options'   => array(
+	// Reused by Term Meta (term_item.php).
+	'options'   => ($GLOBALS['silver_post_meta_builder_options'] = array(
 		'label'            => array(
 			'type'        => 'textfield',
 			'heading'     => __('Text', 'silver'),
@@ -295,7 +296,7 @@ add_ux_builder_shortcode('post_meta', array(
 			'default'     => 'false',
 		),
 		'advanced_options' => $post_item_advanced,
-	),
+	)),
 ));
 
 unset($post_item_category, $post_item_advanced);

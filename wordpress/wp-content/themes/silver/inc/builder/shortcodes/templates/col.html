@@ -6,7 +6,7 @@
     {{ shortcode.options.forceFirst }}-col-first
   "
   data-fade="true"
- 	ng-class="{dark: shortcode.options.color == 'light', 'col-divided': shortcode.options.divider, 'col-fill-height': shortcode.options.fillHeight,'has-hover': shortcode.options.borderHover,  'uxb-sticky-column': shortcode.options.sticky == 'true'}"
+ 	ng-class="{dark: shortcode.options.color == 'light', 'has-silver-text': shortcode.options.fontColor, 'col-divided': shortcode.options.divider, 'col-fill-height': shortcode.options.fillHeight,'has-hover': shortcode.options.borderHover,  'uxb-sticky-column': shortcode.options.sticky == 'true'}"
     ng-attr-data-parallax="{{ shortcode.options.parallax }}"
 	ng-style="{
 		'min-height' : shortcode.options.height,
@@ -22,7 +22,8 @@
   	text-shadow-{{ shortcode.options.textDepth }}"
   	ng-attr-data-animate="{{ shortcode.options.animate }}" data-animated="true"
 		ng-style="{
-		  'background-color': shortcode.options.bgColor,
+		  'background': shortcode.options.bgColor,
+		  'color': shortcode.options.fontColor,
 		}">
 		<div ng-if="shortcode.options.border"
 			 ng-class="{['hover-'+shortcode.options.borderHover ] : shortcode.options.borderHover}"
@@ -42,6 +43,7 @@
 		#{{:: shortcode.$id }} > .col-inner {margin: {{ shortcode.options.margin }}; }
 		#{{:: shortcode.$id }} > .col-inner {border-radius: {{ shortcode.options.bgRadius }}px; }
 		#{{:: shortcode.$id }} > .col-inner {max-width: {{ shortcode.options.maxWidth }}; }
+		{{ shortcode.options | silverBoxShadow : shortcode.$id : '> .col-inner' }}
 	  </style>
    	</div>
 </div>

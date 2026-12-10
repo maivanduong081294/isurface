@@ -154,6 +154,7 @@ add_ux_builder_shortcode( 'ux_banner', array(
     'link_options' => $link_options,
     'video_options' => require( __DIR__ . '/commons/video.php' ),
     'font_options' => silver_ux_builder_font_size_group( 'ux_banner' ),
+    'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
     'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     'sticky' => array(
       'type' => 'radio-buttons',

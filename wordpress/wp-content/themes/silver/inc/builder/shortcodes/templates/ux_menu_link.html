@@ -1,6 +1,7 @@
 <div class="ux-menu-link menu-item {{ shortcode.options.visibility }} {{ shortcode.options.class }} {{ shortcode.options.label }}">
   <a class="ux-menu-link__link flex" href="javascript:void();" target="{{ shortcode.options.target }}" rel="{{ shortcode.options.rel }}">
-    <i ng-if="shortcode.options.icon" class="ux-menu-link__icon text-center {{ shortcode.options.icon }}"></i>
+    <i ng-if="shortcode.options.icon" class="ux-menu-link__icon text-center {{ shortcode.options.icon }}"
+       ng-style="{'font-size' : shortcode.options.iconSize ? (shortcode.options.iconSize * 1 == shortcode.options.iconSize ? shortcode.options.iconSize + 'px' : shortcode.options.iconSize) : '', 'width' : shortcode.options.iconSize ? (shortcode.options.iconSize * 1 == shortcode.options.iconSize ? shortcode.options.iconSize + 'px' : shortcode.options.iconSize) : '', 'color' : shortcode.options.iconColor}"></i>
     <span class="ux-menu-link__text">
       {{ shortcode.options.text }}
     </span>

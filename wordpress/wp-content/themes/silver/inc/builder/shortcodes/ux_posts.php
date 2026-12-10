@@ -162,6 +162,17 @@ foreach (array('relay_control_result_count', 'relay_id', 'relay_class') as $ux_p
 }
 unset($ux_posts_relay_field);
 
+// Không chọn template: item hiển thị theo layout style của Blog posts.
+// Các nhóm style chỉ hiện khi ô UX Block trống.
+$default_text_align = 'left';
+$ux_posts_styles    = require __DIR__ . '/commons/post-styles.php';
+$ux_posts_box       = require __DIR__ . '/commons/box-styles.php';
+$ux_posts_style_groups = array();
+foreach (array_merge($ux_posts_styles, $ux_posts_box) as $ux_posts_group_key => $ux_posts_group) {
+	$ux_posts_style_groups[$ux_posts_group_key] = silver_ux_builder_group_conditions($ux_posts_group, '!template');
+}
+unset($ux_posts_group_key, $ux_posts_group, $ux_posts_styles, $ux_posts_box);
+
 add_ux_builder_shortcode('ux_posts', array(
 	'name'      => __('Posts', 'silver'),
 	'category'  => __('Content'),
@@ -171,7 +182,7 @@ add_ux_builder_shortcode('ux_posts', array(
 	'scripts'   => array(
 		'silver-masonry-js' => get_template_directory_uri() . '/assets/libs/packery.pkgd.min.js',
 	),
-	'options'   => array(
+	'options'   => array_merge(array(
 		'template_options' => array(
 			'type'    => 'group',
 			'heading' => __('Template', 'silver'),
@@ -179,7 +190,7 @@ add_ux_builder_shortcode('ux_posts', array(
 				'template' => array(
 					'type'        => 'select',
 					'heading'     => __('UX Block', 'silver'),
-					'description' => __('Block dùng làm template cho mỗi item. Dùng các element nhóm "Post Item" trong block.', 'silver'),
+					'description' => __('Block dùng làm template cho mỗi item. Dùng các element nhóm "Post Item" trong block. Để trống: dùng layout style như Blog posts.', 'silver'),
 					'full_width'  => true,
 					'config'      => array(
 						'placeholder' => __('Select...', 'silver'),
@@ -190,6 +201,7 @@ add_ux_builder_shortcode('ux_posts', array(
 				),
 			),
 		),
+		), array('style_options' => $ux_posts_style_groups['style_options']), array(
 
 		'query_options' => array(
 			'type'    => 'group',
@@ -330,8 +342,10 @@ add_ux_builder_shortcode('ux_posts', array(
 		'layout_options'        => $ux_posts_layout,
 		'layout_options_slider' => require __DIR__ . '/commons/repeater-slider.php',
 		'relay_options'         => $ux_posts_relay,
+		), array_diff_key($ux_posts_style_groups, array('style_options' => 1)), array(
+		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'advanced_options'      => require __DIR__ . '/commons/advanced.php',
-	),
+	)),
 ));
 
-unset($ux_posts_layout, $ux_posts_relay, $ux_posts_types,$ux_posts_tax, $ux_posts_tax_options, $ux_posts_term_fields);
+unset($ux_posts_layout, $ux_posts_relay, $ux_posts_style_groups, $ux_posts_types,$ux_posts_tax, $ux_posts_tax_options, $ux_posts_term_fields);

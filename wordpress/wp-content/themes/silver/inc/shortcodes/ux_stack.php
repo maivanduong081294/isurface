@@ -44,7 +44,7 @@ function silver_render_ux_stack_shortcode($atts, $content, $tag)
 			'infinitive'           => '',
 			'thumb_role'           => '',
 			'thumb_key'            => '',
-		),
+		) + silver_builder_box_shadow_atts(),
 		$atts,
 		$tag
 	);
@@ -131,6 +131,7 @@ function silver_render_ux_stack_shortcode($atts, $content, $tag)
 			),
 			$atts
 		);
+		echo silver_builder_box_shadow_style($id, $atts);
 		?>
 	</div>
 <?php

@@ -307,7 +307,7 @@ span.widget-title:before,
 }
 
 .section-title-link {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Divider */
@@ -727,7 +727,7 @@ span.widget-title:before,
 
 .box-text .person-title {
   color: var(--sv-accent);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   opacity: 1;
 }

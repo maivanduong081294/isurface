@@ -21,7 +21,15 @@ function silver_testimonial($atts, $content = null) {
     'image_width' => '44',
     'pos' => 'left',
     'link' => '',
-  ), $atts));
+    'bg_color' => '',
+    'padding' => '',
+    'border' => '',
+    'border_color' => '',
+    'border_margin' => '',
+    'border_radius' => '',
+    'border_style' => '',
+    'border_hover' => '',
+  ) + silver_builder_box_shadow_atts(), $atts));
   ob_start();
 
   // Layout: stars, text, then a footer with the avatar next to name / company.
@@ -33,6 +41,10 @@ function silver_testimonial($atts, $content = null) {
   if ( $visibility ) $classes[] = $visibility;
   if ( in_array( $text_align, array( 'left', 'center', 'right' ), true ) ) $classes[] = 'text-' . $text_align;
   if($font_size) $classes[] = 'is-'.$font_size;
+  // Border (Border group): drawn by .is-border inside the box.
+  if ( $border ) $classes[] = 'relative';
+  if ( $border && $border_hover ) $classes[] = 'has-hover';
+  $box_style = $border && '' !== (string) $border_radius ? 'border-radius:' . intval( $border_radius ) . 'px' : '';
   if($image_width) $image_width = 'width: '.intval($image_width).'px';
 
 	$star_width = array(
@@ -55,6 +67,25 @@ function silver_testimonial($atts, $content = null) {
   $classes = implode(" ", $classes);
   $classes_img = implode(" ", $classes_img);
 
+  // Background (a gradient goes to background-image) and padding, per screen.
+  $box_rules = array();
+  $filled    = is_array( $atts ) ? array_keys( array_filter( $atts, 'strlen' ) ) : array();
+  if ( preg_grep( '/^bg_color(__(?:sm|md|ml|lg))?$/', $filled ) ) {
+    $box_rules['bg_color'] = array( 'selector' => '', 'property' => 'background-color' );
+  }
+  if ( preg_grep( '/^padding(__(?:sm|md|ml|lg))?$/', $filled ) ) {
+    $box_rules['padding'] = array( 'selector' => '', 'property' => 'padding' );
+  }
+  if ( $box_rules ) {
+    if ( ! $_id ) $_id = 'testimonial-' . wp_rand();
+    echo silver_responsive_style_tag( $_id, $atts + array_fill_keys( array_keys( $box_rules ), '' ), $box_rules ); // phpcs:ignore WordPress.Security.EscapeOutput
+  }
+
+  if ( silver_builder_has_box_shadow( $atts ) ) {
+    if ( ! $_id ) $_id = 'testimonial-' . wp_rand();
+    echo silver_builder_box_shadow_style( $_id, $atts ); // phpcs:ignore WordPress.Security.EscapeOutput
+  }
+
   // Responsive image width (larger screens).
   if ( silver_responsive_has_overrides( (array) $atts, 'image_width' ) ) {
     if ( ! $_id ) $_id = 'testimonial-' . wp_rand();
@@ -72,7 +103,8 @@ function silver_testimonial($atts, $content = null) {
     if ( '' === $short_name ) $short_name = silver_testimonial_initials( wp_strip_all_tags( $name ) );
   }
   ?>
-  <div<?php if ( $_id ) : ?> id="<?php echo esc_attr( $_id ); ?>"<?php endif; ?> class="<?php echo esc_attr( $classes ); ?>">
+  <div<?php if ( $_id ) : ?> id="<?php echo esc_attr( $_id ); ?>"<?php endif; ?> class="<?php echo esc_attr( $classes ); ?>"<?php if ( $box_style ) echo ' style="' . esc_attr( $box_style ) . '"'; ?>>
+    <?php require __DIR__ . '/commons/border.php'; ?>
     <div class="testimonial-body">
       <?php if ( $stars > 0 ) echo $star_row; // phpcs:ignore WordPress.Security.EscapeOutput ?>
       <div class="testimonial-text test_text first-reset last-reset">

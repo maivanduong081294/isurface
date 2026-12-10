@@ -148,3 +148,69 @@ function silver_ux_builder_font_size_group( $tag ) {
     'options' => $options,
   );
 }
+
+/**
+ * Icon color option (colorpicker, per screen): printed by
+ * silver_shortcode_responsive_colors() (silver_responsive_color_map()) or by
+ * the element itself (Tab panel).
+ *
+ * @param string $heading    Heading.
+ * @param string $conditions Condition to show it (the icon is set).
+ * @return array
+ */
+function silver_ux_builder_icon_color_option( $heading = '', $conditions = 'icon' ) {
+  return array(
+    'type'       => 'colorpicker',
+    'heading'    => $heading ? $heading : __( 'Icon color', 'silver' ),
+    'responsive' => true,
+    'alpha'      => true,
+    'format'     => 'rgb',
+    'position'   => 'bottom right',
+    'conditions' => $conditions,
+    'helpers'    => require __DIR__ . '/shortcodes/helpers/colors-text.php',
+  );
+}
+
+/**
+ * Icon size option (per screen): a number is px, or a unit / CSS function
+ * (1.2em, 20px, clamp(...)). Empty: the size of the element.
+ *
+ * @param string $conditions Condition to show it (the icon is set).
+ * @return array
+ */
+/**
+ * Show a whole option group only when $conditions is true.
+ *
+ * UX Builder joins a group's conditions to each child as "child && group",
+ * so a child condition with "||" is bracketed first.
+ *
+ * @param array  $group      Group option (type group).
+ * @param string $conditions Condition, e.g. '!template'.
+ * @return array
+ */
+function silver_ux_builder_group_conditions( $group, $conditions ) {
+	if ( ! empty( $group['options'] ) && is_array( $group['options'] ) ) {
+		foreach ( $group['options'] as $key => $option ) {
+			if ( ! empty( $option['conditions'] ) && false !== strpos( $option['conditions'], '||' ) ) {
+				$group['options'][ $key ]['conditions'] = '(' . $option['conditions'] . ')';
+			}
+		}
+	}
+
+	$group['conditions'] = empty( $group['conditions'] )
+		? $conditions
+		: '(' . $group['conditions'] . ') && ' . $conditions;
+
+	return $group;
+}
+
+function silver_ux_builder_icon_size_option( $conditions = 'icon' ) {
+  return array(
+    'type'        => 'textfield',
+    'heading'     => __( 'Icon size', 'silver' ),
+    'responsive'  => true,
+    'default'     => '',
+    'placeholder' => '16px, 1.2em',
+    'conditions'  => $conditions,
+  );
+}

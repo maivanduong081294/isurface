@@ -67,6 +67,9 @@ add_ux_builder_shortcode( 'ux_menu_link', array(
 			'type'    => 'icon',
 			'heading' => __( 'Icon', 'silver' ),
 		),
+		'icon_size'        => silver_ux_builder_icon_size_option(),
+		'icon_color'       => silver_ux_builder_icon_color_option(),
+		'icon_color_hover' => silver_ux_builder_icon_color_option( __( 'Icon color (hover / active)', 'silver' ) ),
 		'label'             => array(
 			'type'    => 'select',
 			'heading' => __( 'Label', 'silver' ),

@@ -39,6 +39,11 @@ function ux_builder_element_style_tag( $id, $rules, $atts ) {
     // Keep explicit values at their own breakpoint; CSS inherits upwards.
     $breakpoint_values = ux_builder_process_breakpoint_values( $values );
 
+    // A color option holding a gradient (silver_css_is_gradient()): printed
+    // as background-image; its plain colors on other screens remove it.
+    $has_gradient = function_exists( 'silver_css_is_gradient' )
+      && count( array_filter( $breakpoint_values, 'silver_css_is_gradient' ) ) > 0;
+
     foreach ( $breakpoint_values as $breakpoint => $value ) {
       if ( strval( $value ) == '' ) continue;
 
@@ -55,12 +60,20 @@ function ux_builder_element_style_tag( $id, $rules, $atts ) {
             $value = silver_builder_css_value( $value, $unit );
             if ( $value === '' ) continue;
           } elseif ( isset( $rule['unit'] ) ) $value = floatval( $value ) . $unit;
-          $declaration = array( 'property' => $property, 'value' => $value, 'size' => $size);
-          $declaration = apply_filters( 'ux_builder_css_declaration', $declaration );
-          if (!empty($declaration['value']) || $declaration['value'] === '0') {
-			if ( isset( $rule['important'] ) && $rule['important'] === true ) $declaration['value'] = $declaration['value'] . '!important';
-            $declaration_str = trim( "{$declaration['property']}: {$declaration['value']};" );
-            $styles[$breakpoint]['rules'][$selector_str][] = $declaration_str;
+          $pairs = array( array( $property, $value ) );
+          if ( $property === 'background-color' && $has_gradient ) {
+            $pairs = silver_css_is_gradient( $value )
+              ? array( array( 'background-image', trim( $value ) ) )
+              : array( array( $property, $value ), array( 'background-image', 'none' ) );
+          }
+          foreach ( $pairs as $pair ) {
+            $declaration = array( 'property' => $pair[0], 'value' => $pair[1], 'size' => $size);
+            $declaration = apply_filters( 'ux_builder_css_declaration', $declaration );
+            if (!empty($declaration['value']) || $declaration['value'] === '0') {
+              if ( isset( $rule['important'] ) && $rule['important'] === true ) $declaration['value'] = $declaration['value'] . '!important';
+              $declaration_str = trim( "{$declaration['property']}: {$declaration['value']};" );
+              $styles[$breakpoint]['rules'][$selector_str][] = $declaration_str;
+            }
           }
         }
       }

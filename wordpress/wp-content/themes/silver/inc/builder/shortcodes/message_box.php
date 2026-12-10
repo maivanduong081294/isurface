@@ -34,6 +34,7 @@ add_ux_builder_shortcode( 'message_box', array(
         'bg_color' => array(
           'responsive' => true,
           'type' => 'colorpicker',
+          'gradient' => true,
           'helpers' => require( __DIR__ . '/helpers/colors.php' ),
           'heading' => __('Bg Color'),
           'alpha' => true,
@@ -57,6 +58,7 @@ add_ux_builder_shortcode( 'message_box', array(
           'min' => 0,
           'default' => 15
         ),
+        'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
         'advanced_options' => require( __DIR__ . '/commons/advanced.php'),
     ),
 ) );

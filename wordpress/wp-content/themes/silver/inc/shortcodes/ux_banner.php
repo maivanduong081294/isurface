@@ -137,7 +137,7 @@ function silver_ux_banner( $atts, $content = null ){
     /* Mute if video_sound is 0 (should stay to support old versions have checkbox option for video sound) */
     if ( $video_sound == '0' ) $video_sound = 'false';
 
-    if($bg_overlay && strpos($bg_overlay,'#') !== false){
+    if($bg_overlay && strpos($bg_overlay,'#') !== false && ! silver_css_is_gradient($bg_overlay)){
       $atts['bg_overlay'] = silver_hex2rgba($bg_overlay,'0.15');
     }
 

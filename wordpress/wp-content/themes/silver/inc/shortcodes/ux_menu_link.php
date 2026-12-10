@@ -20,6 +20,7 @@ function silver_render_ux_menu_link_shortcode( $atts, $content, $tag ) {
 	// Resolved before the attributes are filtered: the object behind the link
 	// is needed for the active state.
 	$link_data = silver_get_link_data( $atts );
+	$raw_atts  = (array) $atts;
 
 	$atts = ux_builder_shortcode_atts(
 		array(
@@ -116,6 +117,24 @@ function silver_render_ux_menu_link_shortcode( $atts, $content, $tag ) {
 		'rel'    => array_filter( $link_rels ),
 	);
 
+	// Icon size (per screen): the icon box (16px wide) follows it.
+	$icon_style = '';
+	if ( $icon && preg_grep( '/^icon_size(__(?:sm|md|ml|lg))?$/', array_keys( array_filter( $raw_atts, 'strlen' ) ) ) ) {
+		if ( empty( $atts['_id'] ) ) {
+			$atts['_id'] = 'menu-link-' . wp_rand();
+		}
+		$icon_style = silver_responsive_style_tag( $atts['_id'], $raw_atts + array( 'icon_size' => '' ), array(
+			'icon_size' => array(
+				'selector'  => '.ux-menu-link__icon',
+				'important' => false,
+				'callback'  => static function ( $value ) {
+					$css = silver_builder_css_value( $value, 'px' );
+					return $css !== '' ? 'font-size: ' . $css . '; width: ' . $css : '';
+				},
+			),
+		) );
+	}
+
 	ob_start();
 
 	?>
@@ -128,6 +147,7 @@ function silver_render_ux_menu_link_shortcode( $atts, $content, $tag ) {
 		</a>
 	</div>
 	<?php
+	echo $icon_style; // phpcs:ignore WordPress.Security.EscapeOutput
 
 	return ob_get_clean();
 }

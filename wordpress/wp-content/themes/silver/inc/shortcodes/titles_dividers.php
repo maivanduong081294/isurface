@@ -33,6 +33,8 @@ function title_shortcode($atts, $content = null)
 
     'icon' => '',
 
+    'icon_pos' => '',
+
     'link_text' => '',
 
     'link' => '',
@@ -208,13 +210,16 @@ function title_shortcode($atts, $content = null)
       . esc_html($highlight_text) . '</span>';
   }
 
-  $title_output = '<' . $tag_name . ' class="section-title section-title-' . esc_attr($style) . '">'
+  // Icon left (default) or right of the title text (before the small text).
+  $icon_right = $icon && $icon_pos === 'right';
+
+  $title_output = '<' . $tag_name . ' class="section-title section-title-' . esc_attr($style) . ($icon_right ? ' has-icon-right' : '') . '">'
 
     . '<b aria-hidden="true"></b>'
 
     . '<span class="section-title-main" ' . get_shortcode_inline_css($css_args_title) . '>'
 
-    . $icon . $title_text . $small_text
+    . ($icon_right ? $title_text . $icon : $icon . $title_text) . $small_text
 
     . '</span>'
 
@@ -259,6 +264,37 @@ function title_shortcode($atts, $content = null)
     ),
 
   ));
+
+  // Icon size and gap, per screen (only when an icon and a value are set).
+  if ($icon && is_array($atts)) {
+    $filled = array_keys(array_filter($atts, 'strlen'));
+    $icon_rules = array();
+    if (preg_grep('/^icon_size(__(?:sm|md|ml|lg))?$/', $filled)) {
+      $atts += array('icon_size' => '');
+      $icon_rules['icon_size'] = array(
+        'selector'  => '.section-title-main > i',
+        'important' => false,
+        'callback'  => static function ($value) {
+          $css = silver_builder_css_value($value, 'px');
+          return $css !== '' ? 'font-size: ' . $css : '';
+        },
+      );
+    }
+    if (preg_grep('/^icon_gap(__(?:sm|md|ml|lg))?$/', $filled)) {
+      $atts += array('icon_gap' => '');
+      $icon_rules['icon_gap'] = array(
+        'selector'  => '&',
+        'important' => false,
+        'callback'  => static function ($value) {
+          $css = silver_builder_css_value($value, 'px');
+          return $css !== '' ? '--title-icon-gap: ' . $css : '';
+        },
+      );
+    }
+    if ($icon_rules) {
+      $responsive_style .= silver_responsive_style_tag($_id, $atts, $icon_rules);
+    }
+  }
 
 
 

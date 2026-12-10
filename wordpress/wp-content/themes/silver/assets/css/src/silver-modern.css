@@ -156,7 +156,7 @@ a {
 /* The base rules live in silver.css and read these tokens; nothing is redeclared here. */
 :root {
 	--sv-transition: 0.2s;
-	--sv-btn-font-weight: 600;
+	--sv-btn-font-weight: 700;
 	--sv-btn-letter-spacing: 0.01em;
 	--sv-btn-text-transform: none;
 	--sv-btn-radius: var(--sv-radius-sm);
@@ -508,7 +508,7 @@ input[readonly] {
 label,
 legend {
 	color: #344054;
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .dark label,
@@ -638,7 +638,7 @@ label:has(> input[type="radio"]) > input {
 }
 
 .product-small .price {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .product-small .category {
@@ -648,16 +648,15 @@ label:has(> input[type="radio"]) > input {
 
 /* Blog posts */
 .box-blog-post .post-title {
-	font-weight: 600;
-	line-height: 1.35;
+	font-weight: 700;
 }
 
 /* Post titles as headings (blog_posts title_tag, h2 on the blog page and
    archives): the look of the former div. The size still comes from the
    is-* class, which beats the h2 / h3 element sizes. */
+/* The font is the heading font (class heading-font, blog_posts.php). */
 .post-title:is(h2, h3, h4, h5, h6) {
 	color: inherit;
-	font-family: inherit;
 	letter-spacing: inherit;
 	margin-bottom: 0;
 	text-rendering: inherit;
@@ -699,7 +698,7 @@ label:has(> input[type="radio"]) > input {
 
 .accordion-title {
 	border-top: 0;
-	font-weight: 600;
+	font-weight: 700;
 	padding: 0.95em 2.6em 0.95em 0.25em;
 }
 
@@ -845,7 +844,7 @@ label:has(> input[type="radio"]) > input {
 
 /* ------------------------------------------------------ Terms (ux_terms) */
 .ux-terms .ux-terms-title {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .ux-terms .ux-terms-count {
@@ -1318,14 +1317,14 @@ label:has(> input[type="radio"]) > input {
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart p.total strong {
 	color: var(--sv-heading);
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart p.total .amount {
 	color: var(--sv-cart-price);
 	font-size: 1.375rem;
 	font-variant-numeric: tabular-nums;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.01em;
 }
 
@@ -1404,7 +1403,7 @@ label:has(> input[type="radio"]) > input {
 	border: 1px solid var(--sv-border-strong);
 	box-shadow: none;
 	color: var(--sv-heading) !important;
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.off-canvas-cart, .nav-dropdown) .widget_shopping_cart .woocommerce-mini-cart__buttons .button:not(.checkout):hover {
@@ -1824,7 +1823,7 @@ label:has(> input[type="radio"]) > input {
 /* Tabs */
 .tabbed-content .nav-line > li > a,
 .tabbed-content .nav-pills > li > a {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .tabbed-content .nav-line:not(.nav-vertical) > li + li {
@@ -1973,7 +1972,7 @@ label:has(> input[type="radio"]) > input {
 
 /* Tabs: Bold had no rule of its own and looked like Simple. */
 .tabbed-content .nav-bold > li > a {
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: 0.02em;
 }
 
@@ -2221,7 +2220,7 @@ label:has(> input[type="radio"]) > input {
 }
 
 .entry-header .entry-category {
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.08em;
 	margin-bottom: 0.75em;
 }
@@ -2346,7 +2345,7 @@ footer.entry-meta a:hover {
 .blog-single .entry-header .entry-title {
 	color: var(--sv-heading);
 	font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
 	line-height: 1.2;
 	margin-bottom: 0.5em;
@@ -2404,7 +2403,7 @@ footer.entry-meta a:hover {
 	align-items: center;
 	color: var(--sv-heading);
 	display: inline-flex;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 8px;
 	margin-right: 4px;
 }
@@ -2503,7 +2502,7 @@ footer.entry-meta a:hover {
 
 .blog-single .entry-content h2 {
 	font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.015em;
 	line-height: 1.3;
 	margin: 1.8em 0 0.6em;
@@ -2602,7 +2601,7 @@ footer.entry-meta a:hover {
 .blog-single .entry-content :is(thead th, thead td, tr:first-child > th) {
 	background-color: var(--sv-surface-muted);
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 @media (max-width: 849px) {
@@ -2693,7 +2692,7 @@ footer.entry-meta a:hover {
 .blog-single .entry-footer-bar__label {
 	color: var(--sv-text-muted);
 	font-size: 0.8125em;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.06em;
 	margin-right: 4px;
 	text-transform: uppercase;
@@ -2722,7 +2721,7 @@ footer.entry-meta a:hover {
 	background-color: color-mix(in srgb, var(--sv-primary) 10%, transparent);
 	border-color: transparent;
 	color: var(--sv-primary);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .blog-single .entry-term:hover {
@@ -2782,7 +2781,7 @@ footer.entry-meta a:hover {
 	color: var(--sv-text-muted);
 	display: block;
 	font-size: 0.75em;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.08em;
 	margin-bottom: 2px;
 	text-transform: uppercase;
@@ -2810,7 +2809,7 @@ footer.entry-meta a:hover {
 	color: var(--sv-primary);
 	display: inline-flex;
 	font-size: 0.875em;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 4px;
 }
 
@@ -2877,7 +2876,7 @@ footer.entry-meta a:hover {
 	color: var(--sv-text-muted);
 	display: inline-flex;
 	font-size: 0.75em;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 6px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
@@ -3015,7 +3014,7 @@ footer.entry-meta a:hover {
 	border-radius: var(--sv-radius-pill);
 	color: var(--sv-primary);
 	font-size: 0.75em;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.4;
 	padding: 2px 8px;
 }
@@ -3071,7 +3070,7 @@ footer.entry-meta a:hover {
 	color: var(--sv-heading);
 	display: inline-flex;
 	font-size: 0.8125em;
-	font-weight: 600;
+	font-weight: 700;
 	min-height: 32px;
 	padding: 0 14px;
 	transition: border-color var(--sv-dur) var(--sv-ease), color var(--sv-dur) var(--sv-ease);
@@ -3188,7 +3187,7 @@ span.widget-title,
 .widget .wp-block-search__label {
 	color: var(--sv-heading);
 	font-size: 0.8125em;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 }
@@ -3373,7 +3372,7 @@ html[dir="rtl"] {
 	display: inline-flex;
 	flex: none;
 	font-size: 0.875em;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 6px;
 	height: 40px;
 	justify-content: center;
@@ -3537,7 +3536,7 @@ html[dir="rtl"] {
 /* Calendar: today and the days with posts stand out, the grid stays quiet. */
 :is(.widget-area, .sidebar-inner, .shop-sidebar) .widget_calendar caption {
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 	padding-bottom: 8px;
 }
 
@@ -3551,19 +3550,19 @@ html[dir="rtl"] {
 :is(.widget-area, .sidebar-inner, .shop-sidebar) .widget_calendar th {
 	color: var(--sv-text-muted);
 	font-size: 0.8125em;
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.widget-area, .sidebar-inner, .shop-sidebar) .widget_calendar td a {
 	color: var(--sv-primary);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.widget-area, .sidebar-inner, .shop-sidebar) .widget_calendar #today {
 	background-color: var(--sv-widget-tint);
 	border-radius: var(--sv-radius-sm);
 	color: var(--sv-primary);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.widget-area, .sidebar-inner, .shop-sidebar) .wp-calendar-nav {
@@ -3606,7 +3605,7 @@ html[dir="rtl"] {
 	font-family: inherit; /* silver.css sets the icon font on .widget > ul > li:before */
 	font-size: 0.75em;
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: 700;
 	grid-row: 1 / span 4;
 	height: 26px;
 	justify-content: center;
@@ -3701,7 +3700,7 @@ html[dir="rtl"] {
 
 :is(.widget-area, .sidebar-inner, .shop-sidebar) :is(.wp-block-latest-comments__comment-author, .comment-author-link) {
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.widget-area, .sidebar-inner, .shop-sidebar) :is(.wp-block-latest-comments__comment-link, .widget_recent_comments li > a) {
@@ -3824,7 +3823,7 @@ html[dir="rtl"] {
 }
 
 .badge-container .badge-inner {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 /* The New bubble is printed with .is-small: same text size as Sale here, so
@@ -3923,7 +3922,7 @@ html[dir="rtl"] {
 
 .breadcrumbs-bar .breadcrumb-current {
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .breadcrumbs-bar .blog-breadcrumbs {
@@ -3933,7 +3932,7 @@ html[dir="rtl"] {
 .page-header-title {
 	color: var(--sv-heading);
 	font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem);
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
 	line-height: 1.15;
 	margin: 16px 0 0;
@@ -4023,7 +4022,7 @@ html[dir="rtl"] {
 .term-description h2 {
 	color: var(--sv-heading);
 	font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
 	line-height: 1.25;
 	margin: 1.6em 0 0.5em;
@@ -4112,7 +4111,7 @@ html[dir="rtl"] {
 .silver-faq__title {
 	color: var(--sv-heading);
 	font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
 	line-height: 1.25;
 	margin: 0 0 24px;
@@ -4146,7 +4145,7 @@ html[dir="rtl"] {
 	color: var(--sv-heading);
 	display: flex;
 	font-size: 1rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 16px;
 	justify-content: space-between;
 	line-height: 1.45;
@@ -4382,7 +4381,7 @@ a.product-rating-summary__count:hover {
 .product-buy-box .product-page-price > .amount,
 .product-buy-box .product-page-price > .price > .amount {
 	font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem);
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
 	order: 0;
 	text-decoration: none;
@@ -4404,7 +4403,7 @@ a.product-rating-summary__count:hover {
    the buy box, "Từ 15 ₫", in the colours of the product cards. */
 .sticky-add-to-cart__price {
 	font-size: 1.125rem;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.01em;
 	line-height: 1.2;
 	margin-inline-end: 12px;
@@ -4415,7 +4414,7 @@ a.product-rating-summary__count:hover {
 .sticky-add-to-cart__price > .price > .amount,
 .sticky-add-to-cart__price ins .amount {
 	color: var(--sv-price, var(--sv-heading));
-	font-weight: 800;
+	font-weight: 700;
 }
 
 /* Variable products, once a variation is chosen (silver-variation-pills.js):
@@ -4526,7 +4525,7 @@ a.product-rating-summary__count:hover {
 		border: 0;
 		box-shadow: none;
 		font-size: 0.9375rem;
-		font-weight: 600;
+		font-weight: 700;
 		height: auto;
 		margin: 0;
 		max-width: none;
@@ -4752,7 +4751,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .product-buy-box table.variations label {
 	color: var(--sv-heading);
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0;
 	padding: 0;
 	text-transform: none;
@@ -4783,7 +4782,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-text-muted);
 	display: inline-flex;
 	font-size: 0.8125rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 6px;
 	inset-inline-end: -10px;
 	letter-spacing: 0;
@@ -4843,7 +4842,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	cursor: pointer;
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0;
 	line-height: 1.2;
 	margin: 0;
@@ -4952,7 +4951,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	box-shadow: none;
 	color: var(--sv-heading);
 	font-size: 1rem;
-	font-weight: 600;
+	font-weight: 700;
 	height: auto;
 	margin: 0;
 	max-width: none;
@@ -5013,7 +5012,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	background-color: var(--sv-surface);
 	border: 1px solid var(--sv-border);
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .product-buy-box .product-call-button:hover {
@@ -5157,7 +5156,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 .product-meta-row__value {
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
@@ -5176,7 +5175,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	display: inline-flex;
 	font-size: 0.8125rem;
-	font-weight: 600;
+	font-weight: 700;
 	min-height: 32px;
 	padding: 0 14px;
 	text-decoration: none;
@@ -5268,7 +5267,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	display: flex;
 	flex-wrap: wrap;
 	font-size: 0.9375rem;
-	font-weight: 800;
+	font-weight: 700;
 	gap: 0 4px;
 	justify-content: center;
 	line-height: 1.3;
@@ -5279,7 +5278,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .product-sibling__price > .amount,
 .product-sibling__price ins .amount {
 	color: var(--sv-price, var(--sv-heading));
-	font-weight: 800;
+	font-weight: 700;
 }
 
 .product-sibling__price ins {
@@ -5402,7 +5401,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .spec-groups .spec-group__value {
 	color: var(--sv-heading);
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0;
 	line-height: 1.5;
 	margin: 0;
@@ -5590,7 +5589,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .product-footer .product-section-title {
 	color: var(--sv-heading);
 	font-size: 1.375rem;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.01em;
 	line-height: 1.3;
 	margin: 0 0 20px;
@@ -5607,7 +5606,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .product-footer .woocommerce-Reviews-title {
 	color: var(--sv-text-muted);
 	font-size: 1rem;
-	font-weight: 600;
+	font-weight: 700;
 	margin: 0 0 12px;
 }
 
@@ -5680,14 +5679,14 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 .product-reviews__average-value {
 	font-size: 2.75rem;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.02em;
 }
 
 .product-reviews__average-base {
 	color: var(--sv-text-muted);
 	font-size: 1.125rem;
-	font-weight: 600;
+	font-weight: 700;
 	margin-inline-start: 2px;
 }
 
@@ -5730,7 +5729,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	display: inline-flex;
 	font-size: 0.875rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 4px;
 }
 
@@ -5883,7 +5882,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	border-radius: 999px;
 	display: inline-flex;
 	font-size: 0.75rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 4px;
 	line-height: 1.5;
 	padding: 1px 8px;
@@ -6169,7 +6168,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .product-review-form__product-name {
 	color: var(--sv-heading);
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.4;
 }
 
@@ -6222,7 +6221,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	display: block;
 	font-size: 0.875rem;
-	font-weight: 600;
+	font-weight: 700;
 	margin: 0 0 6px;
 }
 
@@ -6272,7 +6271,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	float: left; /* Inside the box (a legend sits on its border). */
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: normal;
 	margin: 0 0 6px;
 	padding: 0;
@@ -6332,7 +6331,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-text-muted);
 	flex: 1 0 100%;
 	font-size: 0.875rem;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.4;
 	min-height: 1.4em; /* Room kept: nothing moves when a star is chosen. */
 }
@@ -6410,7 +6409,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	display: flex;
 	flex-direction: column;
 	font-size: 0.75rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 4px;
 	height: 72px;
 	justify-content: center;
@@ -6448,7 +6447,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	border-radius: var(--sv-radius);
 	color: #b91c1c;
 	font-size: 0.875rem;
-	font-weight: 600;
+	font-weight: 700;
 	margin: 0;
 	padding: 10px 12px;
 }
@@ -6583,7 +6582,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	display: inline-flex;
 	flex: 0 0 auto;
 	font-size: 0.875em;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.2;
 	min-height: 40px;
 	padding: 0 16px;
@@ -6726,19 +6725,32 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 /* Related products section under the section of the posts
    (structure-wc-blog-promo.php): its background sets it apart from the posts
    (Customizer > Blog > Blog Related Products, white by default); the heading
-   ([title]) and the products are 16px apart. */
+   ([title]) and the products are 16px apart, in the container (page width,
+   .blog-promo-inner) while the background spans the page.
+   The top and bottom padding: .section (silver.css). */
 .blog-promo-section {
 	background-color: var(--sv-promo-bg, var(--sv-surface));
-	display: flex;
-	flex-direction: column;
-	/* The top and bottom padding: .section (silver.css). */
-	row-gap: 16px;
 }
 
-.blog-promo-section > * {
+/* A flex item with auto side margins (.container) would shrink to its
+   content: full width, up to the max width of the container. */
+.blog-promo-inner {
+	display: flex;
+	flex-direction: column;
+	row-gap: 16px;
+	width: 100%;
+}
+
+.blog-promo-inner > * {
 	margin-bottom: 0;
 	margin-top: 0;
 	min-width: 0;
+}
+
+/* The products row: the negative margins of ".container .row" stretch it to
+   the gutters; a collapsed one has none and needs the full width. */
+.blog-promo-inner > .row-collapse {
+	width: 100%;
 }
 
 /* Rows in the flex columns of the theme (blog sections, the product column
@@ -6751,7 +6763,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
    stretch them to the edges of the column; "width: 100%" would cut the right
    margin and push the posts in from the right. A collapsed one has no negative
    margins and still needs it. */
-:is(.blog-section, .blog-promo-section) > .row,
+.blog-section > .row,
 :is(.blog-section #post-list, .category-page-row .shop-container) > .row-collapse {
 	width: 100%;
 }
@@ -6807,7 +6819,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	display: inline-flex;
 	flex: 0 0 auto;
 	font-size: 0.875em;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 10px;
 	line-height: 1.2;
 	min-height: 42px;
@@ -6949,7 +6961,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .shop_table thead th {
 	color: var(--sv-text-muted);
 	font-size: 0.8125em;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.06em;
 }
 
@@ -7584,7 +7596,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 }
 
 .woocommerce-cart .cart-sidebar .cart_totals .shop_table tr:not(.order-total) td {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .woocommerce-cart .cart-sidebar .cart_totals .shop_table tr:has(+ tr.order-total) :is(th, td) {
@@ -7649,7 +7661,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-cart-price);
 	font-size: 1.375rem;
 	font-variant-numeric: tabular-nums;
-	font-weight: 800;
+	font-weight: 700;
 }
 
 /* "Order summary" card (right column): totals and coupon only, in both
@@ -7689,7 +7701,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 }
 
 #order_review .woocommerce-checkout-review-order-table tfoot tr:not(.order-total) td {
-	font-weight: 600;
+	font-weight: 700;
 }
 
 /* Total: a soft band (the item tile colour) instead of a rule, rounded at
@@ -7781,7 +7793,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	display: inline-flex;
 	font-size: 0.75rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 2px;
 	letter-spacing: 0.02em;
 	line-height: 1.4;
@@ -7894,7 +7906,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-cart-price);
 	font-size: 0.9375rem;
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: 700;
 	margin-left: 2px;
 }
 
@@ -7908,7 +7920,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 :is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .woocommerce-shipping-destination strong {
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 :is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .woocommerce-shipping-calculator {
@@ -7917,7 +7929,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 :is(.woocommerce-cart .cart_totals, .woocommerce-checkout #order_review) .shipping-calculator-button {
 	font-size: 0.8125rem;
-	font-weight: 600;
+	font-weight: 700;
 }
 
 /* One method with a cost: the amount only ("Flat rate:" hidden; a method
@@ -7993,7 +8005,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	display: block;
 	font-size: 0.875rem;
-	font-weight: 600;
+	font-weight: 700;
 	margin: 0 0 8px;
 }
 
@@ -8138,7 +8150,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	display: flex;
 	font-size: 0.6875rem;
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: 700;
 	height: 22px;
 	justify-content: center;
 	line-height: 1;
@@ -8217,7 +8229,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	flex: none;
 	font-size: 0.9375rem;
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: 700;
 	margin-left: auto;
 	padding-left: 12px;
 	text-align: right;
@@ -8288,7 +8300,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	color: var(--sv-heading);
 	display: flex;
 	font-size: 0.875rem;
-	font-weight: 600;
+	font-weight: 700;
 	gap: 8px;
 	letter-spacing: 0;
 	margin: 0;
@@ -8341,7 +8353,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .woocommerce-checkout #payment li.wc_payment_method > label {
 	color: var(--sv-heading);
 	cursor: pointer;
-	font-weight: 600;
+	font-weight: 700;
 	margin: 0;
 }
 
@@ -8502,7 +8514,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	background-color: #f1f5f9;
 	background-color: color-mix(in srgb, var(--sv-primary) 8%, transparent);
 	color: var(--sv-primary);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 .select2-container--default .select2-results__option--highlighted[aria-selected],
@@ -8644,7 +8656,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 .silver-thankyou__head--failed .woocommerce-thankyou-order-failed {
 	color: var(--sv-ty-error);
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1.5;
 	margin: 0;
 	padding-top: 6px;
@@ -8703,7 +8715,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .silver-thankyou ul.silver-thankyou__overview li strong {
 	color: var(--sv-heading);
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	overflow-wrap: anywhere;
 }
 
@@ -8807,7 +8819,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 .silver-pay__content strong {
 	color: var(--sv-heading);
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.02em;
 }
 
@@ -8927,7 +8939,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 .silver-pay__field dd strong {
 	color: var(--sv-heading);
 	font-size: 0.9375rem;
-	font-weight: 600;
+	font-weight: 700;
 	overflow-wrap: anywhere;
 }
 
@@ -9005,7 +9017,7 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	border-top: 0;
 	color: var(--sv-text-muted);
 	font-size: 0.8125rem;
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0;
 	text-transform: none;
 }

@@ -73,7 +73,7 @@ function ux_gallery($atts) {
         $current_grid = 0;
         $grid = silver_get_grid($grid);
         $grid_total = count($grid);
-        silver_get_grid_height($grid_height, $_id);
+        silver_get_grid_height(silver_grid_height_screens($atts, $grid_height), $_id);
       }
       if($type == 'slider-full'){
         $columns = null;
@@ -156,6 +156,8 @@ function ux_gallery($atts) {
       }
 
 
+      // Box Shadow of each item (get_silver_repeater_start()).
+      $repeater['shadow_atts'] = $atts;
       get_silver_repeater_start($repeater);
 
       foreach ( $attachments as $id => $attachment ) {

@@ -387,7 +387,8 @@ function silver_page_cache_admin_bar( $admin_bar ) {
 	}
 	$admin_bar->add_node( array(
 		'id'    => 'silver_clear_page_cache',
-		'title' => esc_html__( 'Clear page cache', 'silver' ) . ' (' . silver_page_cache_count() . ')',
+		'title' => '<span class="ab-icon dashicons dashicons-update" aria-hidden="true"></span><span class="ab-label">' . esc_html__( 'Clear page cache', 'silver' ) . ' (' . silver_page_cache_count() . ')</span>',
+		'meta'  => array( 'title' => __( 'Clear page cache', 'silver' ) ),
 		'href'  => wp_nonce_url( admin_url( 'admin-post.php?action=silver_clear_page_cache' ), 'silver_clear_page_cache' ),
 	) );
 }

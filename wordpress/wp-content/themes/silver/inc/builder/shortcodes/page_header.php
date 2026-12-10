@@ -225,6 +225,7 @@ add_ux_builder_shortcode( 'page_header', array(
         'bg_color' => array(
           'responsive' => true,
           'type' => 'colorpicker',
+          'gradient' => true,
           'heading' => __('Color'),
           'format' => 'rgb',
           'position' => 'bottom right',
@@ -232,6 +233,7 @@ add_ux_builder_shortcode( 'page_header', array(
         ),
         'bg_overlay' => array(
           'type' => 'colorpicker',
+          'gradient' => true,
           'heading' => __('Overlay'),
           'responsive' => true,
           'alpha' => true,

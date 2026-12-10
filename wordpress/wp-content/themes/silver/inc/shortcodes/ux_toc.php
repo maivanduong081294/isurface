@@ -135,7 +135,54 @@ function silver_toc_list_html( $headings, $top ) {
 	return '<ol class="ux-toc__list">' . $html . '</ol>';
 }
 
-// [ux_toc]...[/ux_toc]
+/**
+ * Whether the wrapped content is empty ([ux_toc][/ux_toc], [ux_toc], or only
+ * empty paragraphs left by wpautop).
+ */
+function silver_toc_content_is_empty( $content ) {
+	return '' === trim( preg_replace( '#</?p[^>]*>|<br\s*/?>|&nbsp;|\s+#i', '', (string) $content ) );
+}
+
+/**
+ * Content of the current page, for a [ux_toc] that wraps nothing:
+ * - combined archive: the content of its combined page;
+ * - term archive: the term description;
+ * - single post / page: its content, unless the table of contents is in that
+ *   content itself (it would list and print the page again).
+ *
+ * @return string Content ready for do_shortcode().
+ */
+function silver_toc_current_content() {
+	$raw = '';
+	if ( function_exists( 'silver_content_combo_current' ) && silver_content_combo_current() ) {
+		$raw = silver_content_combo_description();
+	} elseif ( is_category() || is_tag() || is_tax() ) {
+		$term = get_queried_object();
+		if ( $term instanceof WP_Term ) {
+			$raw = function_exists( 'is_product_taxonomy' ) && is_product_taxonomy()
+				/** This filter is documented in woocommerce/includes/wc-template-functions.php */
+				? apply_filters( 'woocommerce_taxonomy_archive_description_raw', $term->description, $term )
+				: $term->description;
+		}
+	} elseif ( is_singular() ) {
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post && ! post_password_required( $post ) && ! has_shortcode( $post->post_content, 'ux_toc' ) ) {
+			$raw = $post->post_content;
+		}
+	}
+
+	$raw = (string) apply_filters( 'silver_toc_current_content', $raw );
+	if ( '' === trim( $raw ) ) {
+		return '';
+	}
+	// As the_content does, without its other filters (no recursion).
+	if ( has_blocks( $raw ) ) {
+		$raw = do_blocks( $raw );
+	}
+	return shortcode_unautop( wpautop( wptexturize( $raw ) ) );
+}
+
+// [ux_toc]...[/ux_toc]; [ux_toc] alone: the content of the current page.
 function silver_toc_shortcode( $atts, $content = null, $tag = 'ux_toc' ) {
 	$atts = ux_builder_shortcode_atts( array(
 		'_id'        => '',
@@ -156,6 +203,14 @@ function silver_toc_shortcode( $atts, $content = null, $tag = 'ux_toc' ) {
 
 	if ( 'hidden' === $atts['visibility'] ) {
 		return '';
+	}
+
+	// Nothing wrapped: the content of the current page.
+	if ( silver_toc_content_is_empty( $content ) ) {
+		$content = silver_toc_current_content();
+		if ( '' === $content ) {
+			return '';
+		}
 	}
 
 	// In the classic editor, wpautop leaves "</p>" / "<p>" at the edges of

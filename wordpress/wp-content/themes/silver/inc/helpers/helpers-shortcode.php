@@ -162,7 +162,9 @@ function silver_screen_style_tag( $id, $rules, $values ) {
       }
       $declaration = $rule['property'] . ':' . $value . ( ! empty( $rule['important'] ) ? ' !important' : '' );
       foreach ( array_map( 'trim', explode( ',', $rule['selector'] ?? '' ) ) as $selector ) {
-        $media[ $index ][ trim( '#' . $id . ' ' . $selector ) ][] = $declaration;
+        // "&:hover", "&.is-active": the element itself, like in Sass.
+        $full = 0 === strpos( $selector, '&' ) ? '#' . $id . substr( $selector, 1 ) : trim( '#' . $id . ' ' . $selector );
+        $media[ $index ][ $full ][] = $declaration;
       }
     }
   }
@@ -289,7 +291,23 @@ function silver_responsive_color_map( $tag ) {
     // Third item: the option default, which UX Builder does not save; used as
     // the base when only larger screens are saved (else the smallest saved
     // screen would become the base, mobile included).
-    'title'                 => array( 'highlight_color' => array( '.section-title-main > .primary-color', 'color', 'var(--fs-color-primary)' ) ),
+    'title'                 => array(
+      'highlight_color' => array( '.section-title-main > .primary-color', 'color', 'var(--fs-color-primary)' ),
+      'icon_color'      => array( '.section-title-main > i', 'color' ),
+    ),
+    // Icon colors (Icon > Icon color, hover / active).
+    'button'                => array(
+      'icon_color'       => array( '> .button > i', 'color' ),
+      'icon_color_hover' => array( '> .button:hover > i, > .button:focus-visible > i', 'color' ),
+    ),
+    'ux_menu_link'          => array(
+      'icon_color'       => array( '.ux-menu-link__icon', 'color' ),
+      'icon_color_hover' => array( '> .ux-menu-link__link:hover > .ux-menu-link__icon, &.ux-menu-link--active .ux-menu-link__icon', 'color' ),
+    ),
+    'ux_mega_menu_item'     => array(
+      'icon_color'        => array( '.ux-mega-menu-tab-media > i, .ux-mega-menu-heading-media > i', 'color' ),
+      'icon_color_active' => array( '> .ux-mega-menu-tab:hover .ux-mega-menu-tab-media > i, &.is-active > .ux-mega-menu-tab .ux-mega-menu-tab-media > i', 'color' ),
+    ),
     'featured_box'          => array(
       'title_color'       => array( '.icon-box-title', 'color' ),
       'title_small_color' => array( '.icon-box-title-small', 'color' ),
@@ -304,9 +322,11 @@ function silver_responsive_color_map( $tag ) {
     'testimonial'           => array(
       'initials_bg'    => array( '.testimonial-initials', 'background-color' ),
       'initials_color' => array( '.testimonial-initials', 'color' ),
+      'border_color'   => array( '> .is-border', 'border-color' ),
     ),
     'ux_image'              => $overlay,
     'blog_posts'            => $overlay,
+    'ux_posts'              => $overlay,
     'team_member'           => $overlay,
     'ux_image_box'          => $overlay,
     'ux_product_categories' => $overlay,
@@ -320,6 +340,24 @@ function silver_responsive_color_map( $tag ) {
     'map'                   => array( 'content_color' => array( '.map-inner' . str_replace( ', ', ', .map-inner ', $text ), 'color' ) ),
     'row'                   => array( 'col_color' => array( '> .col > .col-inner' . str_replace( ', ', ', > .col > .col-inner ', $text ), 'color' ) ),
   );
+  // Màu chữ (font_color) in place of the Light / Dark option: the color of the
+  // element (of the item text in the grids); class has-silver-text makes
+  // headings, paragraphs, lists... inherit it (assets/css/src/silver.css), so
+  // an inner element with its own color wins whatever the order of the CSS.
+  // Also on the inner part that gets the old class "dark" (its own color).
+  if ( function_exists( 'silver_builder_legacy_text_schemes' ) ) {
+    $inner = array(
+      'col'         => ', > .col-inner, > .is-sticky-column > .is-sticky-column__inner > .col-inner',
+      'text_box'    => ', .text-box-content',
+      'page_header' => ', .page-title',
+    );
+    foreach ( silver_builder_legacy_text_schemes() as $name => $legacy ) {
+      $box = 'text_color' === $legacy[0] && 'light' === $legacy[1] && ! isset( $inner[ $name ] );
+      $map[ $name ] = ( $map[ $name ] ?? array() ) + array(
+        'font_color' => array( $box ? '.box-text' : ( $inner[ $name ] ?? '' ), 'color', '', $box ? 'box' : 'text' ),
+      );
+    }
+  }
   return apply_filters( 'silver_responsive_color_map', $map[ $tag ] ?? array(), $tag );
 }
 
@@ -351,14 +389,19 @@ function silver_shortcode_responsive_colors( $output, $tag, $atts ) {
   if ( ! $map || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
     return $output;
   }
-  $rules  = array();
-  $values = array();
+  $rules   = array();
+  $values  = array();
+  $classes = array();
   foreach ( $atts as $key => $value ) {
     $name = preg_replace( '/__(?:sm|md|ml|lg)$/', '', (string) $key );
     if ( isset( $map[ $name ] ) && '' !== silver_css_color_value( $value ) ) {
       $values[ $key ] = silver_css_color_value( $value );
       $values += array( $name => '' );
       $rules[ $name ] = array( 'selector' => $map[ $name ][0], 'property' => $map[ $name ][1], 'important' => true );
+      // Text colors that headings, paragraphs... inherit (see silver_responsive_color_map()).
+      if ( ! empty( $map[ $name ][3] ) ) {
+        $classes[] = 'box' === $map[ $name ][3] ? 'has-silver-box-text' : 'has-silver-text';
+      }
     }
   }
   if ( ! $values ) {
@@ -379,6 +422,9 @@ function silver_shortcode_responsive_colors( $output, $tag, $atts ) {
     if ( ! $id ) {
       $id = wp_unique_id( 'silver-color-' );
       $html->set_attribute( 'id', $id );
+    }
+    foreach ( array_unique( $classes ) as $class ) {
+      $html->add_class( $class );
     }
     return $html->get_updated_html() . silver_screen_style_tag( $id, $rules, $values );
   }
@@ -551,6 +597,11 @@ function get_silver_repeater_start( $atts ) {
 	// row so sliders never turn the <style> tag into a slide.
 	if ( ! empty( $atts['responsive_atts'] ) && $atts['id'] ) {
 		echo silver_responsive_repeater_style( $atts['id'], $atts['responsive_atts'] ); // phpcs:ignore WordPress.Security.EscapeOutput
+	}
+	// Box Shadow group of the shortcode ("shadow_atts"): each item (.col-inner),
+	// hover on the item hovered, like the Depth options.
+	if ( ! empty( $atts['shadow_atts'] ) && $atts['id'] && silver_builder_has_box_shadow( $atts['shadow_atts'] ) ) {
+		echo silver_builder_box_shadow_style( $atts['id'], (array) $atts['shadow_atts'], '.col > .col-inner', '.col > .col-inner:hover' ); // phpcs:ignore WordPress.Security.EscapeOutput
 	}
   ?>
 
@@ -743,6 +794,11 @@ function get_shortcode_inline_css($args){
       foreach ($args as $key => $value) {
         $unit = array_key_exists( 'unit', $value ) ? $value['unit'] : null;
         if ( ! $value['value'] ) continue;
+        // A gradient of a color option: background-image (see silver_css_is_gradient()).
+        if ( $value['attribute'] === 'background-color' && function_exists( 'silver_css_is_gradient' ) && silver_css_is_gradient( $value['value'] ) ) {
+          $style .= 'background-image:' . trim( $value['value'] ) . ';';
+          continue;
+        }
         // A typed value with its own unit (300px, 20rem, calc(...)) is kept;
         // a number gets the default unit, as before. Invalid values are dropped.
         if ( $unit !== null && ! is_numeric( trim( (string) $value['value'] ) ) ) {
@@ -1418,4 +1474,285 @@ function silver_array_insert( array $array, array $values, $offset ) {
  */
 function silver_is_multi_gallery( $gallery_type ) {
 	return in_array( $gallery_type, get_theme_mod( 'flatsome_separate_lightbox_galleries', [] ), true );
+}
+
+/**
+ * Attributes of the Box Shadow group (inc/builder/shortcodes/commons/box-shadow.php),
+ * to add to the defaults of a shortcode.
+ *
+ * @return array
+ */
+function silver_builder_box_shadow_atts() {
+  return array(
+    'shadow'        => '',
+    'shadow_x'      => '0',
+    'shadow_y'      => '8',
+    'shadow_blur'   => '24',
+    'shadow_spread' => '0',
+    'shadow_color'  => 'rgba(0,0,0,0.15)',
+    'shadow_inset'  => 'false',
+    'shadow_hover'  => '',
+    'shadow_hover_x'      => '0',
+    'shadow_hover_y'      => '14',
+    'shadow_hover_blur'   => '28',
+    'shadow_hover_spread' => '0',
+    'shadow_hover_color'  => 'rgba(0,0,0,0.2)',
+    'shadow_hover_inset'  => 'false',
+    'box_overflow'  => '',
+    'box_overflow__md' => '',
+    'box_overflow__ml' => '',
+    'box_overflow__lg' => '',
+  );
+}
+
+/**
+ * Overflow of the Box Shadow group per screen, mobile-first (index 0 =
+ * box_overflow, then __md, __ml, __lg); only valid values ('' = the
+ * stylesheet's, or the smaller screen's).
+ *
+ * @param array $atts Shortcode attributes.
+ * @return array Breakpoint index => value.
+ */
+function silver_builder_box_overflow( $atts ) {
+  $atts   = (array) $atts;
+  $values = array();
+  foreach ( array( '', '__md', '__ml', '__lg' ) as $index => $suffix ) {
+    $value = isset( $atts[ 'box_overflow' . $suffix ] ) ? (string) $atts[ 'box_overflow' . $suffix ] : '';
+    if ( in_array( $value, array( 'visible', 'hidden', 'clip', 'auto' ), true ) ) $values[ $index ] = $value;
+  }
+  return $values;
+}
+
+/**
+ * CSS of the responsive Overflow of the Box Shadow group.
+ *
+ * @param string $target Full selector of the part.
+ * @param array  $atts   Shortcode attributes.
+ * @return string
+ */
+function silver_builder_box_overflow_css( $target, $atts ) {
+  $values = silver_builder_box_overflow( $atts );
+  if ( ! $values ) return '';
+  $breakpoints = array_values( get_ux_builder_breakpoints() );
+  $css      = '';
+  $previous = '';
+  foreach ( $values as $index => $value ) {
+    if ( $value === $previous ) continue;
+    $previous = $value;
+    $rule = $target . '{overflow:' . $value . '}';
+    $css .= $index > 0 && isset( $breakpoints[ $index - 1 ] )
+      ? '@media (min-width:' . (int) $breakpoints[ $index - 1 ]['width'] . 'px){' . $rule . '}'
+      : $rule;
+  }
+  return $css;
+}
+
+/**
+ * box-shadow value of a Box Shadow level: 1-5 (the Depth shadows,
+ * .box-shadow-N in silver.css), "none", or "custom" from the custom fields.
+ *
+ * @param string $level  Level.
+ * @param array  $atts   Shortcode attributes (custom fields).
+ * @param string $prefix Prefix of the custom fields: "shadow_" or "shadow_hover_".
+ * @return string '' when unknown.
+ */
+function silver_builder_box_shadow_value( $level, $atts = array(), $prefix = 'shadow_' ) {
+  $levels = array(
+    '1'    => '0 1px 3px -2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.24)',
+    '2'    => '0 3px 6px -4px rgba(0,0,0,.16), 0 3px 6px rgba(0,0,0,.23)',
+    '3'    => '0 10px 20px rgba(0,0,0,.19), 0 6px 6px rgba(0,0,0,.22)',
+    '4'    => '0 14px 28px rgba(0,0,0,.25), 0 10px 10px rgba(0,0,0,.1)',
+    '5'    => '0 30px 40px 0 rgba(0,0,0,.2)',
+    'none' => 'none',
+  );
+  $level = (string) $level;
+  if ( isset( $levels[ $level ] ) ) return $levels[ $level ];
+  if ( 'custom' !== $level ) return '';
+
+  $px = static function ( $key, $default ) use ( $atts ) {
+    $value = isset( $atts[ $key ] ) && is_numeric( $atts[ $key ] ) ? (float) $atts[ $key ] : $default;
+    return ( 0.0 === (float) $value ? '0' : rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' ) . 'px' );
+  };
+  // Defaults of the builder fields (the builder does not save a default value).
+  $hover = 'shadow_hover_' === $prefix;
+  $d     = $hover
+    ? array( 'x' => 0, 'y' => 14, 'blur' => 28, 'spread' => 0, 'color' => 'rgba(0,0,0,0.2)' )
+    : array( 'x' => 0, 'y' => 8, 'blur' => 24, 'spread' => 0, 'color' => 'rgba(0,0,0,0.15)' );
+  $prefix = $hover ? 'shadow_hover_' : 'shadow_';
+  $color = isset( $atts[ $prefix . 'color' ] ) ? trim( (string) $atts[ $prefix . 'color' ] ) : '';
+  // A color of the picker: rgb()/rgba()/hsl()/hex/var(), nothing else.
+  if ( ! preg_match( '/^(#[0-9a-f]{3,8}|(rgba?|hsla?)\([\d\s.,%\/]+\)|var\(--[\w-]+\))$/i', $color ) ) {
+    $color = $d['color'];
+  }
+  $inset = isset( $atts[ $prefix . 'inset' ] ) && 'true' === $atts[ $prefix . 'inset' ] ? 'inset ' : '';
+
+  return $inset . $px( $prefix . 'x', $d['x'] ) . ' ' . $px( $prefix . 'y', $d['y'] ) . ' ' . $px( $prefix . 'blur', $d['blur'] ) . ' ' . $px( $prefix . 'spread', $d['spread'] ) . ' ' . $color;
+}
+
+/**
+ * Style tag of the Box Shadow group of an element: its shadow, the hover
+ * shadow, the responsive Overflow.
+ *
+ * @param string      $id             Element ID (without #).
+ * @param array       $atts           Shortcode attributes.
+ * @param string      $selector       Part that gets the shadow, after #id ('' = the element).
+ * @param string|null $hover_selector Part hovered, after #id (e.g. "> .col > .col-inner:hover"
+ *                                    for each column of a row); null = #id:hover {$selector}.
+ * @return string '' without a shadow.
+ */
+function silver_builder_box_shadow_style( $id, $atts, $selector = '', $hover_selector = null ) {
+  $shadow = silver_builder_box_shadow_value( isset( $atts['shadow'] ) ? $atts['shadow'] : '', $atts );
+  $hover  = silver_builder_box_shadow_value( isset( $atts['shadow_hover'] ) ? $atts['shadow_hover'] : '', $atts, 'shadow_hover_' );
+  $target   = '#' . $id . ( '' !== $selector ? ' ' . $selector : '' );
+  $overflow = silver_builder_box_overflow_css( $target, $atts );
+  if ( '' === $shadow && '' === $hover ) {
+    // Overflow alone (on the same part as the shadow).
+    return '' === $overflow ? '' : '<style>' . $overflow . '</style>';
+  }
+
+  $hovered = null !== $hover_selector
+    ? '#' . $id . ' ' . $hover_selector
+    : '#' . $id . ':hover' . ( '' !== $selector ? ' ' . $selector : '' );
+  $css    = $target . '{' . ( '' !== $shadow ? 'box-shadow:' . $shadow . ';' : '' ) . 'transition:box-shadow .3s}' . $overflow;
+  if ( '' !== $hover ) $css .= $hovered . '{box-shadow:' . $hover . '}';
+  // Moving is a choice of the visitor's system: none with reduced motion.
+
+  return '<style>' . $css . '</style>';
+}
+
+/**
+ * Whether the Box Shadow group of an element prints CSS (to give it an ID).
+ *
+ * @param array $atts Shortcode attributes.
+ * @return bool
+ */
+function silver_builder_has_box_shadow( $atts ) {
+  $atts = (array) $atts;
+  return ! empty( $atts['shadow'] ) || ! empty( $atts['shadow_hover'] )
+    || array() !== silver_builder_box_overflow( $atts );
+}
+
+/**
+ * Elements whose Box Shadow group is printed after their render
+ * (silver_builder_box_shadow_tag()), without code in the shortcode itself:
+ * tag => array( part with the shadow after #id, class of the element that
+ * gets the ID ('' = the first element), part hovered after #id or null ).
+ * The other elements print it themselves (Container, Row, Col, Section,
+ * Stack, Image, Image Box, Icon Box, Testimonial, Button) or through
+ * get_silver_repeater_start() (Posts, Blog posts, Products, Product
+ * categories, Terms, Gallery: each item).
+ *
+ * @return array
+ */
+function silver_builder_box_shadow_tags() {
+  return array(
+    'ux_banner'      => array( '', '', null ),
+    'col_grid'       => array( '> .col-inner', '', null ),
+    'text_box'       => array( '.text-box-content', '', null ),
+    'ux_price_table' => array( '> div:first-child', '', null ),
+    'team_member'    => array( '', '', null ),
+    'ux_video'       => array( '', '', null ),
+    'map'            => array( '', '', null ),
+    'message_box'    => array( '', '', null ),
+    'accordion'      => array( '', 'accordion', null ),
+    'tabgroup'       => array( '> .tab-panels', '', null ),
+    'ux_menu'        => array( '', '', null ),
+    'ux_wp_menu'     => array( '', '', null ),
+    'ux_hotspot'     => array( 'a', '', null ),
+  );
+}
+
+/**
+ * Box Shadow of the elements of silver_builder_box_shadow_tags(): the ID of
+ * the element (its own, else a new one) and the style tag after the output.
+ *
+ * @param string       $output Shortcode output.
+ * @param string       $tag    Shortcode tag.
+ * @param array|string $attr   Shortcode attributes.
+ * @return string
+ */
+function silver_builder_box_shadow_tag( $output, $tag, $attr ) {
+  $tags = silver_builder_box_shadow_tags();
+  if ( ! isset( $tags[ $tag ] ) || ! is_array( $attr ) || ! silver_builder_has_box_shadow( $attr ) || '' === trim( (string) $output ) ) {
+    return $output;
+  }
+  list( $selector, $root_class, $hover_selector ) = $tags[ $tag ];
+
+  // The element: the first tag (style / script tags left out), or the first
+  // one with the class.
+  $pattern = '' === $root_class
+    ? '/<(?!\/|style\b|script\b|!--)([a-z][a-z0-9]*)\b[^>]*>/i'
+    : '/<([a-z][a-z0-9]*)\b[^>]*\bclass="(?:[^"]*\s)?' . preg_quote( $root_class, '/' ) . '(?:\s[^"]*)?"[^>]*>/i';
+  // Skip the leading style / script blocks for the first-tag case.
+  $offset = 0;
+  if ( '' === $root_class && preg_match( '/^\s*(?:<(style|script)\b.*?<\/\1>\s*)+/is', $output, $lead ) ) {
+    $offset = strlen( $lead[0] );
+  }
+  if ( ! preg_match( $pattern, $output, $match, PREG_OFFSET_CAPTURE, $offset ) ) {
+    return $output;
+  }
+  $open = $match[0][0];
+  if ( preg_match( '/\sid="([^"]+)"/', $open, $id ) ) {
+    $id = $id[1];
+  } else {
+    $id     = sanitize_html_class( $tag ) . '-' . wp_rand();
+    $tag_at = $match[0][1] + 1 + strlen( $match[1][0] );
+    $output = substr_replace( $output, ' id="' . esc_attr( $id ) . '"', $tag_at, 0 );
+  }
+
+  return $output . silver_builder_box_shadow_style( $id, $attr, $selector, $hover_selector );
+}
+add_filter( 'do_shortcode_tag', 'silver_builder_box_shadow_tag', 10, 3 );
+
+/**
+ * Style tag of the Box group (box_bg, box_padding, box_border,
+ * box_border_style, box_border_color, box_radius) of Icon Box and Image Box,
+ * per screen, on the element itself. Only the options set print CSS; border
+ * style and color only with a width.
+ *
+ * @param string $id                   Element ID.
+ * @param array  $box_atts             Shortcode attributes, empty values left out.
+ * @param string $default_border_color Border color without Box border color
+ *                                     ('' = the stylesheet's).
+ * @param bool   $clip                 Clip the content to the rounded corners.
+ * @return string '' when nothing is set.
+ */
+function silver_builder_box_style( $id, $box_atts, $default_border_color = '', $clip = false ) {
+  $box_set = static function ( $name ) use ( &$box_atts ) {
+    return (bool) preg_grep( '/^' . $name . '(__(?:sm|md|ml|lg))?$/', array_keys( $box_atts ) );
+  };
+  // The slider default (0) prints nothing.
+  if ( isset( $box_atts['box_radius'] ) && '0' === (string) $box_atts['box_radius'] ) unset( $box_atts['box_radius'] );
+  if ( ! ( $box_set( 'box_bg' ) || $box_set( 'box_padding' ) || $box_set( 'box_border' ) || $box_set( 'box_radius' ) ) ) {
+    return '';
+  }
+
+  $box_rules = array(
+    'box_bg'      => array( 'selector' => '', 'property' => 'background-color' ),
+    'box_padding' => array( 'selector' => '', 'property' => 'padding' ),
+    'box_radius'  => array( 'selector' => '', 'property' => 'border-radius', 'unit' => 'px', 'css_value' => true ),
+  );
+  if ( $box_set( 'box_border' ) ) {
+    $box_rules += array(
+      'box_border'       => array( 'selector' => '', 'property' => 'border-width' ),
+      'box_border_style' => array( 'selector' => '', 'property' => 'border-style' ),
+      'box_border_color' => array( 'selector' => '', 'property' => 'border-color' ),
+    );
+    // Solid is the option default, which UX Builder does not save.
+    if ( empty( $box_atts['box_border_style'] ) ) $box_atts['box_border_style'] = 'solid';
+    foreach ( preg_grep( '/^box_border_style(__(?:sm|md|ml|lg))?$/', array_keys( $box_atts ) ) as $key ) {
+      if ( ! in_array( $box_atts[ $key ], array( 'solid', 'dashed', 'dotted', 'double' ), true ) ) unset( $box_atts[ $key ] );
+    }
+    if ( '' !== $default_border_color && empty( $box_atts['box_border_color'] ) ) $box_atts['box_border_color'] = $default_border_color;
+    // A border set only for a larger screen: width 0 below it, else the
+    // solid style would draw a medium (3px) border there.
+    if ( ! isset( $box_atts['box_border'] ) ) $box_atts['box_border'] = '0';
+  }
+  $has_radius = $box_set( 'box_radius' );
+  $box_atts  += array_fill_keys( array_keys( $box_rules ), '' );
+  $style      = ux_builder_element_style_tag( $id, $box_rules, $box_atts );
+  if ( $clip && $has_radius ) {
+    $style .= '<style>#' . $id . '{overflow:hidden}</style>';
+  }
+  return $style;
 }

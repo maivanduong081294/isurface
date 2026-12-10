@@ -209,7 +209,16 @@ function button_shortcode($atts, $content = null)
 	}
 
 	// Template is located in template-parts/shortcodes.
-	return silver_template('shortcodes/button', get_defined_vars()) . $icon_style . $align_style;
+	// Box Shadow on the button (inside .silver-button-wrapper, which has the ID).
+	$shadow_style = '';
+	if (silver_builder_has_box_shadow($atts)) {
+		if (! $_id) {
+			$_id = 'button-' . wp_rand();
+		}
+		$shadow_style = silver_builder_box_shadow_style($_id, $atts, '> .button');
+	}
+
+	return silver_template('shortcodes/button', get_defined_vars()) . $icon_style . $align_style . $shadow_style;
 }
 
 add_shortcode('button', 'button_shortcode');

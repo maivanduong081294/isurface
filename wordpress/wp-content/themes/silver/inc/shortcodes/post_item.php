@@ -308,10 +308,10 @@ function silver_post_meta_attachment_id($value)
  * @param string $key Meta key.
  * @return bool
  */
-function silver_post_meta_is_acf_media($key)
+function silver_post_meta_is_acf_media($key, $object_id = null)
 {
   if (! function_exists('get_field_object')) return false;
-  $field = get_field_object($key, get_the_ID(), false, false);
+  $field = get_field_object($key, null === $object_id ? get_the_ID() : $object_id, false, false);
   return is_array($field) && isset($field['type']) && in_array($field['type'], array('image', 'file', 'gallery'), true);
 }
 
@@ -591,31 +591,33 @@ function silver_post_meta_render_item($value, $atts, &$media = false)
   return wp_kses_post($value);
 }
 
-function silver_post_meta_shortcode($atts, $content = null, $tag = 'post_meta')
+/** Attributes of Post Meta and Term Meta (inc/shortcodes/term_item.php). */
+function silver_post_meta_default_atts()
 {
-  $atts = ux_builder_shortcode_atts(
-    array(
-      'label'      => '',
-      'meta_key'   => '',
-      'sub_key'    => '',
-      'display'    => 'auto',
-      'image_size' => 'large',
-      'separator'   => 'auto',
-      'all_values'  => 'false',
-      'embed_ratio' => 'auto',
-      'embed_width' => '',
-      'thumb_quality' => 'auto',
-    ) + silver_post_item_common_atts(),
-    $atts,
-    $tag
-  );
-  if (! in_array($atts['display'], array('auto', 'text', 'media', 'image', 'video', 'audio', 'embed', 'thumbnail', 'file', 'link'), true)) $atts['display'] = 'auto';
+  return array(
+    'label'         => '',
+    'meta_key'      => '',
+    'sub_key'       => '',
+    'display'       => 'auto',
+    'image_size'    => 'large',
+    'separator'     => 'auto',
+    'all_values'    => 'false',
+    'embed_ratio'   => 'auto',
+    'embed_width'   => '',
+    'thumb_quality' => 'auto',
+  ) + silver_post_item_common_atts();
+}
 
-  $key = trim($atts['meta_key']);
-  if ($key === '') return silver_post_item_wrap('meta', '', $atts);
-  $atts['_media'] = 'auto' === $atts['display'] && silver_post_meta_is_acf_media($key);
-
-  $rows  = 'true' === $atts['all_values'] ? get_post_meta(get_the_ID(), $key, false) : array(get_post_meta(get_the_ID(), $key, true));
+/**
+ * HTML of the rows of a meta key (label, items, separator), shared by Post
+ * Meta and Term Meta.
+ *
+ * @param array $rows Meta rows (one row unless All values).
+ * @param array $atts Parsed attributes; _media: Auto reads attachment IDs.
+ * @return string '' without a value.
+ */
+function silver_post_meta_render_rows($rows, $atts)
+{
   $items    = array();
   $has_text = false;
   foreach ((array) $rows as $row) {
@@ -627,7 +629,7 @@ function silver_post_meta_shortcode($atts, $content = null, $tag = 'post_meta')
       if (! $media) $has_text = true;
     }
   }
-  if (! $items) return silver_post_item_wrap('meta', '', $atts);
+  if (! $items) return '';
 
   // Auto: a comma between texts, media side by side.
   $separator = $atts['separator'];
@@ -650,6 +652,20 @@ function silver_post_meta_shortcode($atts, $content = null, $tag = 'post_meta')
       $html = implode(', ', $items);
   }
 
-  return silver_post_item_wrap('meta', silver_post_item_label_value($atts['label'], $html), $atts);
+  return silver_post_item_label_value($atts['label'], $html);
+}
+
+function silver_post_meta_shortcode($atts, $content = null, $tag = 'post_meta')
+{
+  $atts = ux_builder_shortcode_atts(silver_post_meta_default_atts(), $atts, $tag);
+  if (! in_array($atts['display'], array('auto', 'text', 'media', 'image', 'video', 'audio', 'embed', 'thumbnail', 'file', 'link'), true)) $atts['display'] = 'auto';
+
+  $key = trim($atts['meta_key']);
+  if ($key === '') return silver_post_item_wrap('meta', '', $atts);
+  $atts['_media'] = 'auto' === $atts['display'] && silver_post_meta_is_acf_media($key);
+
+  $rows = 'true' === $atts['all_values'] ? get_post_meta(get_the_ID(), $key, false) : array(get_post_meta(get_the_ID(), $key, true));
+
+  return silver_post_item_wrap('meta', silver_post_meta_render_rows($rows, $atts), $atts);
 }
 add_shortcode('post_meta', 'silver_post_meta_shortcode');

@@ -90,6 +90,8 @@ $advanced = array('advanced_options' => require( __DIR__ . '/commons/advanced.ph
 $options = array_merge($options, $advanced);
 
 
+$options['shadow_options'] = require __DIR__ . '/commons/box-shadow.php';
+
 add_ux_builder_shortcode( 'ux_product_categories', array(
     'name' => 'Product Categories',
     'category' => __( 'Shop' ),
