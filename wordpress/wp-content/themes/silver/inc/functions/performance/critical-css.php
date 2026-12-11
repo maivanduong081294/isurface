@@ -166,13 +166,13 @@ function silver_critical_file_md5( $file ) {
  * @return string '' when none.
  */
 function silver_critical_main_taxonomy( $post_type ) {
-	// Known ones first (products also have brands), then the URL taxonomy of
-	// a post type of Công cụ > Loại nội dung.
+	// Known ones first (products also have brands), then the primary taxonomy of
+	// a post type of Công cụ > Loại nội dung (its primary taxonomy).
 	$preferred = array( 'post' => 'category', 'product' => 'product_cat', 'featured_item' => 'featured_item_category' );
-	if ( function_exists( 'silver_content_types_config' ) ) {
-		$config = silver_content_types_config();
-		if ( ! empty( $config['post_types'][ $post_type ]['url_taxonomy'] ) ) {
-			$preferred[ $post_type ] = $config['post_types'][ $post_type ]['url_taxonomy'];
+	if ( function_exists( 'silver_content_primary_taxonomy' ) ) {
+		$primary = silver_content_primary_taxonomy( silver_content_types_config()['post_types'][ $post_type ] ?? array(), false );
+		if ( '' !== $primary ) {
+			$preferred[ $post_type ] = $primary;
 		}
 	}
 	if ( isset( $preferred[ $post_type ] ) && is_object_in_taxonomy( $post_type, $preferred[ $post_type ] ) ) {

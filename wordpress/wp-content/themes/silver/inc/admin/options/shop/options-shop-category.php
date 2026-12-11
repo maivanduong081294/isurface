@@ -53,6 +53,28 @@ Silver_Option::add_field( 'option', array(
 	),
 ) );
 
+// UX Block layout of the shop page and the product categories, tags and
+// attributes (inc/woocommerce/structure-wc-layouts.php), after the layout of
+// the category and of its parents.
+Silver_Option::add_field( 'option', array(
+	'type'        => 'select',
+	'settings'    => 'shop_archive_block',
+	'label'       => __( 'UX Block trang cửa hàng', 'silver' ),
+	'description' => __( 'Thay bố cục trang cửa hàng, danh mục, thẻ và thuộc tính sản phẩm bằng UX Block. Danh mục đã chọn Bố cục trang mục riêng (hoặc mục cha đã chọn) vẫn theo lựa chọn đó. Để liệt kê sản phẩm, block cần phần tử Product Archive. Không chọn: dùng bố cục ở trên.', 'silver' ),
+	'section'     => 'woocommerce_product_catalog',
+	'default'     => '',
+	'choices'     => silver_customizer_blocks(),
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'     => 'select',
+	'settings' => 'shop_archive_block_layout',
+	'label'    => __( 'Hiển thị UX Block trang cửa hàng', 'silver' ),
+	'section'  => 'woocommerce_product_catalog',
+	'default'  => 'ux-block-main',
+	'choices'  => silver_content_theme_block_displays(),
+) );
+
 Silver_Option::add_field( 'option', array(
 	'type'            => 'checkbox',
 	'settings'        => 'category_sticky_sidebar',

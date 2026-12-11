@@ -53,7 +53,9 @@ function silver_content_term_archive_choices() {
 function silver_content_term_archive_settings( $taxonomy ) {
 	$settings = silver_content_types_config()['taxonomies'][ $taxonomy ] ?? null;
 	if ( null === $settings && 'category' === $taxonomy ) {
-		$settings = array( 'public' => true, 'archive_layout' => '', 'archive_style' => '', 'native' => true );
+		// Blog categories: the UX Block of the theme options (Blog > Blog page).
+		list( $layout, $block ) = silver_content_theme_block_layout( 'blog_archive_block', 'blog_archive_block_layout' );
+		$settings = array( 'public' => true, 'archive_layout' => $layout, 'archive_block' => $block, 'archive_style' => '', 'native' => true );
 	}
 	return $settings;
 }
@@ -128,7 +130,8 @@ function silver_content_term_archive_layout( $term, $skip_own = false ) {
 	}
 
 	$layout = $settings['archive_layout'] ?? '';
-	$result = array( 'layout' => $layout, 'block' => null, 'page' => null, 'source' => 'taxonomy', 'term' => 0, 'per_term' => false );
+	// Blog categories: "taxonomy" is the theme options.
+	$result = array( 'layout' => $layout, 'block' => null, 'page' => null, 'source' => 'taxonomy', 'term' => 0, 'per_term' => false, 'theme' => ! empty( $settings['native'] ) );
 	if ( 'term-block' === $layout ) {
 		// Shared block of the terms without their own.
 		$result['layout'] = 'ux-block-main';
@@ -236,6 +239,10 @@ function silver_content_term_archive_describe( $resolved ) {
 		/* translators: 1: layout, 2: term name. */
 		return $term instanceof WP_Term ? sprintf( __( '%1$s (từ mục cha “%2$s”)', 'silver' ), $text, $term->name ) : $text;
 	}
+	if ( ! empty( $resolved['theme'] ) ) {
+		/* translators: %s: layout. */
+		return sprintf( __( '%s (cài đặt theme)', 'silver' ), $text );
+	}
 	/* translators: %s: layout. */
 	return sprintf( __( '%s (từ taxonomy)', 'silver' ), $text );
 }
@@ -262,7 +269,15 @@ function silver_content_term_archive_field( $term ) {
 		$default = silver_content_term_archive_describe( silver_content_term_archive_layout( $term, true ) );
 		$style_default = silver_content_term_archive_style( $term, true );
 	} else {
-		$default = silver_content_term_archive_describe( array( 'layout' => 'term-block' === ( $settings['archive_layout'] ?? '' ) ? 'ux-block-main' : ( $settings['archive_layout'] ?? '' ), 'block' => null, 'page' => null, 'source' => 'taxonomy', 'term' => 0 ) );
+		$taxonomy_layout = $settings['archive_layout'] ?? '';
+		$default = silver_content_term_archive_describe( array(
+			'layout' => 'term-block' === $taxonomy_layout ? 'ux-block-main' : $taxonomy_layout,
+			'block'  => silver_content_single_layout_uses_block( $taxonomy_layout ) ? silver_content_get_layout_block( $settings['archive_block'] ?? '' ) : null,
+			'page'   => null,
+			'source' => 'taxonomy',
+			'term'   => 0,
+			'theme'  => ! empty( $settings['native'] ),
+		) );
 		$style_default = (string) ( $settings['archive_style'] ?? '' );
 	}
 	$styles = silver_content_term_archive_styles();

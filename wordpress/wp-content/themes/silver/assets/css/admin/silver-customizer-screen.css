@@ -1,0 +1,712 @@
+/*
+ * Customizer sidebar (customize.php): the look of Công cụ > Loại nội dung
+ * and Silver > Advanced (silver-content-types.css, silver-advanced-options.css).
+ * Loaded after admin-customizer.css. Only the look changes: the structure
+ * (sidebar + preview) and the controls are WordPress's and Kirki's.
+ */
+
+#customize-controls {
+  --silver-ink: #17263d;
+  --silver-muted: #4d5c70;
+  --silver-line: #dbe3ed;
+  --silver-control: #8796a9;
+  --silver-soft: #f4f7fc;
+  --silver-accent: #214e9a;
+  --silver-accent-hover: #163970;
+  --silver-accent-soft: #eaf1ff;
+  --silver-radius: 8px;
+  background: var(--silver-soft);
+  color: var(--silver-ink);
+}
+
+/* Top bar: dark, as the header of the tool pages */
+
+#customize-header-actions {
+  border-bottom: 0;
+  background: linear-gradient(118deg, #101d33 10%, #203b62 72%, #294a75);
+}
+
+#customize-controls .customize-controls-close {
+  border-color: #ffffff26;
+  background: transparent;
+  color: #dbe8f9;
+}
+
+#customize-controls .customize-controls-close:hover,
+#customize-controls .customize-controls-close:focus {
+  background: #ffffff1f;
+  color: #fff;
+}
+
+#customize-header-actions .button.button-primary,
+#customize-header-actions .button-primary.save {
+  min-height: 32px;
+  border: 1px solid #fff;
+  border-radius: var(--silver-radius);
+  background: #fff;
+  box-shadow: none;
+  color: var(--silver-accent);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+#customize-header-actions .button.button-primary:hover,
+#customize-header-actions .button.button-primary:focus {
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+#customize-header-actions .button.button-primary:disabled,
+#customize-header-actions .button.button-primary.disabled {
+  border-color: #ffffff40 !important;
+  background: #ffffff1a !important;
+  color: #dbe8f9 !important;
+}
+
+#customize-header-actions #publish-settings {
+  border-left-color: var(--silver-line);
+}
+
+#customize-header-actions .spinner {
+  filter: invert(1);
+}
+
+/* "You are customizing" and the active theme */
+
+#customize-controls #customize-info .accordion-section-title,
+#customize-controls .customize-section-title,
+#customize-controls .panel-meta.customize-info .accordion-section-title,
+#customize-theme-controls #accordion-section-themes > .accordion-section-title {
+  border-bottom: 1px solid var(--silver-line);
+  background: #fff;
+}
+
+#customize-controls #customize-info {
+  border: 0;
+}
+
+#customize-controls .preview-notice {
+  color: var(--silver-muted);
+}
+
+#customize-controls .panel-title.site-title,
+#customize-controls .preview-notice .panel-title {
+  color: var(--silver-accent);
+  font-weight: 600;
+}
+
+#customize-controls .customize-help-toggle {
+  color: var(--silver-muted);
+}
+
+/* Lists of panels and sections: cards with an icon */
+
+#customize-theme-controls .customize-pane-parent,
+#customize-theme-controls .customize-pane-child .accordion-section:has(> .accordion-section-title) {
+  background: transparent;
+}
+
+#customize-theme-controls .customize-pane-parent {
+  padding: 4px 0 12px;
+}
+
+#customize-theme-controls .customize-pane-parent > li.accordion-section,
+#customize-theme-controls .customize-pane-child > li.accordion-section:not(.customize-info):not(.customize-section-description-container) {
+  margin: 8px 10px 0;
+  border: 1px solid var(--silver-line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 3px #17263d0a;
+  overflow: hidden;
+}
+
+#customize-theme-controls .accordion-section-title,
+#customize-theme-controls .accordion-section-title button.accordion-trigger {
+  border: 0;
+  background: #fff;
+  color: var(--silver-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#customize-theme-controls .accordion-section-title button.accordion-trigger {
+  min-height: 46px;
+  border-radius: 10px;
+}
+
+#customize-theme-controls .accordion-section-title:hover,
+#customize-theme-controls .accordion-section-title:focus,
+#customize-theme-controls .accordion-section-title button.accordion-trigger:hover,
+#customize-theme-controls .accordion-section-title button.accordion-trigger:focus {
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+/* The core focus ring sits outside the button and the card clips it to two
+   side lines: the card shows the focus instead (keyboard only). */
+#customize-theme-controls .accordion-section-title button.accordion-trigger:focus {
+  box-shadow: none;
+}
+
+#customize-theme-controls .customize-pane-parent > li.accordion-section:has(> h3 > button:focus-visible),
+#customize-theme-controls .customize-pane-child > li.accordion-section:has(> h3 > button:focus-visible) {
+  border-color: var(--silver-accent);
+  box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+#customize-theme-controls .accordion-section-title:after,
+#customize-theme-controls .accordion-section-title button.accordion-trigger:after {
+  color: var(--silver-control);
+}
+
+#customize-theme-controls > ul > li > h3::before,
+#customize-theme-controls .customize-pane-parent > li > h3::before {
+  color: var(--silver-accent);
+  opacity: 0.85;
+}
+
+#customize-theme-controls > ul > li:hover > h3::before {
+  opacity: 1;
+}
+
+/* Section / panel header (back button, breadcrumb, title) */
+
+#customize-controls .customize-section-title,
+#customize-controls .panel-meta.customize-info .accordion-section-title {
+  margin-top: 0;
+}
+
+#customize-controls .customize-section-back,
+#customize-controls .customize-panel-back {
+  border-right-color: var(--silver-line);
+  border-left: 4px solid transparent;
+  background: #fff;
+  color: var(--silver-muted);
+}
+
+#customize-controls .customize-section-back:hover,
+#customize-controls .customize-section-back:focus,
+#customize-controls .customize-panel-back:hover,
+#customize-controls .customize-panel-back:focus {
+  border-left-color: var(--silver-accent);
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+#customize-controls .customize-section-title h3,
+#customize-controls h3.customize-section-title,
+#customize-controls .panel-meta .accordion-section-title .panel-title {
+  color: var(--silver-ink);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#customize-controls .customize-section-title .customize-action,
+#customize-controls .panel-meta .customize-action {
+  color: var(--silver-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Controls of an open section: rows on a white card */
+
+#customize-theme-controls .customize-pane-child.control-section.open,
+#customize-theme-controls .customize-pane-child.accordion-section-content {
+  background: #fff;
+}
+
+#customize-controls .customize-control {
+  margin-bottom: 14px;
+  color: var(--silver-ink);
+}
+
+#customize-controls .customize-control + .customize-control {
+  padding-top: 14px;
+  border-top-color: var(--silver-line);
+}
+
+#customize-controls .customize-control-title {
+  margin-bottom: 6px;
+  color: var(--silver-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+#customize-controls .description,
+#customize-controls .customize-control-description {
+  color: var(--silver-muted);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.5;
+}
+
+#customize-controls .description a,
+#customize-controls .customize-control-description a {
+  color: var(--silver-accent);
+}
+
+/* Group titles (options-title-divider): the accent bar of the tool pages */
+
+#customize-controls .options-title-divider,
+#customize-controls .options-subtitle-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px -12px -6px;
+  padding: 12px 12px 6px;
+  border-top: 1px solid var(--silver-line);
+  background: linear-gradient(#f4f7fc, #fff);
+  color: var(--silver-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+#customize-controls .options-subtitle-divider {
+  font-size: 13px;
+}
+
+#customize-controls .options-title-divider::before,
+#customize-controls .options-subtitle-divider::before {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--silver-accent);
+  content: "";
+}
+
+#customize-controls .options-subtitle-divider::before {
+  height: 12px;
+  opacity: 0.6;
+}
+
+/* Fields */
+
+#customize-controls .customize-control input[type="text"],
+#customize-controls .customize-control input[type="url"],
+#customize-controls .customize-control input[type="email"],
+#customize-controls .customize-control input[type="search"],
+#customize-controls .customize-control input[type="password"],
+#customize-controls .customize-control input[type="tel"],
+#customize-controls .customize-control input[type="number"],
+#customize-controls .customize-control select,
+#customize-controls .customize-control textarea {
+  border-color: var(--silver-control);
+  border-radius: var(--silver-radius);
+  color: var(--silver-ink);
+  font-size: 14px;
+}
+
+#customize-controls .customize-control input[type="text"],
+#customize-controls .customize-control input[type="url"],
+#customize-controls .customize-control input[type="email"],
+#customize-controls .customize-control input[type="search"],
+#customize-controls .customize-control input[type="password"],
+#customize-controls .customize-control input[type="tel"],
+#customize-controls .customize-control select {
+  min-height: 36px;
+}
+
+/* Small inputs keep their size (color hex, slider value, dimensions). */
+#customize-controls .wp-picker-container input[type="text"],
+#customize-controls .customize-control-kirki-slider input[type="text"],
+#customize-controls .customize-control-kirki-dimensions input {
+  min-height: 30px;
+  border-radius: 6px;
+}
+
+#customize-controls .customize-control input:focus,
+#customize-controls .customize-control select:focus,
+#customize-controls .customize-control textarea:focus,
+#customize-controls .customize-control-kirki-generic textarea:focus {
+  border-color: var(--silver-accent);
+  box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+#customize-controls .customize-control-kirki-generic textarea {
+  border-color: var(--silver-control);
+  border-radius: var(--silver-radius);
+}
+
+#customize-controls input[type="checkbox"]:checked,
+#customize-controls input[type="radio"]:checked {
+  border-color: var(--silver-accent);
+}
+
+#customize-controls input[type="radio"]:checked::before {
+  background-color: var(--silver-accent);
+}
+
+#customize-controls input[type="checkbox"]:checked::before {
+  filter: hue-rotate(10deg) saturate(0.9);
+}
+
+/* Select2 (Kirki selects) */
+
+.wp-customizer .select2-container .select2-selection--single,
+.wp-customizer .select2-container .select2-selection--multiple {
+  min-height: 36px;
+  border-color: var(--silver-control);
+  border-radius: var(--silver-radius);
+}
+
+.wp-customizer .select2-container .select2-selection--single {
+  height: 36px;
+}
+
+.wp-customizer .select2-container .select2-selection--single .select2-selection__rendered {
+  padding-left: 10px;
+  color: var(--silver-ink);
+  line-height: 34px;
+}
+
+.wp-customizer .select2-container .select2-selection--single .select2-selection__arrow {
+  height: 34px;
+}
+
+.wp-customizer .select2-container.select2-container--focus .select2-selection--single,
+.wp-customizer .select2-container.select2-container--open .select2-selection--single,
+.wp-customizer .select2-container.select2-container--open .select2-selection--multiple {
+  border-color: var(--silver-accent, #214e9a);
+  box-shadow: 0 0 0 1px var(--silver-accent, #214e9a);
+}
+
+.wp-customizer .select2-dropdown {
+  border-color: #214e9a;
+}
+
+.wp-customizer .select2-dropdown--below {
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 0 0 1px #214e9a, 0 6px 16px #17263d1f;
+}
+
+.wp-customizer .select2-dropdown--above {
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 0 0 1px #214e9a, 0 -6px 16px #17263d1f;
+}
+
+.wp-customizer .select2-container--default .select2-results__option--highlighted[aria-selected],
+.wp-customizer .select2-container--default .select2-results__option--highlighted[data-selected] {
+  background-color: #214e9a;
+}
+
+.wp-customizer .select2-container .select2-selection--single .select2-selection__rendered:hover {
+  color: #163970;
+}
+
+/* Button set */
+
+#customize-controls .customize-control-kirki-radio-buttonset .buttonset {
+  font-size: 13px;
+}
+
+#customize-controls .customize-control-kirki-radio-buttonset .buttonset .switch-label {
+  padding: 0.55em 0.7em;
+  border-color: var(--silver-control);
+  color: var(--silver-muted);
+  font-weight: 600;
+}
+
+#customize-controls .customize-control-kirki-radio-buttonset .buttonset label:first-of-type {
+  border-radius: var(--silver-radius) 0 0 var(--silver-radius);
+}
+
+#customize-controls .customize-control-kirki-radio-buttonset .buttonset label:last-of-type {
+  border-radius: 0 var(--silver-radius) var(--silver-radius) 0;
+}
+
+#customize-controls .customize-control-kirki-radio-buttonset .buttonset .switch-label:hover {
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+#customize-controls .customize-control-kirki-radio-buttonset .buttonset .switch-input:checked + .switch-label {
+  border-color: var(--silver-accent);
+  background-color: var(--silver-accent);
+  color: #fff;
+}
+
+/* Toggle and switch */
+
+#customize-controls .customize-control-kirki-toggle input:checked + .switch:after {
+  background: var(--silver-accent);
+}
+
+#customize-controls .customize-control-kirki-toggle input:checked + .switch:before,
+#customize-controls .customize-control-kirki-toggle input:checked + .switch:active:before {
+  background: #214e9a1f;
+}
+
+#customize-controls .customize-control-kirki-toggle input:checked + .switch {
+  border-color: #b9c9e6;
+  background: #b9c9e6;
+}
+
+#customize-controls .customize-control-kirki-switch input:checked + label {
+  background: var(--silver-accent);
+}
+
+/* Slider */
+
+#customize-controls .customize-control-kirki-slider .wrapper {
+  gap: 12px;
+  padding: 18px 0 4px;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"] {
+  flex: 1 1 auto;
+  height: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--silver-line);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--silver-accent);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #17263d33;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--silver-accent);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #17263d33;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"]:hover::-webkit-slider-thumb,
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"]:focus::-webkit-slider-thumb {
+  border-color: var(--silver-accent);
+  background: #fff;
+  box-shadow: 0 0 0 5px #214e9a26;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper input[type="range"]:focus {
+  box-shadow: none;
+}
+
+/* Value: a small pill with the unit */
+#customize-controls .customize-control-kirki-slider .wrapper .value {
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 58px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--silver-line);
+  border-radius: 999px;
+  background: var(--silver-soft);
+  color: var(--silver-muted);
+  font-size: 12px;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper .value input[type="text"] {
+  width: 34px;
+  min-height: 0;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--silver-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper .value:focus-within {
+  border-color: var(--silver-accent);
+  background: #fff;
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper .slider-reset {
+  color: var(--silver-control);
+}
+
+#customize-controls .customize-control-kirki-slider .wrapper .slider-reset:hover {
+  color: var(--silver-accent);
+  transform: none;
+}
+
+/* Images, sortable, tooltips: the accent instead of the old blues */
+
+#customize-controls .customize-control-kirki-radio-image input:checked + label > img {
+  border-color: var(--silver-accent) !important;
+  box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+#customize-controls .customize-control.customize-control-kirki-sortable ul.ui-sortable li {
+  border-radius: 6px;
+  background-color: var(--silver-accent);
+}
+
+#customize-theme-controls .tooltip-wrapper .tooltip-content {
+  background: var(--silver-accent);
+}
+
+#customize-theme-controls .tooltip-wrapper .tooltip-content:after {
+  color: var(--silver-accent);
+}
+
+/* Buttons inside the controls */
+
+#customize-controls .customize-control .button:not(.button-primary):not(.wp-color-result) {
+  border-color: var(--silver-control);
+  border-radius: var(--silver-radius);
+  color: var(--silver-accent);
+}
+
+#customize-controls .customize-control .button:not(.button-primary):not(.wp-color-result):hover {
+  border-color: var(--silver-accent);
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+#customize-controls .customize-control .button-primary {
+  border-color: var(--silver-accent);
+  border-radius: var(--silver-radius);
+  background: var(--silver-accent);
+}
+
+/* Footer: hide / devices */
+
+#customize-footer-actions {
+  border-top: 1px solid var(--silver-line);
+  background: #fff;
+}
+
+#customize-footer-actions .devices button.active,
+#customize-footer-actions .devices button:hover,
+#customize-footer-actions .devices button:focus {
+  border-bottom-color: var(--silver-accent);
+  color: var(--silver-accent);
+}
+
+#customize-footer-actions .collapse-sidebar:hover,
+#customize-footer-actions .collapse-sidebar:focus {
+  color: var(--silver-accent);
+}
+
+/* Icons of the sub menus (sections inside a panel), like the main menu */
+
+#customize-theme-controls .customize-pane-child > li.accordion-section:not(.control-section-themes):not(.customize-info) > h3 {
+  position: relative;
+}
+
+#customize-theme-controls .customize-pane-child > li.accordion-section:not(.control-section-themes):not(.customize-info) > h3 > button.accordion-trigger {
+  padding-inline-start: 42px;
+}
+
+#customize-theme-controls .customize-pane-child > li.accordion-section:not(.control-section-themes):not(.customize-info) > h3::before {
+  position: absolute;
+  top: calc(50% - 10px);
+  inset-inline-start: 13px;
+  z-index: 1;
+  color: var(--silver-accent);
+  font: normal 20px/1 dashicons;
+  opacity: 0.85;
+  pointer-events: none;
+  content: "\f111";
+}
+
+#customize-theme-controls .customize-pane-child > li.accordion-section > h3:hover::before {
+  opacity: 1;
+}
+
+#customize-theme-controls [id^="accordion-section-nav_menu"] > h3::before { content: "\f333"; }
+#customize-theme-controls [id^="accordion-section-sidebar-widgets-"] > h3::before { content: "\f116"; }
+
+/* Bố cục & trang */
+#customize-theme-controls #accordion-section-layout > h3::before { content: "\f538"; }
+#customize-theme-controls #accordion-section-pages > h3::before { content: "\f105"; }
+#customize-theme-controls #accordion-section-breadcrumbs > h3::before { content: "\f325"; }
+#customize-theme-controls #accordion-section-footer > h3::before { content: "\f209"; }
+#customize-theme-controls #accordion-section-notifications > h3::before { content: "\f348"; }
+
+/* Header */
+#customize-theme-controls #accordion-section-header-presets > h3::before { content: "\f116"; }
+#customize-theme-controls #accordion-section-header-layout > h3::before { content: "\f180"; }
+#customize-theme-controls #accordion-section-title_tagline > h3::before { content: "\f128"; }
+#customize-theme-controls #accordion-section-top_bar > h3::before { content: "\f342"; }
+#customize-theme-controls #accordion-section-main_bar > h3::before { content: "\f214"; }
+#customize-theme-controls #accordion-section-bottom_bar > h3::before { content: "\f346"; }
+#customize-theme-controls #accordion-section-header_sticky > h3::before { content: "\f537"; }
+#customize-theme-controls #accordion-section-header_mobile > h3::before { content: "\f470"; }
+#customize-theme-controls #accordion-section-header_dropdown > h3::before { content: "\f347"; }
+#customize-theme-controls #accordion-section-header_nav_vertical > h3::before { content: "\f203"; }
+#customize-theme-controls #accordion-section-header_buttons > h3::before { content: "\f11a"; }
+#customize-theme-controls #accordion-section-header_account > h3::before { content: "\f110"; }
+#customize-theme-controls #accordion-section-header_cart > h3::before { content: "\f174"; }
+#customize-theme-controls #accordion-section-header_search > h3::before { content: "\f179"; }
+#customize-theme-controls #accordion-section-header_contact > h3::before { content: "\f525"; }
+#customize-theme-controls #accordion-section-header_newsletter > h3::before { content: "\f465"; }
+#customize-theme-controls #accordion-section-header_content > h3::before { content: "\f475"; }
+#customize-theme-controls #accordion-section-follow > h3::before { content: "\f487"; }
+
+/* Giao diện */
+#customize-theme-controls #accordion-section-colors > h3::before { content: "\f131"; }
+#customize-theme-controls #accordion-section-type > h3::before { content: "\f215"; }
+#customize-theme-controls #accordion-section-default-button > h3::before { content: "\f11a"; }
+#customize-theme-controls #accordion-section-global-styles > h3::before { content: "\f100"; }
+#customize-theme-controls #accordion-section-lightbox > h3::before { content: "\f181"; }
+#customize-theme-controls #accordion-section-custom-css > h3::before { content: "\f475"; }
+
+/* Blog */
+#customize-theme-controls #accordion-section-blog-global > h3::before { content: "\f111"; }
+#customize-theme-controls #accordion-section-blog-layout > h3::before { content: "\f109"; }
+#customize-theme-controls #accordion-section-silver-blog-posts > h3::before { content: "\f509"; }
+#customize-theme-controls #accordion-section-silver-blog-card > h3::before { content: "\f510"; }
+#customize-theme-controls #accordion-section-blog-archive > h3::before { content: "\f480"; }
+#customize-theme-controls #accordion-section-blog-single > h3::before { content: "\f497"; }
+#customize-theme-controls #accordion-section-blog-featured > h3::before { content: "\f155"; }
+#customize-theme-controls #accordion-section-blog-promo > h3::before { content: "\f312"; }
+
+/* WooCommerce */
+#customize-theme-controls #accordion-section-woocommerce_product_catalog > h3::before { content: "\f513"; }
+#customize-theme-controls #accordion-section-silver-shop-layout > h3::before { content: "\f509"; }
+#customize-theme-controls #accordion-section-silver-shop-header > h3::before { content: "\f215"; }
+#customize-theme-controls #accordion-section-silver-shop-card > h3::before { content: "\f510"; }
+#customize-theme-controls #accordion-section-silver-shop-badges > h3::before { content: "\f323"; }
+#customize-theme-controls #accordion-section-product-page > h3::before { content: "\f312"; }
+#customize-theme-controls #accordion-section-silver-product-gallery > h3::before { content: "\f161"; }
+#customize-theme-controls #accordion-section-silver-product-info > h3::before { content: "\f348"; }
+#customize-theme-controls #accordion-section-silver-product-tabs > h3::before { content: "\f163"; }
+#customize-theme-controls #accordion-section-silver-product-related > h3::before { content: "\f237"; }
+#customize-theme-controls #accordion-section-silver-product-extra > h3::before { content: "\f502"; }
+#customize-theme-controls #accordion-section-product-reviews > h3::before { content: "\f155"; }
+#customize-theme-controls #accordion-section-woocommerce_product_images > h3::before { content: "\f128"; }
+#customize-theme-controls #accordion-section-cart-checkout > h3::before { content: "\f174"; }
+#customize-theme-controls #accordion-section-woocommerce_checkout > h3::before { content: "\f526"; }
+#customize-theme-controls #accordion-section-fl-my-account > h3::before { content: "\f110"; }
+#customize-theme-controls #accordion-section-payment-icons > h3::before { content: "\f18e"; }
+#customize-theme-controls #accordion-section-woocommerce_store_notice > h3::before { content: "\f488"; }
+
+/* Liên hệ & mạng xã hội */
+#customize-theme-controls #accordion-section-floating_contact > h3::before { content: "\f525"; }
+#customize-theme-controls #accordion-section-silver-fc-button > h3::before { content: "\f11a"; }
+#customize-theme-controls #accordion-section-silver-fc-chat > h3::before { content: "\f125"; }
+#customize-theme-controls #accordion-section-silver-fc-social > h3::before { content: "\f487"; }
+#customize-theme-controls #accordion-section-silver-fc-shops > h3::before { content: "\f513"; }
+#customize-theme-controls #accordion-section-silver-fc-direct > h3::before { content: "\f230"; }
+#customize-theme-controls #accordion-section-share > h3::before { content: "\f237"; }
+
+/* Menu */
+#customize-theme-controls #accordion-section-add_menu > h3::before { content: "\f502"; }
+#customize-theme-controls #accordion-section-menu_locations > h3::before { content: "\f230"; }

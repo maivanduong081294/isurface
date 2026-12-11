@@ -96,6 +96,9 @@ function of_style_only() {
 
 	wp_enqueue_style( 'admin-style', ADMIN_DIR . 'assets/css/admin-style.css', array(), $version );
 	wp_enqueue_style( 'jquery-ui-custom-admin', ADMIN_DIR . 'assets/css/jquery-ui-custom.css', array(), $version );
+	// Layout of the page, as Công cụ > Loại nội dung (after admin-style.css).
+	$screen_css = '/assets/css/admin/silver-advanced-options.css';
+	wp_enqueue_style( 'silver-advanced-options', get_template_directory_uri() . $screen_css, array( 'admin-style', 'dashicons' ), filemtime( get_template_directory() . $screen_css ) );
 
 	if ( ! wp_style_is( 'wp-color-picker', 'registered' ) ) {
 		wp_register_style( 'wp-color-picker', ADMIN_DIR . 'assets/css/color-picker.min.css', array(), $version );

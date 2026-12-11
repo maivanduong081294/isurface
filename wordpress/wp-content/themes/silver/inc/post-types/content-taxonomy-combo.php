@@ -25,6 +25,10 @@ defined( 'ABSPATH' ) || exit;
 
 const SILVER_COMBO_PAGE_TYPE = 'silver_combo_page';
 
+/** Post meta of a combined page: its layout ('' = the taxonomy's), and its UX Block ID. */
+const SILVER_COMBO_LAYOUT       = '_silver_combo_layout';
+const SILVER_COMBO_LAYOUT_BLOCK = '_silver_combo_layout_block';
+
 /**
  * Taxonomies that can be the prefix of a combined URL.
  *
@@ -380,6 +384,93 @@ function silver_content_combo_current( $set = null ) {
 function silver_content_combo_current_page() {
 	$combo = silver_content_combo_current();
 	return $combo && ( $combo[2] ?? null ) instanceof WP_Post ? $combo[2] : null;
+}
+
+/**
+ * Layouts of a combined archive, as the term pages ('' = the layout of the
+ * main term, silver_content_combo_main_term()).
+ *
+ * @return array<string, string>
+ */
+function silver_content_combo_layout_choices() {
+	$choices = array(
+		'no-sidebar'    => __( 'Không có sidebar', 'silver' ),
+		'left-sidebar'  => __( 'Sidebar trái', 'silver' ),
+		'right-sidebar' => __( 'Sidebar phải', 'silver' ),
+	);
+	if ( function_exists( 'silver_content_layout_is_available' ) && silver_content_layout_is_available( 'ux-block' ) ) {
+		$choices['ux-block-main'] = __( 'UX Block trong #main (có header, footer)', 'silver' );
+		$choices['ux-block']      = __( 'UX Block toàn trang (không header, footer)', 'silver' );
+	}
+	return $choices;
+}
+
+/**
+ * Layout of a combined archive: the one of its combined page, else the one
+ * of its taxonomy ("combo_layout" in the tool), else null (the layout of the
+ * main term). A UX Block layout whose block is gone falls to the next level.
+ *
+ * @param array|null $combo silver_content_combo_current() (default: the current one).
+ * @return array|null array( layout, block (WP_Post|null), source (page|taxonomy) ).
+ */
+function silver_content_combo_layout( $combo = null ) {
+	$combo = $combo ?? silver_content_combo_current();
+	if ( ! $combo || ! ( $combo[1] ?? null ) instanceof WP_Term ) {
+		return null;
+	}
+	$choices = silver_content_combo_layout_choices();
+	$page = $combo[2] ?? null;
+	if ( $page instanceof WP_Post ) {
+		$layout = (string) get_post_meta( $page->ID, SILVER_COMBO_LAYOUT, true );
+		if ( isset( $choices[ $layout ] ) ) {
+			if ( ! silver_content_single_layout_uses_block( $layout ) ) {
+				return array( 'layout' => $layout, 'block' => null, 'source' => 'page' );
+			}
+			$block = silver_content_layout_block_by_id( get_post_meta( $page->ID, SILVER_COMBO_LAYOUT_BLOCK, true ) );
+			if ( $block ) {
+				return array( 'layout' => $layout, 'block' => $block, 'source' => 'page' );
+			}
+		}
+	}
+	$settings = silver_content_types_config()['taxonomies'][ $combo[1]->taxonomy ] ?? array();
+	$layout = (string) ( $settings['combo_layout'] ?? '' );
+	if ( ! isset( $choices[ $layout ] ) ) {
+		return null;
+	}
+	if ( ! silver_content_single_layout_uses_block( $layout ) ) {
+		return array( 'layout' => $layout, 'block' => null, 'source' => 'taxonomy' );
+	}
+	$block = silver_content_get_layout_block( (string) ( $settings['combo_block'] ?? '' ) );
+	return $block ? array( 'layout' => $layout, 'block' => $block, 'source' => 'taxonomy' ) : null;
+}
+
+/**
+ * Applies the layout of the current combined archive (silver_content_combo_layout()).
+ *
+ * @return bool Whether the combined archive has its own layout.
+ */
+function silver_content_combo_apply_layout() {
+	$resolved = is_404() ? null : silver_content_combo_layout();
+	if ( ! $resolved ) {
+		return false;
+	}
+	if ( $resolved['block'] ) {
+		// A block without the list of the posts: /page/2/... would repeat page 1.
+		if ( is_paged() && ! silver_content_block_lists_posts( $resolved['block'] ) ) {
+			wp_safe_redirect( get_pagenum_link( 1 ), 301 );
+			exit;
+		}
+		silver_content_use_layout_block( $resolved['layout'], $resolved['block'], 'template_include' );
+		return true;
+	}
+	// Sidebar: the shop setting on product pages, the blog one elsewhere.
+	$is_products = function_exists( 'is_product_taxonomy' ) && is_product_taxonomy();
+	$mod = $is_products ? 'category_sidebar' : 'blog_layout';
+	$value = $is_products && 'no-sidebar' === $resolved['layout'] ? 'none' : $resolved['layout'];
+	add_filter( 'theme_mod_' . $mod, static function () use ( $value ) {
+		return $value;
+	}, 20 );
+	return true;
 }
 
 /**

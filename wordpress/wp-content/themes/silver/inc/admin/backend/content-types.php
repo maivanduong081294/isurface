@@ -132,14 +132,32 @@ function silver_content_types_definition( $definition, $group, $key ) {
 	foreach ( $flags as $flag ) {
 		$item[ $flag ] = in_array( $definition[ $flag ] ?? false, array( true, 1, '1' ), true );
 	}
-	if ( 'post_types' === $group && ( '__root' === ( $definition['url_taxonomy'] ?? '' ) || ! empty( $definition['url_root'] ) ) ) {
-		$item['url_root'] = true;
-	} elseif ( 'post_types' === $group && ! empty( $definition['url_taxonomy'] ) ) {
-		$taxonomy = $definition['url_taxonomy'];
-		if ( ! is_string( $taxonomy ) || sanitize_key( $taxonomy ) !== $taxonomy ) {
-			return new WP_Error( 'invalid_url_taxonomy', __( 'Taxonomy dùng trong URL không hợp lệ.', 'silver' ) );
+	if ( 'post_types' === $group ) {
+		$primary = $definition['primary_taxonomy'] ?? '';
+		if ( ! is_string( $primary ) || sanitize_key( $primary ) !== $primary ) {
+			return new WP_Error( 'invalid_primary_taxonomy', __( 'Nhóm danh mục chính không hợp lệ.', 'silver' ) );
 		}
-		$item['url_taxonomy'] = $taxonomy;
+		$structure = $definition['url_taxonomy'] ?? '';
+		if ( '__root' === $structure || ! empty( $definition['url_root'] ) ) {
+			$item['url_root'] = true;
+		} elseif ( '__primary' === $structure ) {
+			// Link structure "primary taxonomy prefix": /cpt/term/post/.
+			if ( '' === $primary ) {
+				return new WP_Error( 'missing_primary_taxonomy', __( 'Đường dẫn “Theo danh mục chính” cần chọn nhóm danh mục chính.', 'silver' ) );
+			}
+			$item['url_taxonomy'] = $primary;
+		} elseif ( ! empty( $structure ) ) {
+			// A taxonomy key (configurations saved before the field, JSON):
+			// the taxonomy in the URL is the primary one.
+			if ( ! is_string( $structure ) || sanitize_key( $structure ) !== $structure ) {
+				return new WP_Error( 'invalid_url_taxonomy', __( 'Taxonomy dùng trong URL không hợp lệ.', 'silver' ) );
+			}
+			$item['url_taxonomy'] = $structure;
+			$primary = $structure;
+		}
+		if ( '' !== $primary ) {
+			$item['primary_taxonomy'] = $primary;
+		}
 	}
 	foreach ( silver_content_layout_options( 'post_types' === $group ) as $field => list( $label, $choices ) ) {
 		$value = $definition[ $field ] ?? '';
@@ -238,6 +256,22 @@ function silver_content_types_definition( $definition, $group, $key ) {
 			if ( '' !== $combo_label ) {
 				$item['combo_label'] = $combo_label;
 			}
+			// Layout of the combined archives ('' = the main term's).
+			$combo_layout = $definition['combo_layout'] ?? '';
+			if ( ! in_array( $combo_layout, array( '', 'no-sidebar', 'left-sidebar', 'right-sidebar', 'ux-block-main', 'ux-block' ), true ) ) {
+				return new WP_Error( 'invalid_combo_layout', __( 'Bố cục trang kết hợp không hợp lệ.', 'silver' ) );
+			}
+			if ( '' !== $combo_layout ) {
+				$item['combo_layout'] = $combo_layout;
+			}
+			if ( in_array( $combo_layout, array( 'ux-block-main', 'ux-block' ), true ) ) {
+				$path = $definition['combo_block'] ?? '';
+				$segments = is_string( $path ) ? array_map( 'sanitize_title', explode( '/', trim( $path, " /\t\n\r" ) ) ) : array();
+				if ( ! $segments || in_array( '', $segments, true ) ) {
+					return new WP_Error( 'missing_combo_block', __( 'Hãy chọn UX Block cho bố cục trang kết hợp.', 'silver' ) );
+				}
+				$item['combo_block'] = implode( '/', $segments );
+			}
 		}
 		$item['post_types'] = array();
 		foreach ( (array) ( $definition['post_types'] ?? array() ) as $post_type ) {
@@ -276,10 +310,16 @@ function silver_content_types_validate( $config, $saved ) {
 				}
 				$post_type_paths[ $slug ] = $key;
 
+				if ( ! empty( $item['primary_taxonomy'] ) ) {
+					$taxonomy = $config['taxonomies'][ $item['primary_taxonomy'] ] ?? null;
+					if ( ! $taxonomy || ! in_array( $key, $taxonomy['post_types'], true ) ) {
+						return new WP_Error( 'invalid_primary_taxonomy', sprintf( __( 'Nhóm danh mục chính của “%s” phải là nhóm đã gắn với loại nội dung này.', 'silver' ), $item['label'] ) );
+					}
+				}
 				if ( ! empty( $item['url_taxonomy'] ) ) {
 					$taxonomy = $config['taxonomies'][ $item['url_taxonomy'] ] ?? null;
 					if ( empty( $taxonomy['public'] ) || ! in_array( $key, $taxonomy['post_types'], true ) ) {
-						return new WP_Error( 'invalid_url_taxonomy', sprintf( __( 'Taxonomy dùng trong URL của “%s” phải có trang công khai và được gắn với CPT này.', 'silver' ), $item['label'] ) );
+						return new WP_Error( 'invalid_url_taxonomy', sprintf( __( 'Đường dẫn “Theo danh mục chính” của “%s” cần nhóm danh mục chính có trang công khai.', 'silver' ), $item['label'] ) );
 					}
 				}
 				if ( ! empty( $item['block_taxonomy'] ) && ! isset( silver_content_types_block_taxonomies( $config, $key )[ $item['block_taxonomy'] ] )
@@ -313,7 +353,7 @@ function silver_content_types_validate( $config, $saved ) {
 				return new WP_Error( 'slug_exists', sprintf( __( 'Slug URL “%s” đã được dùng trong cấu hình.', 'silver' ), $slug ) );
 			}
 			if ( '' !== $linked_type && ! $shared_base ) {
-				return new WP_Error( 'slug_exists', sprintf( __( 'Slug “%s” thuộc CPT khác. Chọn taxonomy này trong mục Taxonomy trong URL bài của CPT để dùng chung tiền tố.', 'silver' ), $slug ) );
+				return new WP_Error( 'slug_exists', sprintf( __( 'Slug “%s” thuộc CPT khác. Chọn taxonomy này làm nhóm danh mục chính của CPT đó, kiểu đường dẫn “Theo danh mục chính”, để dùng chung tiền tố.', 'silver' ), $slug ) );
 			}
 			$taxonomy_paths[ $slug ] = true;
 		}
@@ -510,7 +550,7 @@ function silver_content_types_dependents( $tab, $key, $config ) {
 	if ( 'taxonomies' === $tab ) {
 		foreach ( $config['post_types'] as $item ) {
 			if ( $key === ( $item['url_taxonomy'] ?? '' ) ) {
-				$dependents[] = sprintf( __( 'CPT “%s” (Taxonomy trong URL bài)', 'silver' ), $item['label'] );
+				$dependents[] = sprintf( __( 'CPT “%s” (Kiểu đường dẫn bài viết)', 'silver' ), $item['label'] );
 			}
 		}
 		foreach ( $config['taxonomies'] as $other_key => $item ) {
@@ -555,6 +595,9 @@ function silver_content_types_delete( $tab, $key, $config ) {
 		foreach ( $config['post_types'] as $post_type => $item ) {
 			if ( $key === ( $item['block_taxonomy'] ?? '' ) ) {
 				unset( $config['post_types'][ $post_type ]['block_taxonomy'] );
+			}
+			if ( $key === ( $item['primary_taxonomy'] ?? '' ) ) {
+				unset( $config['post_types'][ $post_type ]['primary_taxonomy'] );
 			}
 		}
 	}
@@ -713,6 +756,21 @@ function silver_content_types_list( $tab, $edit, $config ) {
 							<span class="silver-content-item-identity">
 								<strong><?php echo esc_html( $item['label'] ); ?></strong>
 								<code><?php echo esc_html( $key ); ?></code>
+								<?php
+								$attached = $is_post_type ? array() : (array) ( $item['post_types'] ?? array() );
+								if ( $attached ) :
+									?>
+									<span class="silver-content-item-types">
+										<span class="screen-reader-text"><?php esc_html_e( 'Gắn vào:', 'silver' ); ?></span>
+										<?php
+										foreach ( $attached as $post_type ) :
+											$type_object = get_post_type_object( $post_type );
+											$type_label = $config['post_types'][ $post_type ]['label'] ?? ( $type_object ? $type_object->labels->name : $post_type );
+											?>
+											<span class="silver-content-item-type" title="<?php echo esc_attr( $post_type ); ?>"><?php echo esc_html( $type_label ); ?></span>
+										<?php endforeach; ?>
+									</span>
+								<?php endif; ?>
 							</span>
 							<span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span>
 						</a>
@@ -805,7 +863,7 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 	$layout_headers = array(
 		'single'  => array(
 			'dashicons-media-document',
-			__( 'Áp dụng cho từng bài. Bài hoặc danh mục chính (Taxonomy dùng trong URL) có thể chọn mẫu riêng.', 'silver' ),
+			__( 'Áp dụng cho từng bài. Bài hoặc danh mục chính của bài có thể chọn mẫu riêng.', 'silver' ),
 		),
 		'archive' => array(
 			'dashicons-list-view',
@@ -857,18 +915,36 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 			<h3 id="silver-content-links"><?php echo $is_post_type ? esc_html__( 'Liên kết và hiển thị', 'silver' ) : esc_html__( 'Phạm vi áp dụng', 'silver' ); ?></h3>
 			<div class="silver-content-fields<?php echo $is_post_type ? '' : ' silver-content-taxonomy-links'; ?>">
 				<?php if ( $is_post_type ) : ?>
-					<div class="silver-content-field">
-						<label for="silver-content-url-taxonomy"><?php esc_html_e( 'Taxonomy trong URL bài', 'silver' ); ?></label>
-						<select id="silver-content-url-taxonomy" name="url_taxonomy" aria-describedby="silver-content-url-taxonomy-help">
-							<option value=""><?php esc_html_e( 'Chỉ dùng slug CPT và slug bài', 'silver' ); ?></option>
-							<option value="__root" <?php selected( ! empty( $item['url_root'] ) ); ?>><?php esc_html_e( 'Không tiền tố — trang chủ/slug-bài', 'silver' ); ?></option>
-							<?php foreach ( $config['taxonomies'] as $key => $taxonomy ) : ?>
-								<?php if ( $taxonomy['public'] && in_array( $edit, $taxonomy['post_types'], true ) ) : ?>
-									<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $key, $item['url_taxonomy'] ?? '' ); ?>><?php echo esc_html( $taxonomy['label'] ); ?></option>
-								<?php endif; ?>
-							<?php endforeach; ?>
-						</select>
-						<p class="description" id="silver-content-url-taxonomy-help"><?php esc_html_e( 'Taxonomy: /cpt/muc/slug-bai/. Không tiền tố: /slug-bai/ (/en/slug-bai/), bài trùng slug giữ /cpt/slug-bai/. Link cũ tự chuyển 301.', 'silver' ); ?></p>
+					<?php
+					$url_structure = (string) ( $item['url_taxonomy'] ?? '' );
+					$primary = is_string( $item['primary_taxonomy'] ?? null ) && '' !== $item['primary_taxonomy'] ? $item['primary_taxonomy'] : ( '__primary' === $url_structure || '__root' === $url_structure ? '' : $url_structure );
+					// Configurations saved before the field: the taxonomy the posts took their UX Blocks from.
+					$primary = '' !== $primary || ! is_string( $item['block_taxonomy'] ?? null ) ? $primary : $item['block_taxonomy'];
+					$url_structure = ! empty( $item['url_root'] ) || '__root' === $url_structure ? '__root' : ( '' !== $url_structure ? '__primary' : '' );
+					$example_base = is_string( $item['slug'] ?? null ) && '' !== $item['slug'] ? sanitize_title( $item['slug'] ) : 'loai-noi-dung';
+					?>
+					<div class="silver-content-field-stack">
+						<div class="silver-content-field">
+							<label for="silver-content-primary-taxonomy"><?php esc_html_e( 'Nhóm danh mục chính', 'silver' ); ?></label>
+							<select id="silver-content-primary-taxonomy" name="primary_taxonomy" aria-describedby="silver-content-primary-taxonomy-help">
+								<option value=""><?php esc_html_e( 'Không dùng', 'silver' ); ?></option>
+								<?php foreach ( $config['taxonomies'] as $key => $taxonomy ) : ?>
+									<?php if ( in_array( $edit, $taxonomy['post_types'], true ) || $key === $primary ) : ?>
+										<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $key, $primary ); ?> <?php echo $taxonomy['public'] ? 'data-public' : ''; ?>><?php echo esc_html( $taxonomy['label'] . ' (' . $key . ')' ); ?></option>
+									<?php endif; ?>
+								<?php endforeach; ?>
+							</select>
+							<p class="description" id="silver-content-primary-taxonomy-help"><?php esc_html_e( 'Bài thuộc nhiều mục thì mục chính lấy trong nhóm này (chọn ở ô Primary khi sửa bài). Dùng cho breadcrumb, mẫu giao diện theo mục và đường dẫn bài. Chỉ hiện nhóm đã gắn với loại nội dung này.', 'silver' ); ?></p>
+						</div>
+						<div class="silver-content-field">
+							<label for="silver-content-url-taxonomy"><?php esc_html_e( 'Kiểu đường dẫn bài viết', 'silver' ); ?></label>
+							<select id="silver-content-url-taxonomy" name="url_taxonomy" aria-describedby="silver-content-url-taxonomy-help">
+								<option value=""><?php printf( esc_html__( 'Cơ bản — /%s/ten-bai/', 'silver' ), esc_html( $example_base ) ); ?></option>
+								<option value="__primary" <?php selected( '__primary', $url_structure ); ?>><?php esc_html_e( 'Theo danh mục chính — link danh mục + /ten-bai/', 'silver' ); ?></option>
+								<option value="__root" <?php selected( '__root', $url_structure ); ?>><?php esc_html_e( 'Ngắn gọn — /ten-bai/', 'silver' ); ?></option>
+							</select>
+							<p class="description" id="silver-content-url-taxonomy-help"><?php printf( esc_html__( 'Theo danh mục chính: link của mục chính rồi thêm tên bài, vd. /%s/thiet-ke/ten-bai/; nhóm danh mục cần có trang công khai. Ngắn gọn: bài trùng tên với trang khác giữ dạng cơ bản. Link cũ tự chuyển 301.', 'silver' ), esc_html( $example_base ) ); ?></p>
+						</div>
 					</div>
 				<?php else : ?>
 					<div class="silver-content-field">
@@ -970,6 +1046,44 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 						</select>
 						<p class="description" id="silver-content-combo-template-help"><?php esc_html_e( 'Theo tiền tố: Danh mục dùng bố cục blog, Danh mục sản phẩm dùng template shop. Theo taxonomy này: bố cục trang danh sách bên dưới.', 'silver' ); ?></p>
 					</div>
+					<?php
+					$combo_layouts = silver_content_combo_layout_choices();
+					$combo_layout = is_string( $item['combo_layout'] ?? null ) ? $item['combo_layout'] : '';
+					if ( '' !== $combo_layout && ! isset( $combo_layouts[ $combo_layout ] ) ) {
+						$combo_layouts[ $combo_layout ] = sprintf( __( '%s (tạm không khả dụng)', 'silver' ), $combo_layout );
+					}
+					?>
+					<div class="silver-content-field">
+						<label for="silver-content-combo_layout"><?php esc_html_e( 'Bố cục trang kết hợp', 'silver' ); ?></label>
+						<select id="silver-content-combo_layout" name="combo_layout" aria-describedby="silver-content-combo-layout-help">
+							<option value=""><?php esc_html_e( 'Theo mục chính (template ở trên)', 'silver' ); ?></option>
+							<?php foreach ( $combo_layouts as $value => $label ) : ?>
+								<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $value, $combo_layout ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description" id="silver-content-combo-layout-help"><?php esc_html_e( 'Áp dụng cho mọi trang kết hợp của taxonomy này; từng trang kết hợp có thể chọn bố cục riêng khi sửa trang.', 'silver' ); ?></p>
+					</div>
+					<?php if ( silver_content_layout_is_available( 'ux-block' ) ) : ?>
+						<?php
+						$combo_block = is_string( $item['combo_block'] ?? null ) ? $item['combo_block'] : '';
+						$combo_block_choices = silver_content_types_block_choices();
+						if ( '' !== $combo_block && ! isset( $combo_block_choices[ $combo_block ] ) ) {
+							$combo_block_choices[ $combo_block ] = sprintf( __( '%s (chưa có trên site này)', 'silver' ), $combo_block );
+						}
+						?>
+						<div class="silver-content-field" data-layout="combo_layout" data-layout-values="ux-block ux-block-main">
+							<label for="silver-content-combo-block"><?php esc_html_e( 'UX Block trang kết hợp', 'silver' ); ?></label>
+							<select id="silver-content-combo-block" name="combo_block" aria-describedby="silver-content-combo-block-help">
+								<option value=""><?php esc_html_e( 'Chọn UX Block', 'silver' ); ?></option>
+								<?php foreach ( $combo_block_choices as $path => $label ) : ?>
+									<?php if ( '' !== $path ) : ?>
+										<option value="<?php echo esc_attr( $path ); ?>" <?php selected( $path, $combo_block ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endif; ?>
+								<?php endforeach; ?>
+							</select>
+							<p class="description" id="silver-content-combo-block-help"><?php esc_html_e( 'Block cần phần tử Bài theo danh mục (hoặc Product Archive với sản phẩm) để hiện danh sách bài của cặp mục; không có thì /page/2/… chuyển 301 về trang 1.', 'silver' ); ?></p>
+						</div>
+					<?php endif; ?>
 					<div class="silver-content-flag-list silver-content-full">
 						<div>
 							<input type="hidden" name="combo_canonical_shown" value="1">
@@ -1038,11 +1152,6 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 		<?php if ( $has_ux_blocks ) : ?>
 			<?php
 			$block_choices = silver_content_types_block_choices();
-			$block_taxonomies = $is_post_type ? silver_content_types_block_taxonomies( $config, $edit ) : array();
-			$saved_block_taxonomy = is_string( $item['block_taxonomy'] ?? null ) ? $item['block_taxonomy'] : '';
-			if ( '' !== $saved_block_taxonomy && ! isset( $block_taxonomies[ $saved_block_taxonomy ] ) ) {
-				$block_taxonomies[ $saved_block_taxonomy ] = sprintf( __( '%s (chưa gắn với CPT này)', 'silver' ), $saved_block_taxonomy );
-			}
 			?>
 			<section class="silver-content-template" aria-labelledby="silver-content-section-blocks">
 				<header class="silver-content-template-header">
@@ -1061,19 +1170,12 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 							</label>
 							<p class="description" id="silver-content-content-blocks-help"><?php echo $is_post_type
 								? esc_html__( 'Thêm hộp "UX Blocks" (trước/sau nội dung) khi sửa bài.', 'silver' )
-								: esc_html__( 'Thêm 4 ô khi sửa mục: trước/sau nội dung của trang mục và của các bài trong mục.', 'silver' ); ?></p>
+								: esc_html__( 'Thêm ô trước/sau nội dung khi sửa mục. Ô của các bài trong mục chỉ có khi taxonomy là nhóm danh mục chính của một loại nội dung.', 'silver' ); ?></p>
 						</div>
 					</div>
 					<?php if ( $is_post_type ) : ?>
 						<div class="silver-content-field silver-content-full">
-							<label for="silver-content-block-taxonomy"><?php esc_html_e( 'Bài lấy UX Block theo taxonomy', 'silver' ); ?></label>
-							<select id="silver-content-block-taxonomy" name="block_taxonomy" aria-describedby="silver-content-block-taxonomy-help">
-								<option value=""><?php esc_html_e( 'Không dùng', 'silver' ); ?></option>
-								<?php foreach ( $block_taxonomies as $name => $label ) : ?>
-									<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $name, $saved_block_taxonomy ); ?>><?php echo esc_html( $label . ' (' . $name . ')' ); ?></option>
-								<?php endforeach; ?>
-							</select>
-							<p class="description" id="silver-content-block-taxonomy-help"><?php esc_html_e( 'Bài để "Mặc định" lấy block "các bài trong mục" của mục chính (Rank Math), các mục khác rồi mục cha. Taxonomy được chọn tự có 4 ô khi sửa mục.', 'silver' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Bài để "Mặc định" lấy block "các bài trong mục" theo nhóm danh mục chính (mục Liên kết và hiển thị): mục chính của bài (ô Primary), các mục khác rồi mục cha. Nhóm danh mục chính tự có tab Trang chi tiết khi sửa mục.', 'silver' ); ?></p>
 						</div>
 					<?php endif; ?>
 					<?php foreach ( silver_content_types_block_fields( $is_post_type ) as $block_field => $block_label ) : ?>

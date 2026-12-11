@@ -23,6 +23,9 @@ function silver_enqueue_customizer_stylesheet() {
 		. '.wp-full-overlay.preview-tablet-landscape .wp-full-overlay-main { left: 50%; width: 1024px; height: 768px; max-width: 100%; max-height: 100%; margin: auto 0 auto -512px; }'
 		. '.wp-full-overlay-footer .devices .preview-tablet-landscape:before { content: "\f471"; display: inline-block; transform: rotate(90deg); }'
 	);
+	// Look of the sidebar, as the tool pages (Loại nội dung, Advanced).
+	$screen_css = '/assets/css/admin/silver-customizer-screen.css';
+	wp_enqueue_style( 'silver-customizer-screen', get_template_directory_uri() . $screen_css, array( 'silver-customizer-admin' ), filemtime( get_template_directory() . $screen_css ) );
 }
 
 add_action( 'customize_controls_print_styles', 'silver_enqueue_customizer_stylesheet' );

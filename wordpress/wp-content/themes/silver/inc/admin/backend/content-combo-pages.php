@@ -206,9 +206,93 @@ add_action( 'admin_notices', static function () {
 } );
 
 add_action( 'add_meta_boxes_' . SILVER_COMBO_PAGE_TYPE, static function () {
-	add_meta_box( 'silver-combo-page', __( 'Cặp taxonomy và đường dẫn', 'silver' ), 'silver_combo_page_meta_box', SILVER_COMBO_PAGE_TYPE, 'side', 'high' );
+	add_meta_box( 'silver-combo-page', __( 'Cặp danh mục', 'silver' ), 'silver_combo_page_meta_box', SILVER_COMBO_PAGE_TYPE, 'side', 'high' );
+	add_meta_box( 'silver-combo-page-layout', __( 'Bố cục trang', 'silver' ), 'silver_combo_page_layout_meta_box', SILVER_COMBO_PAGE_TYPE, 'side', 'default' );
 	if ( function_exists( 'silver_content_block_select' ) ) {
 		add_meta_box( 'silver-combo-page-blocks', __( 'UX Blocks', 'silver' ), 'silver_combo_page_blocks_meta_box', SILVER_COMBO_PAGE_TYPE, 'side', 'default' );
+	}
+} );
+
+/**
+ * Layout of the combined archive of this page (silver_content_combo_layout()):
+ * '' = the layout of the combination in the tool, else the main term's.
+ */
+function silver_combo_page_layout_meta_box( $post ) {
+	wp_nonce_field( 'silver_combo_page_layout', 'silver_combo_page_layout_nonce' );
+	$choices = silver_content_combo_layout_choices();
+	$layout = (string) get_post_meta( $post->ID, SILVER_COMBO_LAYOUT, true );
+	$block = (int) get_post_meta( $post->ID, SILVER_COMBO_LAYOUT_BLOCK, true );
+
+	// What "Mặc định" gives: the layout of the combination in the tool.
+	$taxonomy = (string) get_post_meta( $post->ID, '_silver_combo_taxonomy', true );
+	$taxonomy = '' !== $taxonomy ? $taxonomy : silver_combo_page_requested_taxonomy();
+	$settings = silver_content_types_config()['taxonomies'][ $taxonomy ] ?? array();
+	$default = $choices[ $settings['combo_layout'] ?? '' ] ?? __( 'theo mục chính', 'silver' );
+	?>
+	<p>
+		<label for="silver-combo-layout"><strong><?php esc_html_e( 'Bố cục', 'silver' ); ?></strong></label><br>
+		<select id="silver-combo-layout" name="silver_combo_layout" class="widefat">
+			<option value=""><?php echo esc_html( sprintf( __( 'Mặc định — %s', 'silver' ), $default ) ); ?></option>
+			<?php foreach ( $choices as $value => $label ) : ?>
+				<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $value, $layout ); ?>><?php echo esc_html( $label ); ?></option>
+			<?php endforeach; ?>
+		</select>
+	</p>
+	<?php if ( silver_content_layout_is_available( 'ux-block' ) ) : ?>
+		<?php
+		$blocks = get_posts( array(
+			'post_type'      => 'blocks',
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+			'no_found_rows'  => true,
+		) );
+		?>
+		<p class="silver-combo-layout-block" <?php echo in_array( $layout, array( 'ux-block', 'ux-block-main' ), true ) ? '' : 'hidden'; ?>>
+			<label for="silver-combo-layout-block"><strong><?php esc_html_e( 'UX Block', 'silver' ); ?></strong></label><br>
+			<select id="silver-combo-layout-block" name="silver_combo_layout_block" class="widefat">
+				<option value=""><?php esc_html_e( '— Chọn UX Block —', 'silver' ); ?></option>
+				<?php foreach ( $blocks as $item ) : ?>
+					<option value="<?php echo (int) $item->ID; ?>" <?php selected( $item->ID, $block ); ?>><?php echo esc_html( sprintf( '%s (#%d)', '' !== $item->post_title ? $item->post_title : __( '(không tiêu đề)', 'silver' ), $item->ID ) ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
+	<?php endif; ?>
+	<p class="description"><?php esc_html_e( 'Block cần phần tử Bài theo danh mục (hoặc Product Archive với sản phẩm) để hiện danh sách bài của cặp mục. Block bị xoá hoặc chưa chọn: dùng bố cục mặc định.', 'silver' ); ?></p>
+	<script>
+	( function () {
+		var select = document.getElementById( 'silver-combo-layout' );
+		var row = document.querySelector( '.silver-combo-layout-block' );
+		if ( ! select || ! row ) {
+			return;
+		}
+		select.addEventListener( 'change', function () {
+			row.hidden = 'ux-block' !== select.value && 'ux-block-main' !== select.value;
+		} );
+	}() );
+	</script>
+	<?php
+}
+
+add_action( 'save_post_' . SILVER_COMBO_PAGE_TYPE, static function ( $post_id ) {
+	if ( ! isset( $_POST['silver_combo_page_layout_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['silver_combo_page_layout_nonce'] ) ), 'silver_combo_page_layout' )
+		|| wp_is_post_revision( $post_id ) || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+	$layout = isset( $_POST['silver_combo_layout'] ) ? sanitize_key( wp_unslash( $_POST['silver_combo_layout'] ) ) : '';
+	$block = absint( $_POST['silver_combo_layout_block'] ?? 0 );
+	// A UX Block layout keeps its saved value while UX Blocks are unavailable.
+	$known = array( 'no-sidebar', 'left-sidebar', 'right-sidebar', 'ux-block-main', 'ux-block' );
+	if ( in_array( $layout, $known, true ) ) {
+		update_post_meta( $post_id, SILVER_COMBO_LAYOUT, $layout );
+	} else {
+		delete_post_meta( $post_id, SILVER_COMBO_LAYOUT );
+	}
+	if ( in_array( $layout, array( 'ux-block-main', 'ux-block' ), true ) && $block && 'blocks' === get_post_type( $block ) ) {
+		update_post_meta( $post_id, SILVER_COMBO_LAYOUT_BLOCK, $block );
+	} elseif ( isset( $_POST['silver_combo_layout_block'] ) || ! in_array( $layout, array( 'ux-block-main', 'ux-block' ), true ) ) {
+		delete_post_meta( $post_id, SILVER_COMBO_LAYOUT_BLOCK );
 	}
 } );
 
@@ -271,9 +355,14 @@ function silver_combo_page_meta_box( $post ) {
 		<?php foreach ( $combos as $taxonomy => $prefix ) : ?>
 			<div class="silver-combo-group" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>" <?php echo $taxonomy === $saved_taxonomy ? '' : 'hidden'; ?>>
 				<?php
+				$roles = array(
+					'prefix' => __( 'Mục tiền tố', 'silver' ),
+					'term'   => __( 'Mục kết hợp', 'silver' ),
+				);
 				foreach ( array( 'prefix' => $prefix, 'term' => $taxonomy ) as $field => $name ) {
 					$id = 'silver-combo-' . $field . '-' . $taxonomy;
-					echo '<p><label for="' . esc_attr( $id ) . '"><strong>' . esc_html( get_taxonomy( $name )->labels->singular_name ) . '</strong></label><br>';
+					// The taxonomy's name (as in the tool), with its role in the pair.
+					echo '<p><label for="' . esc_attr( $id ) . '"><strong>' . esc_html( get_taxonomy( $name )->labels->name ) . '</strong> <span class="description">(' . esc_html( $roles[ $field ] ) . ')</span></label><br>';
 					wp_dropdown_categories( array(
 						'taxonomy'          => $name,
 						'name'              => 'silver_combo_' . $field . '[' . $taxonomy . ']',
@@ -294,10 +383,13 @@ function silver_combo_page_meta_box( $post ) {
 
 		<?php foreach ( $combos as $taxonomy => $prefix ) : ?>
 			<?php
+			// Example with the base of the prefix taxonomy (e.g. /danh-muc/...).
+			$prefix_object = get_taxonomy( $prefix );
+			$base = is_array( $prefix_object->rewrite ?? null ) && ! empty( $prefix_object->rewrite['slug'] ) ? '/' . trim( $prefix_object->rewrite['slug'], '/' ) : '';
 			$source_help = array(
-				'page'  => __( 'Đường dẫn: slug của bài (sửa ở Đường dẫn tĩnh dưới tiêu đề), thay mục tiền tố, vd. /product-category/men/t-shirts-may-lanh/.', 'silver' ),
-				'child' => __( 'Đường dẫn: slug của bài (sửa ở Đường dẫn tĩnh dưới tiêu đề), dưới mục tiền tố, vd. /product-category/men/t-shirts/t-shirts-may-lanh/.', 'silver' ),
-				'auto'  => __( 'Đường dẫn tự động theo cặp mục, vd. /product-category/men/t-shirts/may-lanh/; slug của bài không dùng. Trang này đặt tiêu đề, nội dung và SEO (Rank Math) cho URL đó.', 'silver' ),
+				'page'  => sprintf( __( 'Đường dẫn: slug của bài (sửa ở Đường dẫn tĩnh dưới tiêu đề), thay mục tiền tố, vd. %s/slug-bai/.', 'silver' ), $base ),
+				'child' => sprintf( __( 'Đường dẫn: slug của bài (sửa ở Đường dẫn tĩnh dưới tiêu đề), dưới mục tiền tố, vd. %s/muc-tien-to/slug-bai/.', 'silver' ), $base ),
+				'auto'  => sprintf( __( 'Đường dẫn tự động theo cặp mục, vd. %s/muc-tien-to/muc-ket-hop/; slug của bài không dùng. Trang này đặt tiêu đề, nội dung và SEO (Rank Math) cho URL đó.', 'silver' ), $base ),
 			);
 			?>
 			<p class="description silver-combo-group" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>" <?php echo $taxonomy === $saved_taxonomy ? '' : 'hidden'; ?>><?php echo esc_html( $source_help[ silver_content_combo_source( $taxonomy ) ] ); ?></p>

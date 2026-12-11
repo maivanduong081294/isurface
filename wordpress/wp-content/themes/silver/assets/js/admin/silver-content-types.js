@@ -31,6 +31,26 @@ jQuery(function ($) {
 		syncBuilderLayout();
 	}
 
+	// Link style "Theo danh mục chính": a public main taxonomy.
+	const $primary = $editor.find('#silver-content-primary-taxonomy');
+	const $structure = $editor.find('#silver-content-url-taxonomy');
+	const primaryOption = $structure.find('option[value="__primary"]')[0];
+
+	if ($primary.length && primaryOption) {
+		const syncPrimaryPrefix = function () {
+			const option = $primary.find('option:selected')[0];
+			const usable = !!(option && option.value && option.hasAttribute('data-public'));
+			primaryOption.disabled = !usable;
+			if (!usable && $structure.val() === '__primary') {
+				$structure.val('');
+			}
+			$structure.trigger('change.select2');
+		};
+
+		$primary.on('change', syncPrimaryPrefix);
+		syncPrimaryPrefix();
+	}
+
 	// Delete: confirmed in a Silver Dialog (the browser confirm without it).
 	$editor.find('.silver-content-delete').on('click', function (event) {
 		const button = this;

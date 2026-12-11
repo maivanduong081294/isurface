@@ -5,7 +5,7 @@
  *
  * Which layout a post uses, the first one set:
  * 1. Its own ("Mẫu hiển thị" box of the post).
- * 2. The one of its primary term in the URL taxonomy of its CPT (blog
+ * 2. The one of its primary term in the primary taxonomy of its CPT (blog
  *    posts: category), else of the closest parent term ("Mẫu bài viết"
  *    field of the term).
  * 3. The single layout of the CPT in the tool (blog posts: none).
@@ -24,6 +24,37 @@ defined( 'ABSPATH' ) || exit;
 const SILVER_SINGLE_LAYOUT = 'silver_single_layout';
 /** Term meta, and post meta with a leading "_": UX Block ID of a UX Block layout. */
 const SILVER_SINGLE_LAYOUT_BLOCK = 'silver_single_layout_block';
+
+/**
+ * UX Block layout chosen in the theme options: a block select (slug, as
+ * silver_customizer_blocks()) and the select of its display ("ux-block-main"
+ * with the header and footer, "ux-block" the full page).
+ *
+ * @param string $block_mod  Theme mod of the block.
+ * @param string $layout_mod Theme mod of the display.
+ * @return array array( layout, block slug ); layout '' = no block (or an
+ *               unpublished or empty one).
+ */
+function silver_content_theme_block_layout( $block_mod, $layout_mod ) {
+	$slug = (string) get_theme_mod( $block_mod, '' );
+	if ( '' === $slug || '0' === $slug || ! function_exists( 'silver_content_get_layout_block' ) || ! silver_content_get_layout_block( $slug ) ) {
+		return array( '', '' );
+	}
+	$layout = 'ux-block' === get_theme_mod( $layout_mod, 'ux-block-main' ) ? 'ux-block' : 'ux-block-main';
+	return array( $layout, $slug );
+}
+
+/**
+ * Displays of a theme options UX Block, for its select.
+ *
+ * @return array layout => label.
+ */
+function silver_content_theme_block_displays() {
+	return array(
+		'ux-block-main' => __( 'Trong #main (có header, footer)', 'silver' ),
+		'ux-block'      => __( 'Toàn trang (không header, footer)', 'silver' ),
+	);
+}
 
 /**
  * Published UX Block by ID (its translation with Polylang), with content.
@@ -54,10 +85,13 @@ function silver_content_layout_block_by_id( $block_id ) {
 function silver_content_single_layout_type( $post_type ) {
 	$type = silver_content_types_config()['post_types'][ $post_type ] ?? null;
 	if ( null === $type && 'post' === $post_type ) {
+		// Blog posts: the UX Block of the theme options (Blog > Single post).
+		list( $layout, $block ) = silver_content_theme_block_layout( 'blog_single_block', 'blog_single_block_layout' );
 		$type = array(
 			'url_taxonomy'   => 'category',
 			'builder_access' => function_exists( 'add_ux_builder_post_type' ) ? 'editors' : '',
-			'single_layout'  => '',
+			'single_layout'  => $layout,
+			'single_block'   => $block,
 			'native'         => true,
 		);
 	}
@@ -105,17 +139,16 @@ function silver_content_single_layout_uses_block( $layout ) {
 }
 
 /**
- * Taxonomies whose terms choose the layout of posts: the URL taxonomies of
- * the CPTs of the tool.
+ * Taxonomies whose terms choose the layout of posts: the primary taxonomies
+ * of the CPTs of the tool.
  *
  * @return array taxonomy => CPT keys.
  */
 function silver_content_single_layout_taxonomies() {
 	$taxonomies = array();
 	foreach ( silver_content_single_layout_post_types() as $key ) {
-		$type = silver_content_single_layout_type( $key );
-		$taxonomy = $type['url_taxonomy'] ?? '';
-		if ( '' !== $taxonomy && empty( $type['url_root'] ) && taxonomy_exists( $taxonomy ) ) {
+		$taxonomy = silver_content_primary_taxonomy( silver_content_single_layout_type( $key ) );
+		if ( '' !== $taxonomy ) {
 			$taxonomies[ $taxonomy ][] = $key;
 		}
 	}
@@ -123,16 +156,16 @@ function silver_content_single_layout_taxonomies() {
 }
 
 /**
- * Terms a post takes its layout from: its primary term in the URL taxonomy
- * of its CPT, then the parents of that term (closest first).
+ * Terms a post takes its layout from: its primary term in the primary
+ * taxonomy of its CPT, then the parents of that term (closest first).
  *
  * @param WP_Post $post Post.
  * @param array   $type CPT settings.
  * @return int[]
  */
 function silver_content_single_layout_terms( $post, $type ) {
-	$taxonomy = $type['url_taxonomy'] ?? '';
-	if ( '' === $taxonomy || ! empty( $type['url_root'] ) || ! taxonomy_exists( $taxonomy ) ) {
+	$taxonomy = silver_content_primary_taxonomy( $type );
+	if ( '' === $taxonomy ) {
 		return array();
 	}
 	$term = silver_content_url_term( $post->ID, $taxonomy );
@@ -188,7 +221,8 @@ function silver_content_single_layout( $post, $skip_own = false ) {
 	}
 
 	$layout = $type['single_layout'] ?? '';
-	$result = array( 'layout' => $layout, 'block' => null, 'page' => null, 'source' => 'type', 'term' => 0 );
+	// Blog posts: "type" is the theme options.
+	$result = array( 'layout' => $layout, 'block' => null, 'page' => null, 'source' => 'type', 'term' => 0, 'theme' => ! empty( $type['native'] ) );
 	if ( silver_content_single_layout_uses_block( $layout ) ) {
 		$result['block'] = silver_content_get_layout_block( $type['single_block'] ?? '' );
 	} elseif ( 'page' === $layout ) {
@@ -243,8 +277,8 @@ function silver_content_single_layout_samples( $post_type ) {
 	) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 	// Terms with a layout: a post of each.
-	$taxonomy = $type['url_taxonomy'] ?? '';
-	if ( '' !== $taxonomy && empty( $type['url_root'] ) && taxonomy_exists( $taxonomy ) ) {
+	$taxonomy = silver_content_primary_taxonomy( $type );
+	if ( '' !== $taxonomy ) {
 		$terms = get_terms( array(
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => true,
@@ -384,6 +418,10 @@ function silver_content_single_layout_describe( $resolved ) {
 		$term = get_term( $resolved['term'] );
 		/* translators: 1: layout, 2: term name. */
 		return $term instanceof WP_Term ? sprintf( __( '%1$s (từ mục “%2$s”)', 'silver' ), $text, $term->name ) : $text;
+	}
+	if ( ! empty( $resolved['theme'] ) ) {
+		/* translators: %s: layout. */
+		return sprintf( __( '%s (cài đặt theme)', 'silver' ), $text );
 	}
 	/* translators: %s: layout. */
 	return sprintf( __( '%s (từ loại nội dung)', 'silver' ), $text );

@@ -23,7 +23,7 @@ function silver_background_map() {
 				'post_excerpt', 'post_meta', 'post_share', 'post_thumbnail', 'post_title', 'products', 'recent_products', 'row',
 				'sale_products', 'scroll_to', 'share', 'tab', 'tabgroup', 'team_member', 'term_count', 'term_description',
 				'term_meta', 'term_thumbnail', 'term_title', 'text', 'title', 'top_rated_products', 'ux_banner_grid',
-				'ux_breadcrumbs', 'ux_content_post_type_posts', 'ux_content_taxonomy_posts', 'ux_counter', 'ux_gallery', 'ux_html',
+				'ux_breadcrumbs', 'ux_content_post_type_posts', 'ux_content_taxonomy_posts', 'ux_product_archive', 'ux_counter', 'ux_gallery', 'ux_html',
 				'ux_instagram_feed', 'ux_lottie', 'ux_mega_menu', 'ux_mega_menu_item', 'ux_menu', 'ux_menu_link', 'ux_menu_title',
 				'ux_nav', 'ux_pages', 'ux_payment_icons', 'ux_portfolio', 'ux_posts', 'ux_product_categories', 'ux_product_flip',
 				'ux_products', 'ux_products_list', 'ux_quick_cart', 'ux_readmore', 'ux_shortcode', 'ux_sidebar', 'ux_stack',

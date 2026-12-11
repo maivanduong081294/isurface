@@ -1,0 +1,581 @@
+/*
+ * Silver > Advanced (admin.php?page=optionsframework): the layout of
+ * Công cụ > Loại nội dung (silver-content-types.css). Loaded after
+ * inc/admin/advanced/assets/css/admin-style.css, whose rules it overrides
+ * under #of_container.silver-of-screen. The ids and classes smof.js uses
+ * (#of-nav li a, .group, #of_save, #hooks) are kept.
+ */
+
+#of_container.silver-of-screen {
+  --silver-ink: #17263d;
+  --silver-muted: #4d5c70;
+  --silver-line: #dbe3ed;
+  --silver-control: #8796a9;
+  --silver-soft: #f4f7fc;
+  --silver-accent: #214e9a;
+  --silver-accent-hover: #163970;
+  --silver-accent-soft: #eaf1ff;
+  --silver-radius: 8px;
+  --silver-panel: clamp(16px, 2.4vw, 28px);
+  box-sizing: border-box;
+  width: auto;
+  max-width: 1280px;
+  margin: 10px 20px 0 2px;
+  color: var(--silver-ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+#of_container.silver-of-screen *,
+#of_container.silver-of-screen *::before,
+#of_container.silver-of-screen *::after {
+  box-sizing: border-box;
+}
+
+/* Header */
+
+.silver-of-hero {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 20px);
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 14px;
+  background: linear-gradient(118deg, #101d33 10%, #203b62 72%, #294a75);
+  color: #fff;
+}
+
+.silver-of-hero__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#of_container .silver-of-hero__title {
+  margin: 0 0 4px;
+  padding: 0;
+  color: #fff;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.silver-of-hero p {
+  margin: 0;
+  color: #dbe8f9;
+}
+
+.silver-of-hero__icon.dashicons {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #ffffff38;
+  border-radius: 12px;
+  background: #ffffff15;
+  font-size: 25px;
+}
+
+.silver-of-hero__link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid #ffffff59;
+  border-radius: var(--silver-radius);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.silver-of-hero__link:hover,
+.silver-of-hero__link:focus {
+  border-color: #fff;
+  background: #ffffff1f;
+  color: #fff;
+}
+
+#of_container.silver-of-screen .wp-header-end {
+  margin: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+#of_container.silver-of-screen > .notice,
+#of_container.silver-of-screen > .updated,
+#of_container.silver-of-screen > .error {
+  margin: 16px 0 0;
+  border-radius: var(--silver-radius);
+}
+
+/* Workspace: groups on the left, the settings on the right */
+
+#of_container.silver-of-screen #main {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  margin: 20px 0 0;
+}
+
+.silver-of-card {
+  min-width: 0;
+  border: 1px solid var(--silver-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px #17263d08;
+}
+
+#of_container.silver-of-screen #of-nav {
+  display: block;
+  position: sticky;
+  top: 46px;
+  min-width: 0;
+  max-width: none;
+  padding: 18px 12px;
+}
+
+#of_container .silver-of-nav__title {
+  margin: 0 8px 12px;
+  padding: 0;
+  color: var(--silver-ink);
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+#of_container.silver-of-screen #of-nav ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+/* WordPress sets a monospace font on .code (the "Mã tùy chỉnh" tab). */
+#of_container.silver-of-screen #of-nav ul li {
+  margin: 0;
+  font-family: inherit;
+}
+
+#of_container.silver-of-screen #of-nav ul li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--silver-radius);
+  color: var(--silver-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+#of_container.silver-of-screen #of-nav ul li a::before {
+  flex: 0 0 20px;
+  width: 20px;
+  font: normal 18px/1 dashicons;
+  content: "\f111";
+  -webkit-font-smoothing: antialiased;
+}
+
+#of_container.silver-of-screen #of-nav li.code a::before { content: "\f475"; }
+#of_container.silver-of-screen #of-nav li.performance a::before { content: "\f311"; }
+#of_container.silver-of-screen #of-nav li.loading a::before { content: "\f469"; }
+#of_container.silver-of-screen #of-nav li.search a::before { content: "\f179"; }
+#of_container.silver-of-screen #of-nav li.woocommerce a::before { content: "\f174"; }
+#of_container.silver-of-screen #of-nav li.instagram a::before { content: "\f12d"; }
+#of_container.silver-of-screen #of-nav li.maintenancemode a::before { content: "\f308"; }
+#of_container.silver-of-screen #of-nav li.system a::before { content: "\f107"; }
+
+#of_container.silver-of-screen #of-nav ul li a:hover,
+#of_container.silver-of-screen #of-nav ul li.current a {
+  margin: 0;
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+#of_container.silver-of-screen #of-nav ul li.current a {
+  box-shadow: inset 3px 0 var(--silver-accent);
+}
+
+#of_container.silver-of-screen #of-nav ul li a:focus-visible {
+  outline: 2px solid var(--silver-accent);
+  outline-offset: 1px;
+}
+
+.silver-of-nav__foot {
+  margin: 14px 4px 0;
+  padding: 14px 8px 0;
+  border-top: 1px solid var(--silver-line);
+  font-size: 13px;
+}
+
+#of_container .silver-of-nav__foot h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.silver-of-nav__foot p {
+  margin: 6px 0 0;
+  color: var(--silver-muted);
+}
+
+#of_container.silver-of-screen #content {
+  display: block;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--silver-line);
+  overflow: clip;
+}
+
+/* A group: its title as the card header, its settings as rows */
+
+#of_container.silver-of-screen #content .group > h2 {
+  margin: 0;
+  padding: 22px var(--silver-panel);
+  border-bottom: 1px solid var(--silver-line);
+  background: var(--silver-soft);
+  color: var(--silver-ink);
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+#of_container.silver-of-screen #content .section {
+  display: grid;
+  grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 28px;
+  max-width: none;
+  margin: 0;
+  padding: 18px var(--silver-panel);
+  border-top: 1px solid var(--silver-line);
+}
+
+#of_container.silver-of-screen #content .group > h2 + .section {
+  border-top: 0;
+}
+
+#of_container.silver-of-screen #content .section h3.heading {
+  margin: 0;
+  padding: 9px 0 0;
+  border: 0;
+  color: var(--silver-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+#of_container.silver-of-screen #content .section .option {
+  min-width: 0;
+}
+
+/* Settings without a label (notes) use the whole row. */
+#of_container.silver-of-screen #content .section:not(:has(> h3.heading)) .option {
+  grid-column: 1 / -1;
+}
+
+#of_container.silver-of-screen #content .section .controls {
+  margin: 0;
+}
+
+#of_container.silver-of-screen #content .section .explain {
+  margin-top: 6px;
+  color: var(--silver-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#of_container.silver-of-screen #content .section .explain a {
+  color: var(--silver-accent);
+}
+
+#of_container.silver-of-screen #content .section .clear {
+  display: none;
+}
+
+/* Checkbox: the box, then its description beside it. */
+#of_container.silver-of-screen #content .section-checkbox .option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+#of_container.silver-of-screen #content .section-checkbox .option > div {
+  display: block;
+  padding: 0;
+}
+
+#of_container.silver-of-screen #content .section-checkbox .explain {
+  margin-top: 0;
+  color: var(--silver-ink);
+  font-size: 14px;
+}
+
+/* Group title inside a tab (silver_of_group()). */
+#of_container.silver-of-screen #content .section.silver-of-group,
+#of_container.silver-of-screen #content .section.silver-of-group-note {
+  display: block;
+  padding-top: 26px;
+  padding-bottom: 6px;
+  border-top: 1px solid var(--silver-line);
+  background: linear-gradient(#f8fafd, #fff);
+}
+
+#of_container.silver-of-screen #content .group > h2 + .section.silver-of-group {
+  border-top: 0;
+}
+
+#of_container.silver-of-screen #content .silver-of-group .explain,
+#of_container.silver-of-screen #content .silver-of-group-note .explain {
+  margin: 0;
+}
+
+#of_container.silver-of-screen #content .silver-of-group .controls,
+#of_container.silver-of-screen #content .silver-of-group-note .controls {
+  display: none;
+}
+
+#of_container .silver-of-group__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 0;
+  color: var(--silver-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+#of_container .silver-of-group__title::before {
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--silver-accent);
+  content: "";
+}
+
+#of_container .silver-of-group__desc {
+  color: var(--silver-muted);
+  font-size: 13px;
+}
+
+/* A setting group directly after a title: no line between them. */
+#of_container.silver-of-screen #content .section.silver-of-group + .section,
+#of_container.silver-of-screen #content .section.silver-of-group-note + .section {
+  border-top-color: transparent;
+}
+
+/* Controls */
+
+#of_container.silver-of-screen #content .controls input.of-input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#of_container.silver-of-screen #content .controls select,
+#of_container.silver-of-screen #content .controls textarea {
+  width: 100%;
+  max-width: 640px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--silver-control);
+  border-radius: var(--silver-radius);
+  background-color: #fff;
+  box-shadow: none;
+  color: var(--silver-ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+#of_container.silver-of-screen #content .controls select {
+  height: 40px;
+  padding-right: 32px;
+}
+
+#of_container.silver-of-screen #content .controls textarea {
+  max-width: 100%;
+  min-height: 180px;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 13px;
+}
+
+#of_container.silver-of-screen #content .controls input.of-input:focus,
+#of_container.silver-of-screen #content .controls select:focus,
+#of_container.silver-of-screen #content .controls textarea:focus {
+  border-color: var(--silver-accent);
+  outline: 0;
+  box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+#of_container.silver-of-screen #content input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 1px 0 0;
+  padding: 0;
+  border: 1px solid var(--silver-control);
+  border-radius: 4px;
+}
+
+#of_container.silver-of-screen #content input[type="checkbox"]:checked {
+  border-color: var(--silver-accent);
+  background: var(--silver-accent);
+}
+
+#of_container.silver-of-screen #content input[type="checkbox"]:checked::before {
+  filter: brightness(0) invert(1);
+}
+
+/* Multicheck: input, label, <br> per choice. */
+#of_container.silver-of-screen #content .section-multicheck .controls {
+  padding-top: 6px;
+  line-height: 2.1;
+}
+
+#of_container.silver-of-screen #content .section-multicheck .controls input {
+  display: inline-block;
+  margin: 0 8px 0 0;
+  vertical-align: -4px;
+}
+
+#of_container.silver-of-screen #content .section-multicheck .controls label {
+  display: inline;
+  margin: 0;
+}
+
+#of_container.silver-of-screen .controls .button,
+#of_container.silver-of-screen .controls input.button {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-color: var(--silver-control);
+  border-radius: var(--silver-radius);
+  color: var(--silver-accent);
+}
+
+#of_container.silver-of-screen .controls .button:hover {
+  border-color: var(--silver-accent);
+  background: var(--silver-accent-soft);
+  color: var(--silver-accent-hover);
+}
+
+/* Save bar: sticky at the bottom of the card. */
+
+#of_container.silver-of-screen .silver-of-actions {
+  display: flex;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px var(--silver-panel);
+  border-top: 1px solid var(--silver-line);
+  background: #fffffff2;
+  backdrop-filter: blur(4px);
+}
+
+.silver-of-actions__hint {
+  margin-right: auto;
+  color: var(--silver-muted);
+  font-size: 13px;
+}
+
+#of_container.silver-of-screen .silver-of-actions .ajax-loading-img {
+  margin: 0;
+}
+
+#of_container.silver-of-screen #of_save.silver-of-save {
+  min-height: 42px;
+  padding: 8px 20px;
+  border: 1px solid var(--silver-accent);
+  border-radius: var(--silver-radius);
+  background: var(--silver-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+}
+
+#of_container.silver-of-screen #of_save.silver-of-save:hover,
+#of_container.silver-of-screen #of_save.silver-of-save:focus {
+  border-color: var(--silver-accent-hover) !important;
+  background: var(--silver-accent-hover);
+}
+
+/* Saved / failed: a toast instead of the full-width bar. */
+
+#of_container.silver-of-screen .of-save-popup {
+  top: 46px !important;
+  right: 24px !important;
+  left: auto !important;
+  max-width: calc(100vw - 48px);
+  border-radius: 10px;
+  background: #1a7f37;
+  box-shadow: 0 8px 24px #17263d33;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 1;
+}
+
+#of_container.silver-of-screen #of-popup-fail {
+  background: #b32d2e;
+}
+
+#of_container.silver-of-screen .of-save-popup div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+}
+
+/* Narrow screens: one column, the groups as a scrolling bar. */
+
+@media (max-width: 960px) {
+  #of_container.silver-of-screen #main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #of_container.silver-of-screen #of-nav {
+    position: static;
+    padding: 12px;
+  }
+
+  #of_container.silver-of-screen #of-nav ul {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  #of_container.silver-of-screen #of-nav ul li a {
+    white-space: nowrap;
+  }
+
+  #of_container.silver-of-screen #of-nav ul li.current a {
+    box-shadow: inset 0 -2px var(--silver-accent);
+  }
+}
+
+@media (max-width: 782px) {
+  #of_container.silver-of-screen {
+    margin-right: 10px;
+  }
+
+  .silver-of-hero {
+    flex-wrap: wrap;
+  }
+
+  #of_container.silver-of-screen #content .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #of_container.silver-of-screen #content .section h3.heading {
+    padding-top: 0;
+  }
+
+  #of_container.silver-of-screen #of-nav {
+    top: 0;
+  }
+}

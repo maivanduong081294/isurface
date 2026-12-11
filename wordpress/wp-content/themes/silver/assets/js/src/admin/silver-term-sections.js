@@ -25,7 +25,7 @@
 		{
 			id: 'archive',
 			patterns: [
-				/^silver_(term_archive_layout|archive_layout|archive_style)/, /^silver_category_sidebar$/, /^silver_category_grid_style$/,
+				/^silver_(term_archive_layout|archive_layout|archive_style)/, /^silver_category_sidebar$/, /^silver_category_archive_block$/, /^silver_category_grid_style$/,
 				/^silver_card_attrs/, /^silver_breadcrumbs/,
 			],
 		},

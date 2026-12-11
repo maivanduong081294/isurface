@@ -18,6 +18,27 @@ Silver_Option::add_field( 'option', array(
 	),
 ) );
 
+// UX Block layout of the blog posts (inc/post-types/content-single-layout.php),
+// after the layout of the post and of its category.
+Silver_Option::add_field( 'option', array(
+	'type'        => 'select',
+	'settings'    => 'blog_single_block',
+	'label'       => __( 'UX Block bài viết', 'silver' ),
+	'description' => __( 'Thay bố cục trang chi tiết bài viết bằng UX Block. Bài viết hoặc danh mục đã chọn Mẫu hiển thị riêng vẫn theo lựa chọn đó. Block cần các phần tử bài viết (Post Title, Post Content…). Không chọn: dùng bố cục sidebar ở trên.', 'silver' ),
+	'section'     => 'blog-single',
+	'default'     => '',
+	'choices'     => silver_customizer_blocks(),
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'     => 'select',
+	'settings' => 'blog_single_block_layout',
+	'label'    => __( 'Hiển thị UX Block bài viết', 'silver' ),
+	'section'  => 'blog-single',
+	'default'  => 'ux-block-main',
+	'choices'  => silver_content_theme_block_displays(),
+) );
+
 // Until saved, it follows the archive setting (Blog Layout > Enable Sidebar
 // Divider), so existing sites keep their look. Used by
 // template-parts/posts/layout-{left,right}-sidebar.php.

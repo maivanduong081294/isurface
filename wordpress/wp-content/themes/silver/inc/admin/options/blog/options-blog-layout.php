@@ -37,6 +37,28 @@ Silver_Option::add_field( 'option',  array(
 	),
 ));
 
+// UX Block layout of the blog listings (inc/post-types/content-types.php):
+// blog page, categories (after their own layout and their parents'), tags,
+// authors and dates.
+Silver_Option::add_field( 'option', array(
+	'type'        => 'select',
+	'settings'    => 'blog_archive_block',
+	'label'       => __( 'UX Block trang blog', 'silver' ),
+	'description' => __( 'Thay bố cục trang blog, danh mục, thẻ, tác giả và lưu trữ bằng UX Block. Danh mục đã chọn bố cục riêng (hoặc mục cha đã chọn) vẫn theo lựa chọn đó. Để liệt kê bài viết, block cần phần tử Posts với Query hiện tại (hoặc Bài theo danh mục). Không chọn: dùng bố cục sidebar ở trên.', 'silver' ),
+	'section'     => 'blog-layout',
+	'default'     => '',
+	'choices'     => silver_customizer_blocks(),
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'     => 'select',
+	'settings' => 'blog_archive_block_layout',
+	'label'    => __( 'Hiển thị UX Block trang blog', 'silver' ),
+	'section'  => 'blog-layout',
+	'default'  => 'ux-block-main',
+	'choices'  => silver_content_theme_block_displays(),
+) );
+
 
 Silver_Option::add_field( 'option',  array(
 	'type'        => 'checkbox',

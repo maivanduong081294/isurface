@@ -1,11 +1,11 @@
-<div class="wrap" id="of_container">
+<div class="wrap silver-of-screen" id="of_container">
 
-	<div id="of-popup-save" class="of-save-popup">
-		<div class="of-save-save">Options Updated</div>
+	<div id="of-popup-save" class="of-save-popup" role="status">
+		<div class="of-save-save"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span><?php esc_html_e( 'Đã lưu thay đổi', 'silver' ); ?></div>
 	</div>
 	
-	<div id="of-popup-fail" class="of-save-popup">
-		<div class="of-save-fail">Error!</div>
+	<div id="of-popup-fail" class="of-save-popup" role="alert">
+		<div class="of-save-fail"><span class="dashicons dashicons-warning" aria-hidden="true"></span><?php esc_html_e( 'Chưa lưu được, hãy thử lại.', 'silver' ); ?></div>
 	</div>
 	
 	<span style="display: none;" id="hooks"><?php echo json_encode(of_get_header_classes_array()); ?></span>
@@ -35,55 +35,49 @@
 	</script>
 	<input type="hidden" id="security" name="security" value="<?php echo wp_create_nonce('of_ajax_nonce'); ?>" />
 
-	<form id="of_form" method="post" action="<?php echo esc_attr( $_SERVER['REQUEST_URI'] ) ?>" enctype="multipart/form-data" >
-		
-		<div id="main">
-		
-			<div id="of-nav">
+	<header class="silver-of-hero">
+		<span class="silver-of-hero__icon dashicons dashicons-admin-settings" aria-hidden="true"></span>
+		<div class="silver-of-hero__text">
+			<h1 class="silver-of-hero__title"><?php esc_html_e( 'Tùy chọn nâng cao', 'silver' ); ?></h1>
+			<p><?php printf( esc_html__( 'Mã tùy chỉnh, hiệu suất, tìm kiếm, bảo trì và cài đặt hệ thống của theme. Phiên bản %s.', 'silver' ), esc_html( THEMEVERSION ) ); ?></p>
+		</div>
+		<a class="silver-of-hero__link" href="<?php echo esc_url( admin_url( 'customize.php' ) ); ?>">
+			<span class="dashicons dashicons-admin-customizer" aria-hidden="true"></span>
+			<?php esc_html_e( 'Theme Options', 'silver' ); ?>
+		</a>
+	</header>
+	<hr class="wp-header-end">
 
-				<div class="logo">
-					<h3>Silver <br/>Advanced Options<span><?php echo ('Version: '. THEMEVERSION); ?></span></h3>
-				</div>
-					<div class="save_bar"> 
-						<button id ="of_save" type="button" class="button-primary"><?php _e('Save All Changes', 'silver');?></button>			
-						<img style="display:none" src="<?php echo ADMIN_DIR; ?>assets/images/loading-bottom.gif" class="ajax-loading-img ajax-loading-img-bottom" alt="Working..." />
-		
-					</div><!--.save_bar--> 
+	<form id="of_form" method="post" action="<?php echo esc_attr( $_SERVER['REQUEST_URI'] ) ?>" enctype="multipart/form-data" >
+
+		<div id="main" class="silver-of-workspace">
+
+			<aside id="of-nav" class="silver-of-card silver-of-nav" aria-labelledby="silver-of-nav-title">
+				<h2 id="silver-of-nav-title" class="silver-of-nav__title"><?php esc_html_e( 'Nhóm cài đặt', 'silver' ); ?></h2>
 				<ul>
 				  <?php echo $options_machine->Menu ?>
 				</ul>
 
-				<div style="padding:18px">
-					<a href="<?php echo get_admin_url().'customize.php'; ?>" class="button-secondary">Theme Options &rarr;</a>
-				</div>
-
-				<?php if(function_exists('pll_get_post')) { 
-					$url = get_admin_url().'options-general.php?page=mlang&tab=strings';
-					?>
-					<div style="padding:18px">
-						<h3>Translate theme options</h3>
-						<a href="<?php echo $url; ?>">Click here to translate Theme Options Strings</a><br><br>
-						<small>NB: You need to translate Theme Options strings once more if you have changed them.</small>
+				<?php if ( function_exists( 'pll_get_post' ) ) : ?>
+					<div class="silver-of-nav__foot">
+						<h3><?php esc_html_e( 'Dịch theme options', 'silver' ); ?></h3>
+						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=mlang&tab=strings' ) ); ?>"><?php esc_html_e( 'Dịch chuỗi Theme Options (Polylang)', 'silver' ); ?></a>
+						<p><?php esc_html_e( 'Sau khi đổi Theme Options, hãy dịch lại các chuỗi đã đổi.', 'silver' ); ?></p>
 					</div>
-				<?php } ?>
-		
-			</div>
+				<?php endif; ?>
+			</aside>
 
-			<div id="content">
+			<div id="content" class="silver-of-card silver-of-content">
 		  		<?php echo $options_machine->Inputs /* Settings */ ?>
-	  			<div class="save_bar" style="padding-left:0;"> 
-
-					<button id="of_save" type="button" class="button-primary"><?php _e('Save All Changes', 'silver');?></button>
-					<img style="display:none" src="<?php echo ADMIN_DIR; ?>assets/images/loading-bottom.gif" class="ajax-loading-img ajax-loading-img-bottom" alt="Working..." />
-
-				</div><!--.save_bar--> 
+	  			<div class="save_bar silver-of-actions">
+					<span class="silver-of-actions__hint"><?php esc_html_e( 'Thay đổi ở mọi nhóm được lưu cùng lúc.', 'silver' ); ?></span>
+					<img style="display:none" src="<?php echo ADMIN_DIR; ?>assets/images/loading-bottom.gif" class="ajax-loading-img ajax-loading-img-bottom" alt="" />
+					<button id="of_save" type="button" class="button-primary silver-of-save"><?php esc_html_e( 'Lưu thay đổi', 'silver' ); ?></button>
+				</div><!--.save_bar-->
 		  	</div>
-		  	
-			<div class="clear"></div>
-			
+
 		</div>
-		
- 
+
 	</form>
 
 </div><!--wrap-->

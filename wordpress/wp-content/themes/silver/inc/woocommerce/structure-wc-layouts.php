@@ -10,12 +10,17 @@
  *    of the closest parent ("Bố cục sản phẩm" of the category; the UX Block
  *    layouts use its "Custom product layout" block).
  * 3. The "Custom product layout" block of its other categories (as before).
- * 4. The theme options (Product Page).
+ * 4. The theme options (Product Page; "Hiển thị Custom product layout":
+ *    in #main, or the full page).
  * A product or category with a "Custom product layout" block and no layout
  * keeps that block ("UX Block trong #main"), as before this field.
  *
  * Category page: its own sidebar layout and list style, else of the closest
- * parent, else the theme options (Product Catalog).
+ * parent, else the theme options (Product Catalog). The page layout can also
+ * be a UX Block (in #main, or the full page): the one of the category or of
+ * the closest parent, else the "UX Block trang cửa hàng" of the theme
+ * options, which also lays out the shop page and the product tags and
+ * attributes. The block lists the products with the Product Archive element.
  *
  * @package Silver
  */
@@ -28,6 +33,8 @@ const SILVER_PRODUCT_LAYOUT = 'silver_product_layout';
 const SILVER_CATEGORY_SIDEBAR = 'silver_category_sidebar';
 /** Term meta: list style of the category page. */
 const SILVER_CATEGORY_GRID = 'silver_category_grid_style';
+/** Term meta: UX Block ID of the category page (UX Block layouts of SILVER_CATEGORY_SIDEBAR). */
+const SILVER_CATEGORY_ARCHIVE_BLOCK = 'silver_category_archive_block';
 
 /**
  * Layouts of the product page (theme option product_layout).
@@ -69,6 +76,76 @@ function silver_category_sidebar_choices() {
 		'right-sidebar' => __( 'Sidebar phải', 'silver' ),
 		'off-canvas'    => __( 'Sidebar off-canvas', 'silver' ),
 	);
+}
+
+/**
+ * UX Block layouts of the category page.
+ *
+ * @return array layout => label.
+ */
+function silver_category_archive_block_choices() {
+	return array(
+		'ux-block-main' => __( 'UX Block trong #main', 'silver' ),
+		'ux-block'      => __( 'UX Block toàn trang', 'silver' ),
+	);
+}
+
+/**
+ * Layouts a category can choose for its page: the sidebar layouts and the
+ * UX Block layouts (stored in SILVER_CATEGORY_SIDEBAR).
+ *
+ * @return array layout => label.
+ */
+function silver_category_archive_choices() {
+	return silver_category_sidebar_choices() + silver_category_archive_block_choices();
+}
+
+/**
+ * UX Block layout of a product listing: the one of the category or of the
+ * closest parent (a sidebar layout chosen closer wins), else the theme
+ * options (shop page, categories, tags, attributes).
+ *
+ * @param WP_Term|null $term     Product category; null = shop page, tag, attribute.
+ * @param bool         $skip_own Ignore the category's own choice (to show what "Mặc định" gives).
+ * @return array|null null = no UX Block. Else: layout, block (WP_Post),
+ *                    source (term or theme), term (term ID, source category).
+ */
+function silver_category_archive_block_resolve( $term = null, $skip_own = false ) {
+	if ( $term instanceof WP_Term && 'product_cat' === $term->taxonomy ) {
+		$sidebars = silver_category_sidebar_choices();
+		$blocks = silver_category_archive_block_choices();
+		$chain = array_merge( array( (int) $term->term_id ), array_map( 'intval', get_ancestors( $term->term_id, 'product_cat', 'taxonomy' ) ) );
+		if ( $skip_own ) {
+			array_shift( $chain );
+		}
+		foreach ( $chain as $term_id ) {
+			$layout = (string) get_term_meta( $term_id, SILVER_CATEGORY_SIDEBAR, true );
+			if ( isset( $sidebars[ $layout ] ) ) {
+				return null;
+			}
+			if ( isset( $blocks[ $layout ] ) ) {
+				$block = silver_content_layout_block_by_id( get_term_meta( $term_id, SILVER_CATEGORY_ARCHIVE_BLOCK, true ) );
+				// A deleted or emptied block: the next level decides.
+				if ( $block ) {
+					return array( 'layout' => $layout, 'block' => $block, 'source' => 'term', 'term' => $term_id );
+				}
+			}
+		}
+	}
+	list( $layout, $slug ) = silver_content_theme_block_layout( 'shop_archive_block', 'shop_archive_block_layout' );
+	$block = '' !== $layout ? silver_content_get_layout_block( $slug ) : null;
+	return $block ? array( 'layout' => $layout, 'block' => $block, 'source' => 'theme', 'term' => 0 ) : null;
+}
+
+/**
+ * Layout of the product page in the theme options: "custom-full" for the
+ * custom layout shown on the full page.
+ *
+ * @return string
+ */
+function silver_product_theme_layout() {
+	$layout = (string) get_theme_mod( 'product_layout', silver_product_layout() );
+	return 'custom' === $layout && 'custom-full' === get_theme_mod( 'product_custom_layout_display', 'custom' ) ? 'custom-full' : $layout;
 }
 
 /**
@@ -226,12 +303,22 @@ function silver_product_layouts_apply() {
 			if ( 'custom-full' === $resolved['layout'] ) {
 				add_filter( 'template_include', 'silver_product_layout_full_template', 99 );
 			}
+		} elseif ( 'custom-full' === silver_product_theme_layout() && silver_product_block( get_queried_object_id() ) ) {
+			// Theme options: the custom layout on the full page.
+			add_filter( 'template_include', 'silver_product_layout_full_template', 99 );
 		}
-	} elseif ( is_product_category() ) {
-		$term = get_queried_object();
+	} elseif ( is_shop() || is_product_taxonomy() ) {
+		$term = is_product_category() ? get_queried_object() : null;
+		// Combined archive with its own layout (silver_content_combo_apply_layout()).
+		$combo = function_exists( 'silver_content_combo_layout' ) ? silver_content_combo_layout() : null;
 		if ( $term instanceof WP_Term ) {
-			$mods['category_sidebar'] = silver_category_layout_value( $term, SILVER_CATEGORY_SIDEBAR, silver_category_sidebar_choices() )[0];
+			if ( ! $combo ) {
+				$mods['category_sidebar'] = silver_category_layout_value( $term, SILVER_CATEGORY_SIDEBAR, silver_category_sidebar_choices() )[0];
+			}
 			$mods['category_grid_style'] = silver_category_layout_value( $term, SILVER_CATEGORY_GRID, silver_category_grid_choices() )[0];
+		}
+		if ( ! $combo ) {
+			silver_category_archive_block_apply( $term );
 		}
 	}
 	foreach ( array_filter( $mods ) as $mod => $value ) {
@@ -241,6 +328,30 @@ function silver_product_layouts_apply() {
 	}
 }
 add_action( 'wp', 'silver_product_layouts_apply' );
+
+/**
+ * Shop page, product categories, tags and attributes: the UX Block layout
+ * (silver_category_archive_block_resolve()) instead of the archive template.
+ * A block without the Product Archive element sends the paginated URLs to
+ * the first page (they would repeat it).
+ *
+ * @param WP_Term|null $term Product category; null = shop page, tag, attribute.
+ */
+function silver_category_archive_block_apply( $term ) {
+	if ( is_search() || ! function_exists( 'silver_content_use_layout_block' ) ) {
+		return;
+	}
+	$resolved = silver_category_archive_block_resolve( $term );
+	if ( ! $resolved ) {
+		return;
+	}
+	if ( is_paged() && ! silver_content_block_lists_posts( $resolved['block'] ) ) {
+		wp_safe_redirect( get_pagenum_link( 1 ), 301 );
+		exit;
+	}
+	// After the template of WooCommerce (template_include, 10).
+	silver_content_use_layout_block( $resolved['layout'], $resolved['block'], 'template_include' );
+}
 
 /**
  * Template of the "UX Block toàn trang" layout: the custom product page
@@ -276,6 +387,10 @@ function silver_product_layout_group( $post ) {
 function silver_category_layout_group( $term ) {
 	if ( ! $term instanceof WP_Term || 'product_cat' !== $term->taxonomy ) {
 		return '';
+	}
+	$block = silver_category_archive_block_resolve( $term );
+	if ( $block ) {
+		return 'term' === $block['source'] ? sanitize_key( 'tax-product_cat-lay-' . $block['layout'] . '-b' . $block['block']->ID ) : '';
 	}
 	$sidebar = silver_category_layout_value( $term, SILVER_CATEGORY_SIDEBAR, silver_category_sidebar_choices() );
 	$grid = silver_category_layout_value( $term, SILVER_CATEGORY_GRID, silver_category_grid_choices() );
@@ -350,10 +465,11 @@ function silver_category_layout_select( $name, $choices, $default, $selected ) {
  * UX Block select of a product category (stored in cat_meta, as the
  * "Custom product layout" of before).
  *
- * @param int $selected Block ID.
+ * @param int    $selected Block ID.
+ * @param string $name     Field name (and id with dashes).
  * @return string
  */
-function silver_category_layout_block_select( $selected ) {
+function silver_category_layout_block_select( $selected, $name = 'silver_product_layout_block' ) {
 	$blocks = get_posts( array(
 		'post_type'      => 'blocks',
 		'post_status'    => 'publish',
@@ -365,7 +481,7 @@ function silver_category_layout_block_select( $selected ) {
 	if ( $selected && ! in_array( $selected, $blocks, true ) && 'blocks' === get_post_type( $selected ) ) {
 		$blocks[] = $selected;
 	}
-	$html = '<select name="silver_product_layout_block" id="silver-product-layout-block">';
+	$html = '<select name="' . esc_attr( $name ) . '" id="' . esc_attr( str_replace( '_', '-', $name ) ) . '">';
 	$html .= '<option value="">' . esc_html__( '— Không chọn (dùng bố cục của mục cha / theme) —', 'silver' ) . '</option>';
 	foreach ( $blocks as $block_id ) {
 		$status = 'publish' === get_post_status( $block_id ) ? '' : ' (' . __( 'chưa xuất bản', 'silver' ) . ')';
@@ -406,10 +522,27 @@ function silver_category_layout_fields( $term ) {
 		return $is_term ? (string) get_term_meta( $term->term_id, $key, true ) : '';
 	};
 
-	$theme_product = get_theme_mod( 'product_layout', 'right-sidebar-small' );
+	$archive_choices = silver_category_archive_choices();
+	$theme_product = silver_product_theme_layout();
 	$theme_sidebar = get_theme_mod( 'category_sidebar', 'left-sidebar' );
 	$theme_grid = get_theme_mod( 'category_grid_style', 'grid' );
-	$theme_product_label = 'custom' === $theme_product ? __( 'UX Block trong #main', 'silver' ) : ( $product_choices[ $theme_product ] ?? $theme_product );
+	$product_block_labels = array( 'custom' => __( 'UX Block trong #main', 'silver' ), 'custom-full' => __( 'UX Block toàn trang', 'silver' ) );
+	$theme_product_label = $product_block_labels[ $theme_product ] ?? ( $product_choices[ $theme_product ] ?? $theme_product );
+
+	// "Mặc định" of the page layout: a UX Block of the parents or of the
+	// theme options, else the sidebar layout of the parents or of the theme.
+	$archive_block = silver_category_archive_block_resolve( $is_term ? $term : null, true );
+	if ( $archive_block ) {
+		$text = $archive_choices[ $archive_block['layout'] ] . ': ' . get_the_title( $archive_block['block'] );
+		$parent = 'term' === $archive_block['source'] ? get_term( $archive_block['term'] ) : null;
+		$archive_default = $parent instanceof WP_Term
+			/* translators: 1: layout, 2: parent category. */
+			? sprintf( __( 'Mặc định — %1$s (từ mục cha “%2$s”)', 'silver' ), $text, $parent->name )
+			/* translators: %s: layout. */
+			: sprintf( __( 'Mặc định — %s (cài đặt theme)', 'silver' ), $text );
+	} else {
+		$archive_default = silver_category_layout_default( $is_term ? silver_category_layout_value( $term, SILVER_CATEGORY_SIDEBAR, $sidebar_choices, true ) : array( '', 0 ), $sidebar_choices, $sidebar_choices[ $theme_sidebar ] ?? $theme_sidebar );
+	}
 
 	$product_default = array( '', 0 );
 	if ( $is_term ) {
@@ -426,7 +559,7 @@ function silver_category_layout_fields( $term ) {
 			}
 		}
 	}
-	$product_labels = array( 'custom' => __( 'UX Block trong #main', 'silver' ), 'custom-full' => __( 'UX Block toàn trang', 'silver' ) ) + $product_choices;
+	$product_labels = $product_block_labels + $product_choices;
 
 	$fields = array(
 		array(
@@ -444,8 +577,14 @@ function silver_category_layout_fields( $term ) {
 		array(
 			'silver-category-sidebar',
 			__( 'Bố cục trang mục', 'silver' ),
-			silver_category_layout_select( SILVER_CATEGORY_SIDEBAR, $sidebar_choices, silver_category_layout_default( $is_term ? silver_category_layout_value( $term, SILVER_CATEGORY_SIDEBAR, $sidebar_choices, true ) : array( '', 0 ), $sidebar_choices, $sidebar_choices[ $theme_sidebar ] ?? $theme_sidebar ), $get( SILVER_CATEGORY_SIDEBAR ) ),
-			__( 'Áp dụng cho trang của mục này và các mục con chưa chọn.', 'silver' ),
+			silver_category_layout_select( SILVER_CATEGORY_SIDEBAR, $archive_choices, $archive_default, $get( SILVER_CATEGORY_SIDEBAR ) ),
+			__( 'Áp dụng cho trang của mục này và các mục con chưa chọn. UX Block toàn trang: không có header, footer.', 'silver' ),
+		),
+		array(
+			'silver-category-archive-block',
+			__( 'UX Block trang mục', 'silver' ),
+			silver_category_layout_block_select( $is_term ? (int) get_term_meta( $term->term_id, SILVER_CATEGORY_ARCHIVE_BLOCK, true ) : 0, SILVER_CATEGORY_ARCHIVE_BLOCK ),
+			__( 'Block thay cho trang của mục khi Bố cục trang mục là UX Block. Để liệt kê sản phẩm (kèm sắp xếp, phân trang), block cần phần tử Product Archive. Không chọn block thì dùng bố cục của mục cha hoặc theme.', 'silver' ),
 		),
 		array(
 			'silver-category-grid-style',
@@ -473,15 +612,23 @@ function silver_category_layout_fields( $term ) {
 	( function () {
 		var layout = document.getElementById( 'silver-product-layout' ),
 			block = document.getElementById( 'silver-product-layout-block' ),
-			row = block && block.closest( '.silver-product-layout-block-wrap' );
-		if ( ! layout || ! row ) {
-			return;
-		}
+			row = block && block.closest( '.silver-product-layout-block-wrap' ),
+			archive = document.getElementById( 'silver-category-sidebar' ),
+			archiveRow = document.querySelector( '.silver-category-archive-block-wrap' );
 		function toggle() {
-			// UX Block layouts, or "Mặc định" with a block (the old Custom product layout).
-			row.style.display = ( 'custom' === layout.value || 'custom-full' === layout.value || ( '' === layout.value && '' !== block.value ) ) ? '' : 'none';
+			if ( layout && row ) {
+				// UX Block layouts, or "Mặc định" with a block (the old Custom product layout).
+				row.style.display = ( 'custom' === layout.value || 'custom-full' === layout.value || ( '' === layout.value && '' !== block.value ) ) ? '' : 'none';
+			}
+			if ( archive && archiveRow ) {
+				archiveRow.style.display = 0 === archive.value.indexOf( 'ux-block' ) ? '' : 'none';
+			}
 		}
-		layout.addEventListener( 'change', toggle );
+		[ layout, archive ].forEach( function ( select ) {
+			if ( select ) {
+				select.addEventListener( 'change', toggle );
+			}
+		} );
 		toggle();
 	}() );
 	</script>
@@ -502,7 +649,7 @@ function silver_category_layout_save( $term_id ) {
 	}
 	foreach ( array(
 		SILVER_PRODUCT_LAYOUT   => silver_product_layout_choices(),
-		SILVER_CATEGORY_SIDEBAR => silver_category_sidebar_choices(),
+		SILVER_CATEGORY_SIDEBAR => silver_category_archive_choices(),
 		SILVER_CATEGORY_GRID    => silver_category_grid_choices(),
 	) as $key => $choices ) {
 		$value = isset( $_POST[ $key ] ) ? sanitize_key( wp_unslash( $_POST[ $key ] ) ) : '';
@@ -511,6 +658,13 @@ function silver_category_layout_save( $term_id ) {
 		} else {
 			delete_term_meta( $term_id, $key );
 		}
+	}
+	// UX Block of the category page.
+	$archive_block = isset( $_POST[ SILVER_CATEGORY_ARCHIVE_BLOCK ] ) ? absint( wp_unslash( $_POST[ SILVER_CATEGORY_ARCHIVE_BLOCK ] ) ) : 0;
+	if ( $archive_block && 'blocks' === get_post_type( $archive_block ) ) {
+		update_term_meta( $term_id, SILVER_CATEGORY_ARCHIVE_BLOCK, $archive_block );
+	} else {
+		delete_term_meta( $term_id, SILVER_CATEGORY_ARCHIVE_BLOCK );
 	}
 	// UX Block: in cat_meta, where the products read it.
 	if ( isset( $_POST['silver_product_layout_block'] ) ) {

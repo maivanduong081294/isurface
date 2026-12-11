@@ -278,7 +278,7 @@ function silver_content_woocommerce_breadcrumb_strip_taxonomy( $crumbs ) {
 }
 
 /**
- * Main term of a CPT post: the taxonomy used in its URLs, else its first
+ * Main term of a CPT post: the primary taxonomy of its CPT, else its first
  * public taxonomy of the tool (Rank Math primary term first).
  *
  * @param WP_Post $post Post.
@@ -287,8 +287,9 @@ function silver_content_woocommerce_breadcrumb_strip_taxonomy( $crumbs ) {
 function silver_content_breadcrumb_term( $post ) {
 	$config     = silver_content_types_config();
 	$taxonomies = array();
-	if ( ! empty( $config['post_types'][ $post->post_type ]['url_taxonomy'] ) ) {
-		$taxonomies[] = $config['post_types'][ $post->post_type ]['url_taxonomy'];
+	$primary    = silver_content_primary_taxonomy( $config['post_types'][ $post->post_type ] ?? array(), false );
+	if ( '' !== $primary ) {
+		$taxonomies[] = $primary;
 	}
 	foreach ( $config['taxonomies'] as $taxonomy => $settings ) {
 		if ( ! empty( $settings['public'] ) && in_array( $post->post_type, $settings['post_types'], true ) ) {

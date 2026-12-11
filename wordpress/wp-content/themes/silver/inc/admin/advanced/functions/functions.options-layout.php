@@ -50,8 +50,8 @@ function silver_of_group( $title, $desc = '' ) {
 		'name'  => '',
 		'type'  => 'info',
 		'class' => 'silver-of-group',
-		'desc'  => '<h2 class="silver-of-group__title" style="font-size:1rem;margin:40px 0 4px;">' . $title . '</h2>'
-			. ( '' !== trim( $desc ) ? '<div class="silver-of-group__desc" style="font-size:14px;">' . $desc . '</div>' : '' ),
+		'desc'  => '<h2 class="silver-of-group__title">' . $title . '</h2>'
+			. ( '' !== trim( $desc ) ? '<div class="silver-of-group__desc">' . $desc . '</div>' : '' ),
 	);
 }
 

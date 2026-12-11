@@ -181,6 +181,7 @@ if(is_portfolio_activated()){
 if (is_woocommerce_activated()) {
   require get_template_directory() . '/inc/shortcodes/ux_products.php';
   require get_template_directory() . '/inc/shortcodes/ux_products_list.php';
+  require get_template_directory() . '/inc/shortcodes/ux_product_archive.php';
   require get_template_directory() . '/inc/shortcodes/product_flip.php';
   require get_template_directory() . '/inc/shortcodes/product_categories.php';
   require get_template_directory() . '/inc/shortcodes/custom-product.php';

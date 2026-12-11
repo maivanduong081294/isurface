@@ -120,6 +120,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once __DIR__ . '/shortcodes/ux_product_categories.php';
 	require_once __DIR__ . '/shortcodes/ux_products.php';
 	require_once __DIR__ . '/shortcodes/ux_products_list.php';
+	require_once __DIR__ . '/shortcodes/ux_product_archive.php';
 	require_once __DIR__ . '/shortcodes/ux_quick_cart.php';
 
 	// Custom product layout shortcodes should be included

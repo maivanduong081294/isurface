@@ -52,6 +52,28 @@ function silver_customizer_shop_product_page_options() {
 		'choices'         => silver_customizer_blocks(),
 	) );
 
+	// "UX Block toàn trang": the custom layout without the header and footer
+	// (woocommerce/single-product-full.php), as the "custom-full" layout of
+	// products and categories (inc/woocommerce/structure-wc-layouts.php).
+	Silver_Option::add_field( 'option', array(
+		'type'            => 'select',
+		'settings'        => 'product_custom_layout_display',
+		'label'           => __( 'Hiển thị Custom product layout', 'silver' ),
+		'section'         => 'product-page',
+		'active_callback' => array(
+			array(
+				'setting'  => 'product_layout',
+				'operator' => '==',
+				'value'    => 'custom',
+			),
+		),
+		'default'         => 'custom',
+		'choices'         => array(
+			'custom'      => __( 'Trong #main (có header, footer)', 'silver' ),
+			'custom-full' => __( 'Toàn trang (không header, footer)', 'silver' ),
+		),
+	) );
+
 	$hide_on_gallery_wide   = array(
 		'setting'  => 'product_layout',
 		'operator' => '!==',

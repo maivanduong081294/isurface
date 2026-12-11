@@ -54,15 +54,46 @@ function silver_term_blocks_taxonomies() {
 				$taxonomies[] = $taxonomy;
 			}
 		}
-		foreach ( $config['post_types'] as $item ) {
-			if ( ! empty( $item['block_taxonomy'] ) ) {
-				$taxonomies[] = $item['block_taxonomy'];
-			}
-		}
+		$taxonomies = array_merge( $taxonomies, silver_term_item_block_taxonomies() );
 		$taxonomies = array_values( array_unique( array_filter( $taxonomies, 'taxonomy_exists' ) ) );
 	}
 
 	return apply_filters( 'silver_term_blocks_taxonomies', $taxonomies );
+}
+
+/**
+ * Taxonomy whose terms give their posts the blocks "of the posts in the
+ * term" (the "Trang chi tiết" fields of a term): category for the posts,
+ * product_cat for the products, the primary taxonomy of a CPT of the tool.
+ *
+ * @param string $post_type Post type.
+ * @return string '' when none.
+ */
+function silver_content_item_block_taxonomy( $post_type ) {
+	if ( 'post' === $post_type ) {
+		return 'category';
+	}
+	if ( 'product' === $post_type ) {
+		return taxonomy_exists( 'product_cat' ) ? 'product_cat' : '';
+	}
+	$type = function_exists( 'silver_content_types_config' ) ? ( silver_content_types_config()['post_types'][ $post_type ] ?? null ) : null;
+	return is_array( $type ) && function_exists( 'silver_content_primary_taxonomy' ) ? silver_content_primary_taxonomy( $type, false ) : '';
+}
+
+/**
+ * Taxonomies whose terms get the "Trang chi tiết" fields (blocks of their
+ * posts): those of silver_content_item_block_taxonomy().
+ *
+ * @return string[]
+ */
+function silver_term_item_block_taxonomies() {
+	$taxonomies = array( 'category', 'product_cat' );
+	if ( function_exists( 'silver_content_types_config' ) ) {
+		foreach ( array_keys( silver_content_types_config()['post_types'] ) as $post_type ) {
+			$taxonomies[] = silver_content_item_block_taxonomy( (string) $post_type );
+		}
+	}
+	return array_values( array_unique( array_filter( $taxonomies, 'taxonomy_exists' ) ) );
 }
 
 /**
@@ -79,7 +110,7 @@ function silver_content_blocks_post_types() {
 	if ( function_exists( 'silver_content_types_config' ) ) {
 		foreach ( silver_content_types_config()['post_types'] as $post_type => $item ) {
 			if ( ! empty( $item['content_blocks'] ) && post_type_exists( $post_type ) ) {
-				$types[ $post_type ] = (string) ( $item['block_taxonomy'] ?? '' );
+				$types[ $post_type ] = silver_content_item_block_taxonomy( $post_type );
 			}
 		}
 	}
@@ -251,7 +282,7 @@ function silver_content_block_id( $position ) {
 				return $value;
 			}
 		}
-		$taxonomy = $types[ $post_type ] ?? (string) ( silver_content_types_config()['post_types'][ $post_type ]['block_taxonomy'] ?? '' );
+		$taxonomy = $types[ $post_type ] ?? silver_content_item_block_taxonomy( $post_type );
 		if ( '' !== $taxonomy && taxonomy_exists( $taxonomy ) ) {
 			foreach ( silver_content_block_post_terms( $post_id, $taxonomy ) as $term_id ) {
 				$value = silver_content_block_value( get_term_meta( $term_id, $item_key, true ) );
@@ -415,14 +446,15 @@ function silver_term_blocks_fields( $object = null ) {
 		),
 	);
 
-	// Categories: the block of their posts / products.
-	if ( ! $is_post && '' !== $taxonomy ) {
+	// Categories: the block of their posts / products. Only the taxonomies
+	// the posts take it from (primary taxonomy of a CPT...).
+	if ( ! $is_post && '' !== $taxonomy && in_array( $taxonomy, silver_term_item_block_taxonomies(), true ) ) {
 		$products = 'product_cat' === $taxonomy;
 		$items    = $products
 			? __( 'Used by the products of this category (and of its subcategories) that keep "Default". Default: the theme options.', 'silver' )
 			: __( 'Used by the posts of this category (and of its subcategories) that keep "Default". Default: the theme options.', 'silver' );
 		if ( $is_tool ) {
-			$items = __( 'Áp dụng cho các bài thuộc mục này (và các mục con) đang để "Mặc định", với loại nội dung lấy block theo taxonomy này. Mặc định: theo cấu hình loại nội dung trong tool.', 'silver' );
+			$items = __( 'Áp dụng cho các bài thuộc mục này (và các mục con) đang để "Mặc định", của loại nội dung có nhóm danh mục chính là taxonomy này. Mặc định: theo cấu hình loại nội dung trong tool.', 'silver' );
 		}
 
 		$fields[ SILVER_TERM_ITEM_BLOCK_BEFORE ] = array(
