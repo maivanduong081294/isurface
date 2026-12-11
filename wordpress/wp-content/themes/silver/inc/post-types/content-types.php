@@ -9,6 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/content-taxonomy-urls.php';
 require_once __DIR__ . '/content-taxonomy-combo.php';
+require_once __DIR__ . '/content-single-layout.php';
+require_once __DIR__ . '/content-term-layout.php';
 
 function silver_content_types_config() {
 	return (array) get_option( 'silver_content_types', array() ) + array(
@@ -697,18 +699,8 @@ const SILVER_TERM_LAYOUT_BLOCK = 'silver_layout_block';
  * @return WP_Post|null
  */
 function silver_content_term_layout_block( $term, $settings ) {
-	if ( ! $term instanceof WP_Term || ! silver_content_layout_is_available( 'term-block' ) ) {
-		return null;
-	}
-	$block_id = absint( get_term_meta( $term->term_id, SILVER_TERM_LAYOUT_BLOCK, true ) );
-	if ( $block_id ) {
-		$localized_id = function_exists( 'silver_get_block_id' ) ? (int) silver_get_block_id( $block_id ) : 0;
-		$block = get_post( $localized_id ?: $block_id );
-		if ( $block && 'blocks' === $block->post_type && 'publish' === $block->post_status && '' === $block->post_password && '' !== trim( $block->post_content ) ) {
-			return $block;
-		}
-	}
-	return silver_content_get_layout_block( $settings['archive_block'] ?? '' );
+	$resolved = $term instanceof WP_Term ? silver_content_term_archive_layout( $term ) : null;
+	return $resolved['block'] ?? null;
 }
 
 /**
@@ -768,6 +760,11 @@ function silver_content_get_layout_page( $path ) {
  * UX Block or page used as the archive layout of a CPT or taxonomy.
  */
 function silver_content_archive_layout_post( $settings, $term = null ) {
+	// Term page: its own layout, else its parent's, else the taxonomy's.
+	if ( $term instanceof WP_Term ) {
+		$resolved = silver_content_term_archive_layout( $term );
+		return $resolved ? ( $resolved['block'] ?? $resolved['page'] ) : null;
+	}
 	$layout = $settings['archive_layout'] ?? '';
 	if ( 'term-block' === $layout ) {
 		return silver_content_term_layout_block( $term, $settings );
@@ -1087,7 +1084,7 @@ function silver_content_with_archive_query( $callback ) {
 
 function silver_content_archive_posts( $atts, $content, $tag ) {
 	$is_taxonomy_element = 'ux_content_taxonomy_posts' === $tag;
-	if ( $is_taxonomy_element ? ! is_tax() : ! is_post_type_archive() ) {
+	if ( $is_taxonomy_element ? ! ( is_tax() || is_category() ) : ! is_post_type_archive() ) {
 		$placeholder = $is_taxonomy_element
 			? __( 'Bài và phân trang sẽ hiển thị theo danh mục đang mở.', 'silver' )
 			: __( 'Bài và phân trang sẽ hiển thị theo loại nội dung đang mở.', 'silver' );
@@ -1134,7 +1131,7 @@ function silver_content_archive_block_query( $query ) {
 		$post_type = $query->get( 'post_type' );
 		$settings = is_string( $post_type ) ? ( $config['post_types'][ $post_type ] ?? array() ) : array();
 	}
-	$block = silver_content_archive_layout_post( $settings, $query->is_tax() ? $query->get_queried_object() : null );
+	$block = silver_content_archive_layout_post( $settings, $query->is_tax() || $query->is_category() ? $query->get_queried_object() : null );
 	$atts = $block ? silver_ux_posts_find_current( $block->post_content ) : null;
 	if ( null !== $atts ) {
 		silver_ux_posts_apply_to_query( $query, $atts );
@@ -1143,7 +1140,7 @@ function silver_content_archive_block_query( $query ) {
 add_action( 'pre_get_posts', 'silver_content_archive_block_query' );
 
 function silver_content_apply_layout() {
-	if ( ! is_singular() && ! is_post_type_archive() && ! is_tax() ) {
+	if ( ! is_singular() && ! is_post_type_archive() && ! is_tax() && ! is_category() ) {
 		return;
 	}
 	$object = get_queried_object();
@@ -1153,21 +1150,27 @@ function silver_content_apply_layout() {
 	$config = silver_content_types_config();
 
 	if ( is_singular() ) {
-		$type = $config['post_types'][ $object->post_type ] ?? array();
-		$layout = $type['single_layout'] ?? '';
+		// The post's own layout, else its primary term's, else the CPT's.
+		$resolved = silver_content_single_layout( $object );
+		$layout = $resolved['layout'] ?? '';
 		if ( ! silver_content_layout_is_available( $layout ) ) {
 			return;
 		}
 		if ( 'page' === $layout ) {
-			$page = silver_content_get_layout_page( $type['single_page'] ?? '' );
-			if ( $page ) {
-				silver_content_use_single_layout_page( $page, $object );
+			if ( $resolved['page'] ) {
+				silver_content_use_single_layout_page( $resolved['page'], $object );
 			}
 		} elseif ( in_array( $layout, array( 'ux-block', 'ux-block-main' ), true ) ) {
-			silver_content_use_layout_block( $layout, $type['single_block'] ?? '', 'single_template' );
+			if ( $resolved['block'] ) {
+				silver_content_use_layout_block( $layout, $resolved['block'], 'single_template' );
+			}
 		} elseif ( 'builder' === $layout ) {
 			add_filter( 'single_template', static function ( $template ) {
 				return locate_template( 'page-blank.php' ) ?: $template;
+			} );
+			// No comments under the content: the Post Comments element shows them.
+			add_filter( 'comments_template', static function ( $template ) {
+				return empty( $GLOBALS['silver_post_comments_element'] ) ? ( locate_template( 'template-parts/posts/comments-none.php' ) ?: $template ) : $template;
 			} );
 		} elseif ( '' !== $layout ) {
 			add_filter( 'theme_mod_blog_post_layout', static function () use ( $layout ) {
@@ -1177,35 +1180,47 @@ function silver_content_apply_layout() {
 		return;
 	}
 
-	$settings = is_tax()
-		? ( $config['taxonomies'][ $object->taxonomy ] ?? array() )
-		: ( $config['post_types'][ $object->name ] ?? array() );
-	$layout = $settings['archive_layout'] ?? '';
-	if ( 'page' === $layout ) {
-		$page = silver_content_get_layout_page( $settings['archive_page'] ?? '' );
-		if ( $page ) {
-			silver_content_use_layout_page( $page );
+	if ( is_tax() || is_category() ) {
+		// The term's own layout, else its closest parent's, else the taxonomy's.
+		$resolved = $object instanceof WP_Term ? silver_content_term_archive_layout( $object ) : null;
+		if ( null === $resolved ) {
+			return;
 		}
-		unset( $settings['archive_layout'] );
-	} elseif ( 'term-block' === $layout && is_tax() ) {
-		$block = silver_content_term_layout_block( $object, $settings );
-		if ( $block ) {
-			// A block without the posts of the term: /page/2/... would repeat
-			// the first page.
-			if ( is_paged() && ! silver_content_block_lists_posts( $block ) ) {
-				$link = get_term_link( $object );
-				if ( ! is_wp_error( $link ) ) {
-					wp_safe_redirect( $link, 301 );
-					exit;
-				}
+		$settings = array( 'archive_layout' => $resolved['layout'], 'archive_style' => silver_content_term_archive_style( $object ) );
+		if ( 'page' === $resolved['layout'] ) {
+			if ( $resolved['page'] ) {
+				silver_content_use_layout_page( $resolved['page'] );
 			}
-			silver_content_use_layout_block( 'ux-block-main', $block, 'taxonomy_template' );
+			unset( $settings['archive_layout'] );
+		} elseif ( in_array( $resolved['layout'], array( 'ux-block', 'ux-block-main' ), true ) ) {
+			$block = $resolved['block'];
+			if ( $block ) {
+				// A block of terms without the posts of the term: /page/2/...
+				// would repeat the first page.
+				if ( $resolved['per_term'] && is_paged() && ! silver_content_block_lists_posts( $block ) ) {
+					$link = get_term_link( $object );
+					if ( ! is_wp_error( $link ) ) {
+						wp_safe_redirect( $link, 301 );
+						exit;
+					}
+				}
+				silver_content_use_layout_block( $resolved['layout'], $block, is_category() ? 'category_template' : 'taxonomy_template' );
+			}
+			unset( $settings['archive_layout'] );
 		}
-		unset( $settings['archive_layout'] );
-	} elseif ( in_array( $layout, array( 'ux-block', 'ux-block-main' ), true ) ) {
-		$template_filter = is_tax() ? 'taxonomy_template' : 'archive_template';
-		silver_content_use_layout_block( $layout, $settings['archive_block'] ?? '', $template_filter );
-		unset( $settings['archive_layout'] );
+	} else {
+		$settings = $config['post_types'][ $object->name ] ?? array();
+		$layout = $settings['archive_layout'] ?? '';
+		if ( 'page' === $layout ) {
+			$page = silver_content_get_layout_page( $settings['archive_page'] ?? '' );
+			if ( $page ) {
+				silver_content_use_layout_page( $page );
+			}
+			unset( $settings['archive_layout'] );
+		} elseif ( in_array( $layout, array( 'ux-block', 'ux-block-main' ), true ) ) {
+			silver_content_use_layout_block( $layout, $settings['archive_block'] ?? '', 'archive_template' );
+			unset( $settings['archive_layout'] );
+		}
 	}
 	foreach ( array( 'archive_layout' => 'blog_layout', 'archive_style' => 'blog_style_archive' ) as $field => $setting ) {
 		if ( ! empty( $settings[ $field ] ) ) {

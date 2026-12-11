@@ -805,7 +805,7 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 	$layout_headers = array(
 		'single'  => array(
 			'dashicons-media-document',
-			__( 'Áp dụng cho từng bài.', 'silver' ),
+			__( 'Áp dụng cho từng bài. Bài hoặc danh mục chính (Taxonomy dùng trong URL) có thể chọn mẫu riêng.', 'silver' ),
 		),
 		'archive' => array(
 			'dashicons-list-view',
@@ -1203,7 +1203,7 @@ function silver_content_layout_block_field( $field, $selected, $is_post_type ) {
 	if ( $is_archive ) {
 		$help = $is_post_type
 			? __( 'Block cần phần tử Bài theo archive CPT.', 'silver' )
-			: __( 'Block cần phần tử Bài theo danh mục. Riêng từng mục: đây là block chung cho mục chưa chọn block riêng (Sửa mục › Bố cục UX Block); block không có danh sách bài thì /page/2/… chuyển 301 về trang 1.', 'silver' );
+			: __( 'Block cần phần tử Bài theo danh mục. Riêng từng mục: đây là block chung cho mục chưa chọn block riêng (Sửa mục › Bố cục trang mục); block không có danh sách bài thì /page/2/… chuyển 301 về trang 1.', 'silver' );
 	}
 	?>
 	<div class="silver-content-field silver-content-block" data-layout="<?php echo $is_archive ? 'archive_layout' : 'single_layout'; ?>" data-layout-values="ux-block ux-block-main<?php echo $is_archive && ! $is_post_type ? ' term-block' : ''; ?>">
@@ -1350,104 +1350,3 @@ function silver_content_types_transfer_form( $config, $input ) {
 	</div>
 	<?php
 }
-
-/* ------------------------------------------- Term layout ("term-block") */
-
-/**
- * Taxonomies of the tool whose archive layout is "UX Block riêng từng mục".
- *
- * @return string[]
- */
-function silver_content_term_layout_taxonomies() {
-	$taxonomies = array();
-	foreach ( silver_content_types_config()['taxonomies'] as $key => $item ) {
-		if ( 'term-block' === ( $item['archive_layout'] ?? '' ) && taxonomy_exists( $key ) ) {
-			$taxonomies[] = $key;
-		}
-	}
-	return $taxonomies;
-}
-
-/**
- * "Bố cục UX Block" field of a term (Add screen: div; Edit screen: tr).
- *
- * @param WP_Term|string $term Term being edited, or the taxonomy on the Add screen.
- */
-function silver_content_term_layout_field( $term ) {
-	$is_term  = $term instanceof WP_Term;
-	$selected = $is_term ? absint( get_term_meta( $term->term_id, SILVER_TERM_LAYOUT_BLOCK, true ) ) : 0;
-	$blocks   = get_posts( array(
-		'post_type'      => 'blocks',
-		'post_status'    => 'publish',
-		'has_password'   => false,
-		'posts_per_page' => -1,
-		'orderby'        => 'title',
-		'order'          => 'ASC',
-		'no_found_rows'  => true,
-	) );
-	$taxonomy = $is_term ? $term->taxonomy : (string) $term;
-	$shared   = silver_content_get_layout_block( silver_content_types_config()['taxonomies'][ $taxonomy ]['archive_block'] ?? '' );
-
-	$select  = wp_nonce_field( 'silver_term_layout', 'silver_term_layout_nonce', true, false );
-	$select .= '<select name="silver_layout_block" id="silver-layout-block" class="silver-term-block-select">';
-	$select .= '<option value="">' . esc_html( $shared ? sprintf( __( '— Bố cục chung: %s —', 'silver' ), get_the_title( $shared ) ) : __( '— Bố cục chung —', 'silver' ) ) . '</option>';
-	foreach ( $blocks as $block ) {
-		$title   = '' !== $block->post_title ? $block->post_title : '#' . $block->ID;
-		$select .= '<option value="' . esc_attr( $block->ID ) . '"' . selected( $selected, $block->ID, false ) . '>' . esc_html( $title ) . '</option>';
-	}
-	$select .= '</select>';
-
-	$help = __( 'UX Block thay nội dung trang của mục này (giữ header, footer). Dựng bằng UX Builder; đặt phần tử "Bài theo danh mục" nếu cần danh sách bài và phân trang. Để trống: dùng bố cục chung của taxonomy.', 'silver' );
-	$links = '';
-	if ( $selected && function_exists( 'ux_builder_edit_url' ) && current_user_can( 'edit_post', $selected ) ) {
-		$links = ' <a href="' . esc_url( ux_builder_edit_url( $selected ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Sửa với UX Builder', 'silver' ) . '</a>';
-	}
-	$label = '<label for="silver-layout-block">' . esc_html__( 'Bố cục UX Block', 'silver' ) . '</label>';
-
-	if ( $is_term ) {
-		echo '<tr class="form-field"><th scope="row">' . $label . '</th><td>' . $select . '<p class="description">' . esc_html( $help ) . $links . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-	} else {
-		echo '<div class="form-field">' . $label . $select . '<p>' . esc_html( $help ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-	}
-}
-
-/**
- * Saves the "Bố cục UX Block" field of a term.
- *
- * @param int $term_id Term ID.
- */
-function silver_content_term_layout_save( $term_id ) {
-	if ( ! isset( $_POST['silver_term_layout_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['silver_term_layout_nonce'] ) ), 'silver_term_layout' )
-		|| ! current_user_can( 'edit_term', $term_id ) || ! isset( $_POST['silver_layout_block'] ) ) {
-		return;
-	}
-	$block_id = absint( wp_unslash( $_POST['silver_layout_block'] ) );
-	if ( $block_id && 'blocks' === get_post_type( $block_id ) ) {
-		update_term_meta( $term_id, SILVER_TERM_LAYOUT_BLOCK, $block_id );
-	} else {
-		delete_term_meta( $term_id, SILVER_TERM_LAYOUT_BLOCK );
-	}
-	if ( function_exists( 'silver_page_cache_clear' ) ) {
-		silver_page_cache_clear();
-	}
-}
-
-add_action( 'init', static function () {
-	foreach ( silver_content_term_layout_taxonomies() as $taxonomy ) {
-		add_action( "{$taxonomy}_add_form_fields", 'silver_content_term_layout_field', 5 );
-		add_action( "{$taxonomy}_edit_form_fields", 'silver_content_term_layout_field', 5 );
-		add_action( "created_{$taxonomy}", 'silver_content_term_layout_save' );
-		add_action( "edited_{$taxonomy}", 'silver_content_term_layout_save' );
-	}
-}, 25 );
-
-// Searchable select (selectWoo) on the term screens of these taxonomies.
-add_filter( 'silver_term_blocks_taxonomies', static function ( $taxonomies ) {
-	if ( is_admin() && function_exists( 'get_current_screen' ) ) {
-		$screen = get_current_screen();
-		if ( $screen && in_array( $screen->taxonomy, silver_content_term_layout_taxonomies(), true ) && in_array( $screen->base, array( 'edit-tags', 'term' ), true ) ) {
-			$taxonomies[] = $screen->taxonomy;
-		}
-	}
-	return $taxonomies;
-} );

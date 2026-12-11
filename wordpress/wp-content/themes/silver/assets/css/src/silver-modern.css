@@ -4324,13 +4324,15 @@ a.product-rating-summary__count:hover {
 	text-decoration: underline;
 }
 
-.product-info:has(.product-buy-box) .product-short-description {
+.product-info:has(.product-buy-box) .product-short-description,
+.custom-product-page:has(.product-buy-box) .product-short-description {
 	color: var(--sv-text-muted);
 	font-size: 0.9375rem;
 	line-height: 1.6;
 }
 
-.product-info:has(.product-buy-box) .product-short-description > :last-child {
+.product-info:has(.product-buy-box) .product-short-description > :last-child,
+.custom-product-page:has(.product-buy-box) .product-short-description > :last-child {
 	margin-bottom: 0;
 }
 
@@ -5109,7 +5111,8 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	padding: 0 20px;
 }
 
-.product-info .product_meta.product-meta-list {
+.product-info .product_meta.product-meta-list,
+.product-details-panel .product_meta.product-meta-list {
 	border: 0;
 	display: block;
 	font-size: 0.875rem;
@@ -5584,9 +5587,11 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 	background-color: var(--sv-surface-muted);
 }
 
-/* One title scale: the titles of the sections and of the recommendations. */
+/* One title scale: the titles of the sections and of the recommendations
+   (also in a UX Block product layout). */
 .product-footer .product-section .product-tab-title--section,
-.product-footer .product-section-title {
+.product-footer .product-section-title,
+.custom-product-page .product-section-title {
 	color: var(--sv-heading);
 	font-size: 1.375rem;
 	font-weight: 700;
@@ -5625,7 +5630,8 @@ body.has-sticky-product-cart #footer > :nth-last-child(1 of :not(.back-to-top, s
 
 @media (max-width: 849px) {
 	.product-footer .product-section .product-tab-title--section,
-	.product-footer .product-section-title {
+	.product-footer .product-section-title,
+	.custom-product-page .product-section-title {
 		font-size: 1.25rem;
 	}
 

@@ -28,7 +28,7 @@ else :
 	<main id="main" class="<?php silver_main_classes(); ?>">
 <?php endif; ?>
 
-<?php if ( is_tax() || is_post_type_archive() ) : ?>
+<?php if ( is_tax() || is_category() || is_post_type_archive() ) : ?>
 	<?php
 	add_filter( 'silver_show_block_edit_tooltip', '__return_false' );
 	echo silver_apply_shortcode( 'block', array( 'id' => (int) get_query_var( 'silver_content_layout_block_id' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- UX Block markup.
@@ -41,9 +41,7 @@ else :
 		<?php else : ?>
 			<?php echo silver_apply_shortcode( 'block', array( 'id' => (int) get_query_var( 'silver_content_layout_block_id' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- UX Block markup. ?>
 			<?php wp_link_pages(); ?>
-			<?php if ( comments_open() || get_comments_number() ) : ?>
-				<?php comments_template(); ?>
-			<?php endif; ?>
+			<?php // Comments: the Post Comments element of the block, where it is placed. ?>
 		<?php endif; ?>
 	<?php endwhile; ?>
 <?php endif; ?>

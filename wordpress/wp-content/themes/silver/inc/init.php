@@ -106,6 +106,8 @@ if(is_admin()){
   require get_template_directory() . '/inc/structure/structure-admin.php';
   require get_template_directory() . '/inc/admin/gutenberg/class-gutenberg.php';
   require get_template_directory() . '/inc/admin/backend/term-thumbnail.php';
+  require get_template_directory() . '/inc/admin/backend/term-sections.php';
+  require get_template_directory() . '/inc/admin/backend/post-screen.php';
   require get_template_directory() . '/inc/admin/backend/media-medium-large.php';
   require get_template_directory() . '/inc/admin/backend/duplicate-post.php';
 }
@@ -222,6 +224,7 @@ if ( is_woocommerce_activated() ) {
   require get_template_directory() . '/inc/woocommerce/structure-wc-attribute-display-name.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-card-attributes.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-category-page.php';
+  require get_template_directory() . '/inc/woocommerce/structure-wc-layouts.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-category-page-header.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-category-description.php';
   require get_template_directory() . '/inc/woocommerce/structure-wc-blog-promo.php';

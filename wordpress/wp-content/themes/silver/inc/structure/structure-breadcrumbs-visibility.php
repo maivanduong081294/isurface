@@ -130,7 +130,7 @@ function silver_content_breadcrumbs_view() {
 		return array(
 			'post_type' => $object->post_type,
 			'view'      => 'single',
-			'layout'    => $config['post_types'][ $object->post_type ]['single_layout'] ?? '',
+			'layout'    => function_exists( 'silver_content_single_layout' ) ? ( silver_content_single_layout( $object )['layout'] ?? '' ) : ( $config['post_types'][ $object->post_type ]['single_layout'] ?? '' ),
 		);
 	}
 	if ( is_post_type_archive() && $object instanceof WP_Post_Type && isset( $config['post_types'][ $object->name ] ) ) {
@@ -155,7 +155,7 @@ function silver_content_breadcrumbs_view() {
 		return '' === $owner ? null : array(
 			'post_type' => $owner,
 			'view'      => 'archive',
-			'layout'    => $settings['archive_layout'] ?? '',
+			'layout'    => function_exists( 'silver_content_term_archive_layout' ) ? ( silver_content_term_archive_layout( $object )['layout'] ?? '' ) : ( $settings['archive_layout'] ?? '' ),
 		);
 	}
 	return null;
@@ -170,6 +170,18 @@ function silver_content_breadcrumbs_view() {
  * @return bool
  */
 function silver_content_breadcrumbs_enabled( $enabled ) {
+	// Blog posts and categories with a UX Block / UX Builder layout of their
+	// own or of their category (they use the Breadcrumbs element).
+	$object = get_queried_object();
+	$blog_layout = '';
+	if ( is_singular( 'post' ) && function_exists( 'silver_content_single_layout' ) ) {
+		$blog_layout = silver_content_single_layout( $object )['layout'] ?? '';
+	} elseif ( is_category() && $object instanceof WP_Term && function_exists( 'silver_content_term_archive_layout' ) ) {
+		$blog_layout = silver_content_term_archive_layout( $object )['layout'] ?? '';
+	}
+	if ( in_array( $blog_layout, array( 'ux-block', 'ux-block-main', 'builder' ), true ) ) {
+		return false;
+	}
 	$view = silver_content_breadcrumbs_view();
 	if ( ! $view ) {
 		return $enabled;

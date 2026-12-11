@@ -107,6 +107,18 @@ add_ux_builder_shortcode('post_content', array(
 	),
 ));
 
+// Post Comments ---------------------------------------------------------------
+add_ux_builder_shortcode('post_comments', array(
+	'name'      => __('Post Comments', 'silver'),
+	'category'  => $post_item_category,
+	'thumbnail' => silver_ux_builder_thumbnail('text'),
+	'info'      => __('Bình luận của bài viết (khi bài cho phép bình luận)', 'silver'),
+	'wrap'      => false,
+	'options'   => array(
+		'advanced_options' => $post_item_advanced,
+	),
+));
+
 // Post Author -----------------------------------------------------------------
 add_ux_builder_shortcode('post_author', array(
 	'name'      => __('Post Author', 'silver'),

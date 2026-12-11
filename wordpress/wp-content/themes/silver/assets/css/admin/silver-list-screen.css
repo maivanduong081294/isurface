@@ -1,0 +1,312 @@
+/*
+ * List screens (posts of every type, terms): the look of the CPT & Taxonomy
+ * tool (silver-content-types.css). Loaded by inc/admin/backend/post-screen.php.
+ * Only the style changes: columns, filters and Screen Options stay as they are.
+ */
+.silver-list-screen {
+	--silver-ink: #17263d;
+	--silver-muted: #4d5c70;
+	--silver-line: #dbe3ed;
+	--silver-control: #8796a9;
+	--silver-soft: #f4f7fc;
+	--silver-row: #fafcff;
+	--silver-accent: #214e9a;
+	--silver-accent-hover: #163970;
+	--silver-accent-soft: #eaf1ff;
+	--silver-radius: 8px;
+}
+
+/* "Add new", "Import", "Export": the buttons of the tool. */
+.silver-list-screen .wrap .page-title-action {
+	top: -2px;
+	min-height: 34px;
+	padding: 0 14px;
+	border: 1px solid var(--silver-accent);
+	border-radius: var(--silver-radius);
+	background: var(--silver-accent);
+	color: #fff;
+	font-weight: 600;
+	line-height: 32px;
+}
+
+.silver-list-screen .wrap .page-title-action:hover {
+	border-color: var(--silver-accent-hover);
+	background: var(--silver-accent-hover);
+	color: #fff;
+}
+
+.silver-list-screen .wrap .page-title-action ~ .page-title-action {
+	border-color: var(--silver-control);
+	background: #fff;
+	color: var(--silver-accent);
+}
+
+.silver-list-screen .wrap .page-title-action ~ .page-title-action:hover {
+	border-color: var(--silver-accent);
+	background: var(--silver-accent-soft);
+	color: var(--silver-accent-hover);
+}
+
+/* Status links (All, Published, Drafts...): the nav of the tool. */
+.silver-list-screen .wrap .subsubsub {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 12px 0 8px;
+	padding: 4px;
+	border: 1px solid var(--silver-line);
+	border-radius: 10px;
+	background: #fff;
+	color: transparent;
+	font-size: 0;
+}
+
+.silver-list-screen .wrap .subsubsub li {
+	margin: 0;
+	padding: 0;
+	font-size: 13px;
+}
+
+.silver-list-screen .wrap .subsubsub a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 12px;
+	border-radius: 7px;
+	color: var(--silver-muted);
+	font-weight: 600;
+	line-height: 1.4;
+	text-decoration: none;
+}
+
+.silver-list-screen .wrap .subsubsub a:hover {
+	background: var(--silver-soft);
+	color: var(--silver-accent-hover);
+}
+
+.silver-list-screen .wrap .subsubsub a.current {
+	background: var(--silver-accent-soft);
+	box-shadow: inset 0 -2px var(--silver-accent);
+	color: var(--silver-accent-hover);
+}
+
+.silver-list-screen .wrap .subsubsub .count {
+	color: inherit;
+	font-weight: 400;
+	opacity: 0.75;
+}
+
+/* Search, filters, bulk actions and pages. */
+.silver-list-screen .wrap .search-box {
+	display: flex;
+	gap: 6px;
+	margin: 12px 0 8px;
+}
+
+.silver-list-screen .wrap :is(.search-box, .tablenav) :is(input[type="search"], input[type="text"], input[type="number"], select),
+.silver-list-screen .wrap .tablenav .select2-container .select2-selection {
+	min-height: 36px;
+	margin: 0;
+	border: 1px solid var(--silver-control);
+	border-radius: var(--silver-radius);
+	background-color: #fff;
+	box-shadow: none;
+	color: var(--silver-ink);
+}
+
+.silver-list-screen .wrap .tablenav select {
+	padding-inline: 10px 30px;
+	background-position: right 10px top 55%;
+}
+
+.silver-list-screen .wrap :is(.search-box, .tablenav) :is(input, select):focus {
+	border-color: var(--silver-accent);
+	outline: 0;
+	box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+.silver-list-screen .wrap .tablenav {
+	height: auto;
+	margin: 8px 0;
+	padding: 0;
+}
+
+.silver-list-screen .wrap .tablenav .actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 0 6px 6px 0;
+}
+
+.silver-list-screen .wrap .tablenav .actions > * {
+	float: none;
+	margin: 0;
+}
+
+.silver-list-screen .wrap :is(.search-box, .tablenav) .button:not(.button-primary),
+.silver-list-screen .wrap .tablenav .tablenav-pages .button {
+	min-height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--silver-control);
+	border-radius: var(--silver-radius);
+	background: #fff;
+	color: var(--silver-accent);
+	font-weight: 600;
+	line-height: 34px;
+}
+
+.silver-list-screen .wrap :is(.search-box, .tablenav) .button:not(.button-primary):hover,
+.silver-list-screen .wrap .tablenav .tablenav-pages .button:hover {
+	border-color: var(--silver-accent);
+	background: var(--silver-accent-soft);
+	color: var(--silver-accent-hover);
+}
+
+.silver-list-screen .wrap .tablenav .tablenav-pages .button {
+	min-width: 36px;
+	padding: 0 8px;
+}
+
+.silver-list-screen .wrap .tablenav .tablenav-pages .tablenav-pages-navspan {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 36px;
+	min-height: 36px;
+	border: 1px solid var(--silver-line);
+	border-radius: var(--silver-radius);
+	background: var(--silver-soft);
+	color: var(--silver-control);
+}
+
+.silver-list-screen .wrap .tablenav .tablenav-pages .current-page {
+	width: 48px;
+	text-align: center;
+}
+
+.silver-list-screen .wrap .tablenav .displaying-num {
+	color: var(--silver-muted);
+}
+
+/* Table: a card, the header as the header of the cards. */
+.silver-list-screen .wrap .wp-list-table {
+	border: 1px solid var(--silver-line);
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 2px 6px #17263d08;
+}
+
+.silver-list-screen .wrap .wp-list-table :is(thead, tfoot) :is(th, td) {
+	border-color: var(--silver-line);
+	background: var(--silver-soft);
+	color: var(--silver-ink);
+	font-weight: 600;
+}
+
+.silver-list-screen .wrap .wp-list-table thead :is(th, td) {
+	border-bottom: 1px solid var(--silver-line);
+}
+
+.silver-list-screen .wrap .wp-list-table tfoot :is(th, td) {
+	border-top: 1px solid var(--silver-line);
+}
+
+.silver-list-screen .wrap .wp-list-table thead tr > :first-child {
+	border-start-start-radius: 11px;
+}
+
+.silver-list-screen .wrap .wp-list-table thead tr > :last-child {
+	border-start-end-radius: 11px;
+}
+
+.silver-list-screen .wrap .wp-list-table tfoot tr > :first-child {
+	border-end-start-radius: 11px;
+}
+
+.silver-list-screen .wrap .wp-list-table tfoot tr > :last-child {
+	border-end-end-radius: 11px;
+}
+
+.silver-list-screen .wrap .wp-list-table :is(thead, tfoot) :is(th, td) a {
+	color: var(--silver-ink);
+}
+
+.silver-list-screen .wrap .wp-list-table :is(thead, tfoot) th.sorted a,
+.silver-list-screen .wrap .wp-list-table :is(thead, tfoot) :is(th, td) a:hover {
+	color: var(--silver-accent);
+}
+
+/* Rows: a line between them, light zebra, highlight on hover. */
+.silver-list-screen .wrap .wp-list-table > tbody > tr > * {
+	border-top: 1px solid var(--silver-line);
+}
+
+.silver-list-screen .wrap .wp-list-table > tbody > tr:first-child > * {
+	border-top: 0;
+}
+
+.silver-list-screen .wrap .striped > tbody > :nth-child(odd),
+.silver-list-screen .wrap .alternate {
+	background: #fff;
+}
+
+.silver-list-screen .wrap .striped > tbody > :nth-child(even) {
+	background: var(--silver-row);
+}
+
+.silver-list-screen .wrap .wp-list-table > tbody > tr:hover {
+	background: var(--silver-accent-soft);
+}
+
+.silver-list-screen .wrap .wp-list-table .row-title,
+.silver-list-screen .wrap .wp-list-table .column-name > strong > a,
+.silver-list-screen .wrap .wp-list-table .column-name > a.row-title {
+	color: var(--silver-accent-hover);
+	font-weight: 600;
+}
+
+.silver-list-screen .wrap .wp-list-table .row-title:hover {
+	color: var(--silver-accent);
+}
+
+.silver-list-screen .wrap .wp-list-table .row-actions {
+	color: var(--silver-control);
+}
+
+.silver-list-screen .wrap .wp-list-table .post-state {
+	color: var(--silver-muted);
+}
+
+/* Terms list: the Description column is an icon (inc/functions/function-term-description.php). */
+.silver-list-screen .wrap .wp-list-table .column-silver_description {
+	width: 90px;
+	text-align: center;
+}
+
+.silver-list-screen .wrap .wp-list-table td.column-silver_description .silver-term-has-description {
+	color: #1a7f37;
+}
+
+.silver-list-screen .wrap .wp-list-table td.column-silver_description .silver-term-no-description {
+	color: var(--silver-control);
+}
+
+/* Thumbnails (products, terms). */
+.silver-list-screen .wrap .wp-list-table :is(.column-thumb, .column-image) img {
+	border: 1px solid var(--silver-line);
+	border-radius: 6px;
+	object-fit: cover;
+}
+
+/* Small screens: each row is a card. */
+@media (max-width: 782px) {
+	.silver-list-screen .wrap .wp-list-table thead tr > :is(:first-child, :last-child),
+	.silver-list-screen .wrap .wp-list-table tfoot tr > :is(:first-child, :last-child) {
+		border-radius: 0;
+	}
+
+	.silver-list-screen .wrap .wp-list-table {
+		overflow: hidden;
+	}
+}

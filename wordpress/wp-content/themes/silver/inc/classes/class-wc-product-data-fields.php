@@ -614,32 +614,68 @@ if(!class_exists('WC_Product_Data_Fields')){
 		 */
 		public function product_save_data($post_id, $post){
 
-			$options_value = array();
-
-			/** field name in pairs array **/
-			$data_args = array();
+			// Runs in WooCommerce's product save (nonce checked there).
 			$fields = $this->wc_cpdf_fields();
-
-			if($fields == null){
+			if ( null == $fields || ! current_user_can( 'edit_post', $post_id ) ) {
 				return;
 			}
 
-			foreach ($fields as $key => $fields_array){
-
-				foreach ($fields_array as $data) {
-
-					if ( isset( $data['id'] ) ) {
-						$data_args[ $data['id'] ] = maybe_unserialize( $_POST[ $data['id'] ] );
+			/** field name in pairs array **/
+			$data_args = array();
+			foreach ( $fields as $fields_array ) {
+				foreach ( $fields_array as $data ) {
+					if ( ! empty( $data['id'] ) ) {
+						// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized by type below.
+						$raw = isset( $_POST[ $data['id'] ] ) ? wp_unslash( $_POST[ $data['id'] ] ) : '';
+						$data_args[ $data['id'] ] = $this->sanitize_field_value( $raw, $data );
 					}
 				}
-
 			}
 
-			$options_value[] = $data_args;
+			// save the data to the database (update_post_meta() unslashes it)
+			update_post_meta( $post_id, 'wc_productdata_options', wp_slash( array( $data_args ) ) );
 
-			// save the data to the database
-			update_post_meta($post_id, 'wc_productdata_options', $options_value);
+		}
 
+		/**
+		 * Sanitizes a submitted value by the type of its field. Never
+		 * unserializes the input.
+		 *
+		 * @param mixed $value Submitted value (unslashed).
+		 * @param array $field Field definition.
+		 * @return mixed
+		 */
+		private function sanitize_field_value( $value, $field ) {
+			$type    = isset( $field['type'] ) ? $field['type'] : 'text';
+			$options = isset( $field['options'] ) && is_array( $field['options'] ) ? array_map( 'strval', array_keys( $field['options'] ) ) : array();
+
+			if ( 'multiselect' === $type ) {
+				$values = is_array( $value ) ? array_map( 'strval', array_filter( $value, 'is_scalar' ) ) : array();
+				return array_values( array_intersect( $values, $options ) );
+			}
+			if ( 'gallery' === $type ) {
+				return is_array( $value ) ? array_values( array_filter( array_map( 'absint', array_filter( $value, 'is_scalar' ) ) ) ) : array();
+			}
+			if ( ! is_scalar( $value ) ) {
+				return '';
+			}
+			$value = (string) $value;
+
+			switch ( $type ) {
+				case 'select':
+				case 'radio':
+					return in_array( $value, $options, true ) ? $value : '';
+				case 'textarea':
+					return current_user_can( 'unfiltered_html' ) ? $value : wp_kses_post( $value );
+				case 'number':
+					return is_numeric( $value ) ? $value : '';
+				case 'image':
+					return absint( $value ) ? (string) absint( $value ) : '';
+				case 'color':
+					return (string) sanitize_hex_color( $value );
+				default: // text, checkbox, hidden, datepicker.
+					return sanitize_text_field( $value );
+			}
 		}
 
 

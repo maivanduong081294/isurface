@@ -17,6 +17,14 @@ if ( ! function_exists( 'wc_custom_product_data_fields' ) ) {
 				'tab_name' => __( 'Product layout', 'silver' ),
 			),
 			array(
+				'id'          => '_silver_product_layout',
+				'type'        => 'select',
+				'label'       => __( 'Bố cục sản phẩm', 'silver' ),
+				'description' => __( 'Mặc định: bố cục của danh mục chính (hoặc danh mục cha), sau đó theo cài đặt theme. Bố cục UX Block dùng block chọn ở "Custom product layout" bên dưới (toàn trang: không có header, footer). Có block mà để Mặc định thì vẫn dùng block trong #main như trước.', 'silver' ),
+				'desc_tip'    => true,
+				'options'     => array( '' => __( '-- Mặc định --', 'silver' ) ) + ( function_exists( 'silver_product_layout_choices' ) ? silver_product_layout_choices() : array() ),
+			),
+			array(
 				'id'          => '_product_block',
 				'type'        => 'select',
 				'label'       => __( 'Custom product layout', 'silver' ),

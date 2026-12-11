@@ -1,0 +1,464 @@
+/*
+ * Add / Edit post screens (classic editor): the look of the CPT & Taxonomy
+ * tool (silver-content-types.css) and of the term screens
+ * (silver-term-sections.css). Loaded by inc/admin/backend/post-screen.php.
+ */
+.silver-post-screen {
+	--silver-ink: #17263d;
+	--silver-muted: #4d5c70;
+	--silver-line: #dbe3ed;
+	--silver-control: #8796a9;
+	--silver-soft: #f4f7fc;
+	--silver-accent: #214e9a;
+	--silver-accent-hover: #163970;
+	--silver-accent-soft: #eaf1ff;
+	--silver-radius: 8px;
+}
+
+/* Title and permalink. */
+.silver-post-screen #titlediv #title {
+	min-height: 52px;
+	padding: 8px 16px;
+	border: 1px solid var(--silver-control);
+	border-radius: 10px;
+	background: #fff;
+	box-shadow: none;
+	color: var(--silver-ink);
+	font-size: 22px;
+	font-weight: 600;
+}
+
+.silver-post-screen #titlediv #title:focus {
+	border-color: var(--silver-accent);
+	box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+.silver-post-screen #edit-slug-box {
+	padding: 8px 4px 0;
+	color: var(--silver-muted);
+}
+
+.silver-post-screen #edit-slug-box a {
+	color: var(--silver-accent);
+}
+
+/* Panels: the cards of the tool. */
+.silver-post-screen #poststuff .postbox {
+	border: 1px solid var(--silver-line);
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 2px 6px #17263d08;
+}
+
+.silver-post-screen #poststuff .postbox-header {
+	border-bottom: 1px solid var(--silver-line);
+	border-radius: 11px 11px 0 0;
+	background: var(--silver-soft);
+}
+
+.silver-post-screen #poststuff .postbox.closed .postbox-header {
+	border-bottom: 0;
+	border-radius: 11px;
+}
+
+.silver-post-screen #poststuff .postbox-header .hndle {
+	padding: 12px 16px;
+	color: var(--silver-ink);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.silver-post-screen #poststuff .postbox-header .handle-actions button {
+	color: var(--silver-muted);
+}
+
+.silver-post-screen #poststuff .postbox .inside {
+	margin: 0;
+	padding: 14px 16px 16px;
+}
+
+.silver-post-screen #poststuff .postbox .inside > :first-child {
+	margin-top: 0;
+}
+
+.silver-post-screen #poststuff .postbox .description,
+.silver-post-screen #poststuff .postbox .howto {
+	color: var(--silver-muted);
+	font-size: 13px;
+}
+
+/* Fields of the panels: same box, 8px corners (the width stays as each panel sets it). */
+.silver-post-screen #poststuff .postbox :is(input[type="text"], input[type="number"], input[type="url"], input[type="email"], input[type="search"], input[type="date"], input[type="password"]):not(.select2-search__field):not(.wp-color-picker):not(.screen-reader-text),
+.silver-post-screen #poststuff .postbox select:not([multiple]),
+.silver-post-screen #poststuff .postbox textarea:not(.wp-editor-area) {
+	min-height: 36px;
+	border: 1px solid var(--silver-control);
+	border-radius: var(--silver-radius);
+	background-color: #fff;
+	box-shadow: none;
+	color: var(--silver-ink);
+}
+
+.silver-post-screen #poststuff .postbox select:not([multiple]) {
+	padding-inline: 10px 30px;
+	background-position: right 10px top 55%;
+}
+
+.silver-post-screen #poststuff .postbox textarea:not(.wp-editor-area) {
+	padding: 8px 10px;
+}
+
+.silver-post-screen #poststuff .postbox :is(input, select, textarea):not(.wp-editor-area):focus {
+	border-color: var(--silver-accent);
+	outline: 0;
+	box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+/* Side panels: the fields fill the panel. */
+.silver-post-screen #side-sortables .postbox :is(select:not([multiple]), textarea, .select2-container) {
+	width: 100% !important;
+	max-width: none;
+}
+
+/* Select2 / selectWoo (UX Blocks, products...). */
+.silver-post-screen #poststuff .select2-container--default :is(.select2-selection--single, .select2-selection--multiple) {
+	min-height: 36px;
+	border: 1px solid var(--silver-control);
+	border-radius: var(--silver-radius);
+	background: #fff;
+}
+
+.silver-post-screen #poststuff .select2-container--default .select2-selection--single {
+	height: 36px;
+}
+
+.silver-post-screen #poststuff .select2-container--default .select2-selection--single .select2-selection__rendered {
+	padding-inline: 10px 30px;
+	color: var(--silver-ink);
+	line-height: 34px;
+}
+
+.silver-post-screen #poststuff .select2-container--default .select2-selection--single .select2-selection__arrow {
+	top: 0;
+	right: 6px;
+	height: 34px;
+}
+
+.silver-post-screen #poststuff .select2-container--default:is(.select2-container--focus, .select2-container--open) .select2-selection {
+	border-color: var(--silver-accent);
+	box-shadow: 0 0 0 1px var(--silver-accent);
+}
+
+.silver-post-screen #poststuff .select2-container--open.select2-container--below .select2-selection {
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.silver-post-screen #poststuff .select2-container--open.select2-container--above .select2-selection {
+	border-start-start-radius: 0;
+	border-start-end-radius: 0;
+}
+
+.silver-post-screen .select2-container--default .select2-dropdown {
+	overflow: hidden;
+	border-color: var(--silver-accent);
+	box-shadow: 0 8px 24px #17263d26;
+}
+
+.silver-post-screen .select2-container--default .select2-dropdown--below {
+	border-radius: 0 0 8px 8px;
+}
+
+.silver-post-screen .select2-container--default .select2-dropdown--above {
+	border-radius: 8px 8px 0 0;
+}
+
+.silver-post-screen .select2-container--default .select2-results__option {
+	padding: 8px 12px;
+}
+
+.silver-post-screen .select2-container--default .select2-results__option--highlighted:is([aria-selected], [data-selected]) {
+	background: var(--silver-accent);
+	color: #fff;
+}
+
+/* Buttons: primary (Publish / Update) and secondary, as in the tool. */
+.silver-post-screen #poststuff #publish {
+	min-height: 40px;
+	padding: 0 20px;
+	border-color: var(--silver-accent);
+	border-radius: var(--silver-radius);
+	background: var(--silver-accent);
+	font-weight: 600;
+}
+
+.silver-post-screen #poststuff #publish:hover {
+	border-color: var(--silver-accent-hover);
+	background: var(--silver-accent-hover);
+}
+
+.silver-post-screen #poststuff .postbox .button:not(.button-primary):not(.button-link):not(.wp-color-result):not(.handlediv),
+.silver-post-screen #edit-slug-box .button,
+.silver-post-screen .wp-media-buttons .button {
+	border: 1px solid var(--silver-control);
+	border-radius: var(--silver-radius);
+	background: #fff;
+	color: var(--silver-accent);
+	font-weight: 600;
+}
+
+.silver-post-screen #poststuff .postbox .button:not(.button-primary):not(.button-link):not(.wp-color-result):not(.handlediv):hover,
+.silver-post-screen #edit-slug-box .button:hover,
+.silver-post-screen .wp-media-buttons .button:hover {
+	border-color: var(--silver-accent);
+	background: var(--silver-accent-soft);
+	color: var(--silver-accent-hover);
+}
+
+.silver-post-screen #poststuff .postbox .button-primary:not(#publish) {
+	border-color: var(--silver-accent);
+	border-radius: var(--silver-radius);
+	background: var(--silver-accent);
+}
+
+.silver-post-screen #major-publishing-actions {
+	border-top: 1px solid var(--silver-line);
+	border-radius: 0 0 11px 11px;
+	background: var(--silver-soft);
+}
+
+.silver-post-screen #submitpost #delete-action a {
+	color: #b32d2e;
+}
+
+/* Category lists: tabs and the box of the checkboxes. */
+.silver-post-screen #poststuff .category-tabs {
+	display: flex;
+	gap: 4px;
+	margin: 0 0 8px;
+}
+
+.silver-post-screen #poststuff .category-tabs li {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.silver-post-screen #poststuff .category-tabs a {
+	display: block;
+	padding: 5px 10px;
+	border-radius: 6px;
+	color: var(--silver-muted);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.silver-post-screen #poststuff .category-tabs .tabs a {
+	background: var(--silver-accent-soft);
+	color: var(--silver-accent-hover);
+}
+
+.silver-post-screen #poststuff .categorydiv div.tabs-panel,
+.silver-post-screen #poststuff .customlinkdiv div.tabs-panel {
+	padding: 6px 10px;
+	border: 1px solid var(--silver-line);
+	border-radius: var(--silver-radius);
+	background: #fff;
+}
+
+/* Editor (wp_editor): one framed box, like the term screens. */
+.silver-post-screen .wp-editor-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	padding: 8px 0 0;
+}
+
+.silver-post-screen .wp-editor-tools::after {
+	content: none;
+}
+
+.silver-post-screen .wp-media-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	float: none;
+	margin-bottom: 8px;
+}
+
+.silver-post-screen .wp-media-buttons .button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	margin: 0;
+	padding: 0 14px 0 10px;
+}
+
+.silver-post-screen .wp-media-buttons .add_media span.wp-media-buttons-icon {
+	margin: 0;
+}
+
+.silver-post-screen .wp-editor-tabs {
+	display: flex;
+	float: none;
+	gap: 2px;
+	margin-bottom: 8px;
+	margin-inline-start: auto;
+	padding: 3px;
+	border: 1px solid var(--silver-line);
+	border-radius: var(--silver-radius);
+	background: var(--silver-soft);
+}
+
+.silver-post-screen .wp-switch-editor {
+	float: none;
+	height: auto;
+	margin: 0;
+	padding: 5px 14px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--silver-muted);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.silver-post-screen .wp-switch-editor:hover {
+	color: var(--silver-accent-hover);
+}
+
+.silver-post-screen .tmce-active .switch-tmce,
+.silver-post-screen .html-active .switch-html {
+	background: #fff;
+	box-shadow: 0 1px 2px #17263d1f;
+	color: var(--silver-accent-hover);
+}
+
+.silver-post-screen .wp-editor-container {
+	overflow: hidden;
+	border: 1px solid var(--silver-control);
+	border-radius: var(--silver-radius);
+	background: #fff;
+}
+
+/* Main editor: the word count bar closes the box. */
+.silver-post-screen #postdivrich .wp-editor-container {
+	border-bottom: 0;
+	border-radius: var(--silver-radius) var(--silver-radius) 0 0;
+}
+
+.silver-post-screen #post-status-info {
+	border: 1px solid var(--silver-control);
+	border-top-color: var(--silver-line);
+	border-radius: 0 0 var(--silver-radius) var(--silver-radius);
+	background: var(--silver-soft);
+	color: var(--silver-muted);
+}
+
+.silver-post-screen .wp-editor-wrap:focus-within .wp-editor-container {
+	border-color: var(--silver-accent);
+}
+
+.silver-post-screen .quicktags-toolbar,
+.silver-post-screen div.mce-toolbar-grp,
+.silver-post-screen .mce-menubar {
+	border: 0;
+	border-bottom: 1px solid var(--silver-line);
+	background: var(--silver-soft);
+}
+
+.silver-post-screen .quicktags-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	min-height: 0;
+	padding: 6px 8px;
+}
+
+.silver-post-screen .quicktags-toolbar input.button.button-small {
+	min-height: 28px;
+	margin: 0;
+	padding: 0 9px;
+	border: 1px solid var(--silver-line);
+	border-radius: 6px;
+	background: #fff;
+	color: var(--silver-ink);
+	font-size: 12px;
+	line-height: 26px;
+}
+
+.silver-post-screen .quicktags-toolbar input.button.button-small:hover {
+	border-color: var(--silver-accent);
+	background: var(--silver-accent-soft);
+	color: var(--silver-accent-hover);
+}
+
+.silver-post-screen .mce-menubar .mce-menubtn:hover,
+.silver-post-screen .mce-toolbar .mce-btn-group .mce-btn:hover {
+	border-color: var(--silver-line);
+	background: #fff;
+}
+
+.silver-post-screen .mce-toolbar .mce-btn-group .mce-btn {
+	border-radius: 6px;
+}
+
+.silver-post-screen div.mce-toolbar-grp > div {
+	padding: 4px 6px;
+}
+
+.silver-post-screen .mce-tinymce.mce-panel {
+	border: 0;
+	box-shadow: none;
+}
+
+.silver-post-screen .wp-editor-container textarea.wp-editor-area {
+	padding: 12px 14px;
+	border: 0;
+	box-shadow: none;
+	color: var(--silver-ink);
+	line-height: 1.6;
+}
+
+/* WooCommerce: Product data panel, its tabs as the nav of the tool. */
+.silver-post-screen #woocommerce-product-data .postbox-header .hndle {
+	flex-wrap: wrap;
+	gap: 6px 12px;
+}
+
+.silver-post-screen #poststuff #woocommerce-product-data .inside {
+	padding: 0;
+}
+
+.silver-post-screen #woocommerce-product-data ul.wc-tabs {
+	padding-block: 6px;
+	border-radius: 0 0 0 11px;
+	background: var(--silver-soft);
+}
+
+.silver-post-screen #woocommerce-product-data ul.wc-tabs li {
+	border: 0;
+}
+
+.silver-post-screen #woocommerce-product-data ul.wc-tabs li a {
+	margin: 2px 6px;
+	border-radius: 6px;
+	color: var(--silver-muted);
+}
+
+.silver-post-screen #woocommerce-product-data ul.wc-tabs li a:hover {
+	color: var(--silver-accent-hover);
+}
+
+.silver-post-screen #woocommerce-product-data ul.wc-tabs li.active a {
+	background: var(--silver-accent-soft);
+	color: var(--silver-accent-hover);
+	font-weight: 600;
+}
+
+.silver-post-screen #woocommerce-product-data ul.wc-tabs li.active a::before {
+	color: var(--silver-accent);
+}

@@ -172,6 +172,31 @@ function silver_post_content_shortcode($atts, $content = null, $tag = 'post_cont
 }
 add_shortcode('post_content', 'silver_post_content_shortcode');
 
+// [post_comments]
+function silver_post_comments_shortcode($atts, $content = null, $tag = 'post_comments')
+{
+  static $rendering = false;
+
+  $atts = ux_builder_shortcode_atts(silver_post_item_common_atts(), $atts, $tag);
+
+  // Bình luận chỉ có trên trang chi tiết bài viết; khi sửa UX Block template thì hiện placeholder.
+  if ($rendering || silver_post_item_is_template() || silver_post_item_is_builder() || ! is_singular() || post_password_required()) {
+    return silver_post_item_wrap('comments', '', $atts);
+  }
+  if (! comments_open() && ! get_comments_number()) return '';
+
+  $rendering = true;
+  $GLOBALS['silver_post_comments_element'] = true; // Layouts without their own comments let this one through.
+  ob_start();
+  comments_template();
+  $html = ob_get_clean();
+  $GLOBALS['silver_post_comments_element'] = false;
+  $rendering = false;
+
+  return silver_post_item_wrap('comments', $html, $atts);
+}
+add_shortcode('post_comments', 'silver_post_comments_shortcode');
+
 // [post_author]
 function silver_post_author_shortcode($atts, $content = null, $tag = 'post_author')
 {

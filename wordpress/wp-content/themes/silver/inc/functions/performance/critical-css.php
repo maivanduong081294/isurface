@@ -187,7 +187,8 @@ function silver_critical_main_taxonomy( $post_type ) {
 }
 
 /**
- * Sets a post can use, the most specific first: its template
+ * Sets a post can use, the most specific first: its own or its term's layout
+ * of the tool ("single-{type}-lay-{layout}[-b{block ID}]"), its template
  * ("single-{type}-tpl-{template}"), the top-level terms of its main taxonomy
  * ("single-{type}-t{term ID}"), then the post type ("single-{type}").
  *
@@ -201,6 +202,15 @@ function silver_critical_single_groups( $post ) {
 	}
 	$type   = $post->post_type;
 	$groups = array();
+
+	// Own layout of the post or of its term (Công cụ > Loại nội dung).
+	$layout = function_exists( 'silver_content_single_layout_group' ) ? silver_content_single_layout_group( $post ) : '';
+	if ( '' === $layout && function_exists( 'silver_product_layout_group' ) ) {
+		$layout = silver_product_layout_group( $post );
+	}
+	if ( '' !== $layout ) {
+		$groups[] = $layout;
+	}
 
 	$template = get_page_template_slug( $post );
 	if ( $template ) {
@@ -246,6 +256,14 @@ function silver_critical_current_groups() {
 	} elseif ( is_category() || is_tag() || is_tax() ) {
 		$term = get_queried_object();
 		if ( $term instanceof WP_Term ) {
+			// Own layout of the term or of its parent (Công cụ > Loại nội dung).
+			$layout = function_exists( 'silver_content_term_archive_group' ) ? silver_content_term_archive_group( $term ) : '';
+			if ( '' === $layout && function_exists( 'silver_category_layout_group' ) ) {
+				$layout = silver_category_layout_group( $term );
+			}
+			if ( '' !== $layout ) {
+				$groups[] = $layout;
+			}
 			$groups[] = 'tax-' . $term->taxonomy;
 		}
 	} elseif ( is_post_type_archive() ) {
@@ -561,6 +579,18 @@ function silver_critical_sample_urls() {
 				}
 			}
 		}
+		// Posts with their own layout or their term's: one sample per layout.
+		if ( function_exists( 'silver_content_single_layout_samples' ) ) {
+			foreach ( silver_content_single_layout_samples( $type->name ) as $group => $sample_id ) {
+				$add( get_permalink( $sample_id ), $group );
+			}
+		}
+		// Products and category pages with the layout of a category.
+		if ( 'product' === $type->name && function_exists( 'silver_product_layout_samples' ) ) {
+			foreach ( silver_product_layout_samples() as $group => $url ) {
+				$add( $url, $group );
+			}
+		}
 		if ( 'product' === $type->name && function_exists( 'wc_get_page_permalink' ) ) {
 			$add( wc_get_page_permalink( 'shop' ), 'archive-product' );
 		} elseif ( 'post' !== $type->name && $type->has_archive ) {
@@ -570,6 +600,12 @@ function silver_critical_sample_urls() {
 			if ( $taxonomy->public && $taxonomy->publicly_queryable && ! isset( $taxonomies[ $taxonomy->name ] ) && 'post_format' !== $taxonomy->name ) {
 				$taxonomies[ $taxonomy->name ] = true;
 				$add( silver_critical_term_url( $taxonomy->name ), 'tax-' . $taxonomy->name );
+				// Terms with their own layout: one sample per layout.
+				if ( function_exists( 'silver_content_term_archive_samples' ) ) {
+					foreach ( silver_content_term_archive_samples( $taxonomy->name ) as $group => $link ) {
+						$add( $link, $group );
+					}
+				}
 			}
 		}
 	}

@@ -41,7 +41,8 @@ function silver_term_description_editor_field( $term, $taxonomy ) {
 			<?php
 			wp_editor( is_wp_error( $description ) ? '' : (string) $description, 'silver-term-description', array(
 				'textarea_name' => 'description',
-				'textarea_rows' => 12,
+				'textarea_rows' => 20,
+				'editor_height' => 480,
 				'media_buttons' => true,
 			) );
 			?>
@@ -90,3 +91,62 @@ function silver_term_description_allow_post_html() {
 	}
 }
 add_action( 'init', 'silver_term_description_allow_post_html', 20 );
+
+/**
+ * Terms list: the Description column shows whether the term has a
+ * description (an icon), not the description itself (HTML, can be long).
+ * The core column is replaced, at the same place, by the theme column.
+ *
+ * @param string[] $columns Columns of the terms list.
+ * @return string[]
+ */
+function silver_term_description_list_columns( $columns ) {
+	if ( ! isset( $columns['description'] ) ) {
+		return $columns;
+	}
+
+	$result = array();
+	foreach ( $columns as $key => $label ) {
+		$result[ 'description' === $key ? 'silver_description' : $key ] = $label;
+	}
+
+	return $result;
+}
+
+/**
+ * Terms list: the icon of the Description column.
+ *
+ * @param string $output  Output of the column.
+ * @param string $column  Column.
+ * @param int    $term_id Term ID.
+ * @return string
+ */
+function silver_term_description_list_column( $output, $column, $term_id ) {
+	if ( 'silver_description' !== $column ) {
+		return $output;
+	}
+
+	$term = get_term( $term_id );
+	if ( $term && ! is_wp_error( $term ) && '' !== trim( (string) $term->description ) ) {
+		$label = __( 'Có miêu tả', 'silver' );
+		$icon  = 'dashicons-yes-alt silver-term-has-description';
+	} else {
+		$label = __( 'Chưa có miêu tả', 'silver' );
+		$icon  = 'dashicons-minus silver-term-no-description';
+	}
+
+	return $output . sprintf(
+		'<span class="dashicons %1$s" title="%2$s" aria-hidden="true"></span><span class="screen-reader-text">%2$s</span>',
+		esc_attr( $icon ),
+		esc_html( $label )
+	);
+}
+
+/** Hooks of the terms list, for every taxonomy with an admin screen. */
+function silver_term_description_list_register() {
+	foreach ( get_taxonomies( array( 'show_ui' => true ) ) as $taxonomy ) {
+		add_filter( "manage_edit-{$taxonomy}_columns", 'silver_term_description_list_columns', 20 );
+		add_filter( "manage_{$taxonomy}_custom_column", 'silver_term_description_list_column', 10, 3 );
+	}
+}
+add_action( 'admin_init', 'silver_term_description_list_register' );

@@ -160,21 +160,34 @@ if(is_admin()){
 
 	    }
 
-	    add_action( 'product_cat_edit_form_fields', 'silver_custom_product_page_taxonomy_edit_meta_field', 10 );
+	    // The block is now chosen under "Bố cục sản phẩm" (structure-wc-layouts.php).
+	    // add_action( 'product_cat_edit_form_fields', 'silver_custom_product_page_taxonomy_edit_meta_field', 10 );
 
     /* SAVE CUSTOM META*/
     function fl_save_taxonomy_custom_meta( $term_id ) {
-        if ( isset( $_POST['term_meta'] ) ) {
-            $t_id = $term_id;
-            $cat_keys = array_keys( $_POST['term_meta'] );
-            foreach ( $cat_keys as $key ) {
-                if ( isset ( $_POST['term_meta'][$key] ) ) {
-                    $term_meta[$key] = $_POST['term_meta'][$key];
-                }
-            }
-            // Save the option array.
-            update_term_meta($term_id, 'cat_meta', $term_meta);
+        // Only the Edit term form (its nonce), by a user who can edit the term.
+        if ( ! isset( $_POST['term_meta'], $_POST['_wpnonce'] ) || ! is_array( $_POST['term_meta'] )
+            || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['_wpnonce'] ) ), 'update-tag_' . $term_id )
+            || ! current_user_can( 'edit_term', $term_id ) ) {
+            return;
         }
+        $input     = wp_unslash( $_POST['term_meta'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per key below.
+        $term_meta = get_term_meta( $term_id, 'cat_meta', true );
+        $term_meta = is_array( $term_meta ) ? $term_meta : array();
+
+        // Known keys only. Top / bottom content: HTML and shortcodes, without
+        // scripts for the users who cannot post unfiltered HTML.
+        foreach ( array( 'cat_header', 'cat_footer' ) as $key ) {
+            if ( isset( $input[ $key ] ) && is_string( $input[ $key ] ) ) {
+                $term_meta[ $key ] = current_user_can( 'unfiltered_html' ) ? $input[ $key ] : wp_kses_post( $input[ $key ] );
+            }
+        }
+        if ( isset( $input['cat_product_block'] ) && is_scalar( $input['cat_product_block'] ) ) {
+            $block_id = absint( $input['cat_product_block'] );
+            $term_meta['cat_product_block'] = $block_id && 'blocks' === get_post_type( $block_id ) ? (string) $block_id : '';
+        }
+        // Save the option array (update_term_meta() unslashes it).
+        update_term_meta( $term_id, 'cat_meta', wp_slash( $term_meta ) );
     }
     add_action( 'edited_product_cat', 'fl_save_taxonomy_custom_meta', 10, 2 );
     add_action( 'edited_product_tag', 'fl_save_taxonomy_custom_meta', 10, 2 );
