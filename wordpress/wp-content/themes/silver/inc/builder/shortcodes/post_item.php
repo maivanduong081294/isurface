@@ -61,6 +61,36 @@ add_ux_builder_shortcode('post_thumbnail', array(
 			'default' => 'medium',
 			'options' => silver_ux_builder_image_sizes(),
 		),
+		'ratio'            => array(
+			'type'        => 'select',
+			'heading'     => __('Tỉ lệ khung ảnh', 'silver'),
+			'description' => __('Cắt ảnh theo cùng một tỉ lệ để các item đều nhau.', 'silver'),
+			'default'     => '',
+			'options'     => array(
+				''       => __('Theo ảnh gốc', 'silver'),
+				'1-1'    => '1:1',
+				'4-3'    => '4:3',
+				'3-4'    => '3:4',
+				'4-5'    => '4:5',
+				'16-9'   => '16:9',
+				'custom' => __('Tự nhập', 'silver'),
+			),
+		),
+		'ratio_custom'     => array(
+			'type'       => 'scrubfield',
+			'heading'    => __('Chiều cao (% chiều rộng)', 'silver'),
+			'conditions' => 'ratio === "custom"',
+			'default'    => '75',
+			'min'        => 20,
+			'max'        => 250,
+			'step'       => 1,
+		),
+		'hover'            => array(
+			'type'    => 'select',
+			'heading' => __('Hover', 'silver'),
+			'default' => '',
+			'options' => require __DIR__ . '/values/image-hover.php',
+		),
 		'link'             => array(
 			'type'    => 'radio-buttons',
 			'heading' => __('Link to post', 'silver'),
@@ -311,4 +341,110 @@ add_ux_builder_shortcode('post_meta', array(
 	)),
 ));
 
-unset($post_item_category, $post_item_advanced);
+// Post Comments Count ---------------------------------------------------------
+add_ux_builder_shortcode('post_comments_count', array(
+	'name'      => __('Post Comments Count', 'silver'),
+	'category'  => $post_item_category,
+	'thumbnail' => silver_ux_builder_thumbnail('woo_meta'),
+	'info'      => '{{ label }}',
+	'wrap'      => false,
+	'options'   => array(
+		'label'            => array(
+			'type'        => 'textfield',
+			'heading'     => __('Text', 'silver'),
+			'description' => __('Nhãn hiển thị trước số bình luận.', 'silver'),
+			'default'     => '',
+		),
+		'hide_zero'        => array(
+			'type'    => 'radio-buttons',
+			'heading' => __('Ẩn khi chưa có bình luận', 'silver'),
+			'default' => 'yes',
+			'options' => array(
+				'no'  => array('title' => __('No', 'silver')),
+				'yes' => array('title' => __('Yes', 'silver')),
+			),
+		),
+		'link'             => array(
+			'type'    => 'radio-buttons',
+			'heading' => __('Link tới phần bình luận', 'silver'),
+			'default' => 'no',
+			'options' => array(
+				'no'  => array('title' => __('No', 'silver')),
+				'yes' => array('title' => __('Yes', 'silver')),
+			),
+		),
+		'advanced_options' => $post_item_advanced,
+	),
+));
+
+// Post Terms ------------------------------------------------------------------
+// Taxonomies of the CPTs of the tool register on init (priority 20).
+$post_terms_register = static function () use ($post_item_category, $post_item_advanced) {
+	$taxonomies = array('' => __('Tự động (danh mục chính)', 'silver'));
+	foreach (get_taxonomies(array('public' => true, 'show_ui' => true), 'objects') as $name => $taxonomy) {
+		if ('post_format' !== $name) $taxonomies[$name] = $taxonomy->label . ' (' . $name . ')';
+	}
+	add_ux_builder_shortcode('post_terms', array(
+		'name'      => __('Post Terms', 'silver'),
+		'category'  => $post_item_category,
+		'thumbnail' => silver_ux_builder_thumbnail('categories'),
+		'info'      => '{{ taxonomy }}',
+		'wrap'      => false,
+		'options'   => array(
+			'taxonomy'         => array(
+				'type'        => 'select',
+				'heading'     => __('Taxonomy', 'silver'),
+				'description' => __('Tự động: Danh mục sản phẩm (sản phẩm), Chuyên mục (bài viết), nhóm danh mục chính (CPT).', 'silver'),
+				'default'     => '',
+				'options'     => $taxonomies,
+			),
+			'style'            => array(
+				'type'    => 'radio-buttons',
+				'heading' => __('Style', 'silver'),
+				'default' => 'text',
+				'options' => array(
+					'text'  => array('title' => __('Text', 'silver')),
+					'label' => array('title' => __('Label', 'silver')),
+				),
+			),
+			'limit'            => array(
+				'type'        => 'scrubfield',
+				'heading'     => __('Số mục tối đa', 'silver'),
+				'description' => __('0: tất cả. Mục chính đứng đầu.', 'silver'),
+				'default'     => '0',
+				'min'         => 0,
+				'max'         => 20,
+				'step'        => 1,
+			),
+			'separator'        => array(
+				'type'       => 'textfield',
+				'heading'    => __('Separator', 'silver'),
+				'default'    => ', ',
+				'conditions' => 'style === "text"',
+			),
+			'label'            => array(
+				'type'        => 'textfield',
+				'heading'     => __('Text', 'silver'),
+				'description' => __('Nhãn hiển thị trước danh sách, ví dụ: Danh mục:', 'silver'),
+				'default'     => '',
+			),
+			'link'             => array(
+				'type'    => 'radio-buttons',
+				'heading' => __('Link to term', 'silver'),
+				'default' => 'yes',
+				'options' => array(
+					'no'  => array('title' => __('No', 'silver')),
+					'yes' => array('title' => __('Yes', 'silver')),
+				),
+			),
+			'advanced_options' => $post_item_advanced,
+		),
+	));
+};
+if (doing_action('init')) {
+	add_action('init', $post_terms_register, 30);
+} else {
+	$post_terms_register();
+}
+
+unset($post_item_category, $post_item_advanced, $post_terms_register);

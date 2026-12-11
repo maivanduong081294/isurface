@@ -15,13 +15,13 @@
  * @param array  $atts       Attribute đã parse (_id, class, visibility).
  * @return string
  */
-function silver_post_item_wrap($name, $html, $atts)
+function silver_post_item_wrap($name, $html, $atts, $label = '')
 {
   if ($html === '') {
     // Trong UX Builder phải luôn có một phần tử DOM để chọn/kéo element,
     // nên khi không có dữ liệu (vd: đang sửa UX Block template) thì hiện placeholder.
     if (! silver_post_item_is_builder()) return '';
-    $html = silver_post_item_placeholder($name);
+    $html = silver_post_item_placeholder($name, $label);
   }
 
   $classes = array('post-item-element', 'post-item-' . $name);
@@ -47,12 +47,13 @@ function silver_post_item_is_template()
 /**
  * Placeholder hiển thị trong UX Builder khi element không có dữ liệu.
  *
- * @param string $name Tên element (title, thumbnail...).
+ * @param string $name  Tên element (title, thumbnail...).
+ * @param string $label Nhãn hiển thị; để trống: "Post {Name}".
  * @return string
  */
-function silver_post_item_placeholder($name)
+function silver_post_item_placeholder($name, $label = '')
 {
-  $label = 'Post ' . ucfirst($name);
+  $label = '' !== $label ? $label : 'Post ' . ucfirst($name);
   $style = 'display:flex;align-items:center;justify-content:center;padding:10px;'
     . 'border:1px dashed rgba(0,0,0,.25);background:rgba(0,0,0,.04);color:#888;font-size:13px;';
 
@@ -124,16 +125,61 @@ add_shortcode('post_title', 'silver_post_title_shortcode');
 function silver_post_thumbnail_shortcode($atts, $content = null, $tag = 'post_thumbnail')
 {
   $atts = ux_builder_shortcode_atts(
-    array('size' => 'medium') + silver_post_item_common_atts(true),
+    array(
+      'size'         => 'medium',
+      // Khung ảnh: tỉ lệ (original, 1-1, 4-3, 3-4, 4-5, 16-9, custom), hover.
+      // Bo góc: nhóm Khung của mọi element (inc/helpers/helpers-frame.php).
+      'ratio'        => '',
+      'ratio_custom' => '75',
+      'hover'        => '',
+    ) + silver_post_item_common_atts(true),
     $atts,
     $tag
   );
 
   if (! has_post_thumbnail()) return silver_post_item_wrap('thumbnail', '', $atts);
 
-  $html = get_the_post_thumbnail(null, $atts['size'] ? $atts['size'] : 'medium');
+  $html   = get_the_post_thumbnail(null, $atts['size'] ? $atts['size'] : 'medium');
+  $height = silver_post_item_ratio_height($atts['ratio'], $atts['ratio_custom']);
+  $hovers = require get_template_directory() . '/inc/builder/shortcodes/values/image-hover.php';
+  $hover  = '' !== $atts['hover'] && isset($hovers[$atts['hover']]) ? $atts['hover'] : '';
 
-  return silver_post_item_wrap('thumbnail', silver_post_item_link($html, $atts), $atts);
+  // Không chọn tỉ lệ / hover: giữ markup cũ (ảnh theo tỉ lệ gốc).
+  if ('' === $height && '' === $hover) {
+    return silver_post_item_wrap('thumbnail', silver_post_item_link($html, $atts), $atts);
+  }
+
+  // Khung giống ảnh của Blog posts: .box-image > .image-{hover}.image-cover (silver.css).
+  $inner_classes = array();
+  $inner_style   = '';
+  if ($hover) $inner_classes[] = 'image-' . $hover;
+  if ('' !== $height) {
+    $inner_classes[] = 'image-cover';
+    $inner_classes[] = 'image-cover--ratio';
+    $inner_style     = '--sv-image-h:' . (float) $height;
+  }
+  $overlay = 0 === strpos($hover, 'overlay-') ? '<div class="overlay" style="background-color:rgba(0,0,0,.3)"></div>' : '';
+  $html    = '<div class="box-image has-hover">'
+    . '<div class="' . esc_attr(implode(' ', $inner_classes)) . '"' . ($inner_style ? ' style="' . esc_attr($inner_style) . '"' : '') . '>'
+    . silver_post_item_link($html, $atts) . $overlay
+    . '</div></div>';
+
+  return silver_post_item_wrap('thumbnail', $html, $atts);
+}
+
+/**
+ * Tỉ lệ khung ảnh thành chiều cao (% chiều rộng).
+ *
+ * @param string     $ratio  original, 1-1, 4-3, 3-4, 4-5, 16-9 hoặc custom.
+ * @param string|int $custom Chiều cao (%) khi chọn custom.
+ * @return string Số (vd "75"), '' = tỉ lệ gốc.
+ */
+function silver_post_item_ratio_height($ratio, $custom)
+{
+  $ratios = array('1-1' => 100, '4-3' => 75, '3-4' => 133.33, '4-5' => 125, '16-9' => 56.25);
+  if (isset($ratios[$ratio])) return (string) $ratios[$ratio];
+  if ('custom' === $ratio && (float) $custom > 0) return (string) max(20, min(250, (float) $custom));
+  return '';
 }
 add_shortcode('post_thumbnail', 'silver_post_thumbnail_shortcode');
 
@@ -229,6 +275,101 @@ function silver_post_created_shortcode($atts, $content = null, $tag = 'post_crea
   return silver_post_item_wrap('created', $html, $atts);
 }
 add_shortcode('post_created', 'silver_post_created_shortcode');
+
+/**
+ * Taxonomy mặc định của bài: product_cat (sản phẩm), category (bài viết),
+ * nhóm danh mục chính (CPT của công cụ), nếu không thì taxonomy phân cấp
+ * công khai đầu tiên của loại nội dung.
+ *
+ * @param string $post_type Post type.
+ * @return string '' = không có.
+ */
+function silver_post_item_default_taxonomy($post_type)
+{
+  if ('product' === $post_type) return taxonomy_exists('product_cat') ? 'product_cat' : '';
+  if ('post' === $post_type) return 'category';
+  if (function_exists('silver_content_types_config') && function_exists('silver_content_primary_taxonomy')) {
+    $type = silver_content_types_config()['post_types'][$post_type] ?? null;
+    $taxonomy = is_array($type) ? silver_content_primary_taxonomy($type) : '';
+    if ('' !== $taxonomy) return $taxonomy;
+  }
+  foreach (get_object_taxonomies($post_type, 'objects') as $name => $taxonomy) {
+    if ($taxonomy->public && $taxonomy->hierarchical) return $name;
+  }
+  return '';
+}
+
+// [post_terms]
+function silver_post_terms_shortcode($atts, $content = null, $tag = 'post_terms')
+{
+  $atts = ux_builder_shortcode_atts(
+    array(
+      'taxonomy'  => '', // '' = danh mục chính của loại nội dung.
+      'style'     => 'text', // text | label
+      'limit'     => '0',
+      'separator' => ', ',
+      'label'     => '',
+      'link'      => 'yes',
+    ) + silver_post_item_common_atts(),
+    $atts,
+    $tag
+  );
+
+  $post_id  = get_the_ID();
+  $taxonomy = '' !== $atts['taxonomy'] ? sanitize_key($atts['taxonomy']) : silver_post_item_default_taxonomy((string) get_post_type());
+  $terms    = $post_id && '' !== $taxonomy && taxonomy_exists($taxonomy) ? get_the_terms($post_id, $taxonomy) : false;
+  if (! is_array($terms) || ! $terms) return silver_post_item_wrap('terms', '', $atts);
+
+  // Mục chính (Rank Math Primary / công cụ Loại nội dung) đứng đầu.
+  $primary = function_exists('silver_content_url_term') ? silver_content_url_term($post_id, $taxonomy) : null;
+  if ($primary instanceof WP_Term) {
+    usort($terms, static function ($a, $b) use ($primary) {
+      return (int) ($b->term_id === $primary->term_id) - (int) ($a->term_id === $primary->term_id);
+    });
+  }
+  $limit = absint($atts['limit']);
+  if ($limit > 0) $terms = array_slice($terms, 0, $limit);
+
+  $is_label = 'label' === $atts['style'];
+  $items    = array();
+  foreach ($terms as $term) {
+    $name = esc_html($term->name);
+    $url  = 'yes' === $atts['link'] ? get_term_link($term) : '';
+    $item = $url && ! is_wp_error($url) ? '<a href="' . esc_url($url) . '"' . ($is_label ? ' class="tag-label"' : '') . '>' . $name . '</a>' : ($is_label ? '<span class="tag-label">' . $name . '</span>' : $name);
+    $items[] = $item;
+  }
+  $html = implode($is_label ? ' ' : esc_html($atts['separator']), $items);
+
+  return silver_post_item_wrap('terms', silver_post_item_label_value($atts['label'], $html), $atts);
+}
+add_shortcode('post_terms', 'silver_post_terms_shortcode');
+
+// [post_comments_count]
+function silver_post_comments_count_shortcode($atts, $content = null, $tag = 'post_comments_count')
+{
+  $atts = ux_builder_shortcode_atts(
+    array(
+      'label'     => '',
+      'hide_zero' => 'yes',
+      'link'      => 'no',
+    ) + silver_post_item_common_atts(),
+    $atts,
+    $tag
+  );
+
+  $post_id = get_the_ID();
+  $count   = $post_id ? (int) get_comments_number($post_id) : 0;
+  if (! $post_id || ($count < 1 && 'yes' === $atts['hide_zero'])) {
+    return silver_post_item_wrap('comments-count', '', $atts, 'Post Comments Count');
+  }
+
+  /* translators: %s: Comment count */
+  $text = esc_html(sprintf(_n('%s Comment', '%s Comments', $count, 'silver'), number_format_i18n($count)));
+  if ('yes' === $atts['link']) $text = '<a href="' . esc_url(get_comments_link($post_id)) . '">' . $text . '</a>';
+
+  return silver_post_item_wrap('comments-count', silver_post_item_label_value($atts['label'], $text), $atts, 'Post Comments Count');
+}
+add_shortcode('post_comments_count', 'silver_post_comments_count_shortcode');
 
 // [post_share]
 function silver_post_share_shortcode($atts, $content = null, $tag = 'post_share')

@@ -300,6 +300,15 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 
 	while ($recentPosts->have_posts()) : $recentPosts->the_post();
 
+		// Products: the product item (with its UX Block when one is set),
+		// inc/post-types/content-item-template.php.
+		if ('product' === get_post_type() && function_exists('wc_get_template_part')) {
+			wc_get_template_part('content', 'product');
+			continue;
+		}
+		// Posts and CPTs: the UX Block item of their post type, else the post item below.
+		$item_block = function_exists('silver_item_template_block') ? silver_item_template_block(get_post_type()) : null;
+
 		$col_class    = array('post-item');
 		$show_excerpt = $excerpt;
 
@@ -320,6 +329,13 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 
 			// Hide excerpt for small sizes
 			if ($grid[$current]['size'] == 'thumbnail') $show_excerpt = 'false';
+		}
+
+		if ($item_block) {
+			$col_class[] = 'ux-posts-item';
+			$col_class[] = 'ux-posts-item-' . get_post_type();
+			echo '<div class="col ' . esc_attr(implode(' ', $col_class)) . '" ' . $animate . '><div class="col-inner">' . silver_item_template_render($item_block) . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			continue;
 		}
 
 	?><div class="col <?php echo esc_attr(implode(' ', $col_class)); ?>" <?php echo $animate; ?>>

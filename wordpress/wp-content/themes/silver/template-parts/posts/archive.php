@@ -12,6 +12,11 @@ if ( in_array( $item_style, array( 'none', 'default', 'normal', 'overlay', 'shad
 	get_template_part( 'template-parts/posts/archive', 'items', array( 'layout' => 'normal', 'style' => $item_style ) );
 	return;
 }
+// Posts with a UX Block item (inc/post-types/content-item-template.php).
+if ( function_exists( 'silver_item_template_query_uses_block' ) && silver_item_template_query_uses_block() ) {
+	get_template_part( 'template-parts/posts/archive', 'items', array( 'layout' => 'normal', 'style' => 'normal' ) );
+	return;
+}
 
 if ( have_posts() ) : ?>
 <div id="post-list">

@@ -19,8 +19,9 @@ function silver_background_map() {
 		$map = apply_filters( 'silver_background_map', array(
 			'tags'    => array(
 				'accordion', 'accordion-item', 'best_selling_products', 'block', 'blog_posts', 'bullet_item', 'button', 'col_grid',
-				'divider', 'featured_products', 'follow', 'gap', 'logo', 'post_author', 'post_content', 'post_created',
-				'post_excerpt', 'post_meta', 'post_share', 'post_thumbnail', 'post_title', 'products', 'recent_products', 'row',
+				'divider', 'featured_products', 'follow', 'gap', 'logo', 'post_author', 'post_comments_count', 'post_content', 'post_created',
+				'post_excerpt', 'post_meta', 'post_share', 'post_terms', 'post_thumbnail', 'post_title', 'product_item_add_to_cart',
+				'product_item_attrs', 'product_item_badge', 'product_item_price', 'product_item_rating', 'products', 'recent_products', 'row',
 				'sale_products', 'scroll_to', 'share', 'tab', 'tabgroup', 'team_member', 'term_count', 'term_description',
 				'term_meta', 'term_thumbnail', 'term_title', 'text', 'title', 'top_rated_products', 'ux_banner_grid',
 				'ux_breadcrumbs', 'ux_content_post_type_posts', 'ux_content_taxonomy_posts', 'ux_product_archive', 'ux_counter', 'ux_gallery', 'ux_html',

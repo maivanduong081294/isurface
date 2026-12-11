@@ -690,6 +690,18 @@ Silver_Option::add_field( 'option', array(
 	),
 ) );
 
+// UX Block item of the products (inc/post-types/content-item-template.php).
+Silver_Option::add_field( 'option', array(
+	'type'        => 'select',
+	'settings'    => 'product_item_block',
+	'label'       => __( 'UX Block làm item sản phẩm', 'silver' ),
+	'description' => __( 'Thay item sản phẩm ở trang shop, danh mục, sản phẩm liên quan, phần tử Products và Posts (không chọn template) bằng UX Block. Dựng block bằng các phần tử Post Item / Product. Không chọn: dùng item sản phẩm theo Grid Style.', 'silver' ),
+	'section'     => 'woocommerce_product_catalog',
+	'default'     => '',
+	'transport'   => 'refresh',
+	'choices'     => silver_customizer_blocks(),
+) );
+
 Silver_Option::add_field( 'option', array(
 	'type'      => 'select',
 	'settings'  => 'product_hover',

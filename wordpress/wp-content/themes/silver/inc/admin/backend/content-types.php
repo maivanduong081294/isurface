@@ -204,6 +204,14 @@ function silver_content_types_definition( $definition, $group, $key ) {
 			$item[ $block_field ] = implode( '/', $segments );
 		}
 	}
+	// UX Block item of the posts in the listings (inc/post-types/content-item-template.php).
+	if ( 'post_types' === $group ) {
+		$path = $definition['item_block'] ?? '';
+		$segments = is_string( $path ) && '' !== trim( $path, " /\t\n\r" ) ? array_map( 'sanitize_title', explode( '/', trim( $path, " /\t\n\r" ) ) ) : array();
+		if ( $segments && ! in_array( '', $segments, true ) ) {
+			$item['item_block'] = implode( '/', $segments );
+		}
+	}
 	if ( 'post_types' === $group && ! empty( $definition['block_taxonomy'] ) ) {
 		$block_taxonomy = $definition['block_taxonomy'];
 		if ( ! is_string( $block_taxonomy ) || sanitize_key( $block_taxonomy ) !== $block_taxonomy ) {
@@ -502,7 +510,7 @@ function silver_content_types_save( $tab, $edit, $input, $saved ) {
 		}
 		// Without UX Blocks the block section is not in the form: keep its settings.
 		if ( ! silver_content_layout_is_available( 'ux-block' ) ) {
-			foreach ( array_merge( array( 'content_blocks', 'block_taxonomy' ), array_keys( silver_content_types_block_fields( 'post_types' === $tab ) ) ) as $field ) {
+			foreach ( array_merge( array( 'content_blocks', 'block_taxonomy', 'item_block' ), array_keys( silver_content_types_block_fields( 'post_types' === $tab ) ) ) as $field ) {
 				if ( isset( $saved[ $tab ][ $key ][ $field ] ) ) {
 					$input[ $field ] = $saved[ $tab ][ $key ][ $field ];
 				}
@@ -1148,6 +1156,38 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 				</div>
 			</section>
 		<?php endforeach; ?>
+
+		<?php if ( $has_ux_blocks && $is_post_type ) : ?>
+			<?php
+			// UX Block item of the posts in the listings (inc/post-types/content-item-template.php).
+			$item_choices = silver_content_types_block_choices();
+			$item_selected = is_string( $item['item_block'] ?? null ) ? $item['item_block'] : '';
+			if ( '' !== $item_selected && ! isset( $item_choices[ $item_selected ] ) ) {
+				$item_choices[ $item_selected ] = sprintf( __( '%s (chưa có trên site này)', 'silver' ), $item_selected );
+			}
+			?>
+			<section class="silver-content-template" aria-labelledby="silver-content-section-item">
+				<header class="silver-content-template-header">
+					<span class="silver-content-template-icon dashicons dashicons-grid-view" aria-hidden="true"></span>
+					<div>
+						<h3 id="silver-content-section-item"><?php esc_html_e( 'Item trong danh sách', 'silver' ); ?></h3>
+						<p><?php esc_html_e( 'Giao diện từng bài ở trang danh sách, danh mục, tìm kiếm và phần tử Blog posts / Posts (không chọn template).', 'silver' ); ?></p>
+					</div>
+				</header>
+				<div class="silver-content-fields silver-content-layout-fields">
+					<div class="silver-content-field">
+						<label for="silver-content-item-block"><?php esc_html_e( 'UX Block làm item', 'silver' ); ?></label>
+						<select id="silver-content-item-block" name="item_block" aria-describedby="silver-content-item-block-help">
+							<option value=""><?php esc_html_e( '— Theo item bài viết (Blog) —', 'silver' ); ?></option>
+							<?php foreach ( $item_choices as $path => $label ) : ?>
+								<option value="<?php echo esc_attr( $path ); ?>" <?php selected( $path, $item_selected ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description" id="silver-content-item-block-help"><?php esc_html_e( 'Dựng block bằng các phần tử Post Item (Post Title, Post Image...). Không chọn: dùng item của bài viết (Customizer › Blog: UX Block làm item bài viết, nếu không có thì Post Item Style).', 'silver' ); ?></p>
+					</div>
+				</div>
+			</section>
+		<?php endif; ?>
 
 		<?php if ( $has_ux_blocks ) : ?>
 			<?php

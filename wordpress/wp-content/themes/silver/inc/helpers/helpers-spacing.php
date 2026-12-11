@@ -28,7 +28,8 @@ function silver_spacing_map() {
 			'tags'    => array(
 				'accordion', 'accordion-item', 'best_selling_products', 'block', 'blog_posts', 'bullet_item', 'button', 'col', 'col_grid',
 				'divider', 'featured_box', 'featured_products', 'follow', 'gap', 'logo', 'map', 'message_box', 'page_header', 'post_author',
-				'post_content', 'post_created', 'post_excerpt', 'post_meta', 'post_share', 'post_thumbnail', 'post_title', 'products',
+				'post_comments_count', 'post_content', 'post_created', 'post_excerpt', 'post_meta', 'post_share', 'post_terms', 'post_thumbnail', 'post_title',
+				'product_item_add_to_cart', 'product_item_attrs', 'product_item_badge', 'product_item_price', 'product_item_rating', 'products',
 				'recent_products', 'row', 'sale_products', 'scroll_to', 'search', 'section', 'share', 'tab', 'tabgroup', 'team_member',
 				'term_count', 'term_description', 'term_meta', 'term_thumbnail', 'term_title', 'testimonial', 'text', 'text_box', 'title',
 				'top_rated_products', 'ux_banner', 'ux_banner_grid', 'ux_breadcrumbs', 'ux_container', 'ux_content_post_type_posts',

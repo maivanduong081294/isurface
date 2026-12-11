@@ -11,6 +11,7 @@ require_once __DIR__ . '/content-taxonomy-urls.php';
 require_once __DIR__ . '/content-taxonomy-combo.php';
 require_once __DIR__ . '/content-single-layout.php';
 require_once __DIR__ . '/content-term-layout.php';
+require_once __DIR__ . '/content-item-template.php';
 
 function silver_content_types_config() {
 	return (array) get_option( 'silver_content_types', array() ) + array(

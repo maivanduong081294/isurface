@@ -29,8 +29,9 @@ function silver_text_map() {
 		$map = apply_filters( 'silver_text_map', array(
 			'color'     => array(
 				'accordion', 'accordion-item', 'best_selling_products', 'block', 'bullet_item', 'button', 'col_grid', 'featured_box',
-				'featured_products', 'follow', 'logo', 'post_author', 'post_content', 'post_created', 'post_excerpt', 'post_meta',
-				'post_share', 'post_title', 'products', 'recent_products', 'sale_products', 'scroll_to', 'share', 'tab', 'tabgroup',
+				'featured_products', 'follow', 'logo', 'post_author', 'post_comments_count', 'post_content', 'post_created', 'post_excerpt', 'post_meta',
+				'post_share', 'post_terms', 'post_title', 'product_item_add_to_cart', 'product_item_attrs', 'product_item_badge', 'product_item_price',
+				'product_item_rating', 'products', 'recent_products', 'sale_products', 'scroll_to', 'share', 'tab', 'tabgroup',
 				'term_count', 'term_description', 'term_meta', 'term_title', 'testimonial', 'top_rated_products', 'ux_banner_grid',
 				'ux_breadcrumbs', 'ux_content_post_type_posts', 'ux_content_taxonomy_posts', 'ux_product_archive', 'ux_counter', 'ux_gutenberg', 'ux_html',
 				'ux_image', 'ux_instagram_feed', 'ux_mega_menu', 'ux_mega_menu_item', 'ux_menu', 'ux_menu_link', 'ux_menu_title',

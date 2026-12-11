@@ -185,6 +185,7 @@ if (is_woocommerce_activated()) {
   require get_template_directory() . '/inc/shortcodes/product_flip.php';
   require get_template_directory() . '/inc/shortcodes/product_categories.php';
   require get_template_directory() . '/inc/shortcodes/custom-product.php';
+  require get_template_directory() . '/inc/shortcodes/product_item.php';
   require get_template_directory() . '/inc/shortcodes/ux_quick_cart.php';
 }
 

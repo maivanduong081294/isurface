@@ -56,7 +56,8 @@ function silver_frame_map() {
 				'ux_image_box' => 'var(--sv-control-border, #ececec)',
 			),
 			// Content clipped to the rounded corners.
-			'clip'       => array( 'ux_image_box' ),
+			// Post Thumbnail: the image (and its ratio frame) gets the corners.
+			'clip'       => array( 'ux_image_box', 'post_thumbnail' ),
 			// Old attributes of the same thing (the Hộp group of Icon Box and Image
 			// Box): their values move to the group when the builder opens the content.
 			'aliases'    => array(

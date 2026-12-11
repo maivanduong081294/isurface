@@ -36,6 +36,15 @@ $classes[] = 'has-hover';
 
 if ( $out_of_stock ) $classes[] = 'out-of-stock';
 
+// UX Block item of the products (inc/post-types/content-item-template.php).
+$item_block = function_exists( 'silver_item_template_block' ) ? silver_item_template_block( 'product' ) : null;
+if ( $item_block ) {
+	$block_classes = array( 'col', 'has-hover', 'ux-posts-item', 'ux-posts-item-product' );
+	if ( $out_of_stock ) $block_classes[] = 'out-of-stock';
+	?><div <?php wc_product_class( $block_classes, $product ); ?>><div class="col-inner"><?php echo silver_item_template_render( $item_block ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div></div><?php
+	return;
+}
+
 ?><div <?php wc_product_class( $classes, $product ); ?>>
 	<div class="col-inner">
 	<?php do_action( 'woocommerce_before_shop_loop_item' ); ?>

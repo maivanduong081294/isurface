@@ -329,6 +329,19 @@ Silver_Option::add_field( 'option', array(
 	),
 ) );
 
+// UX Block item of the blog posts, and of the CPTs without their own
+// (inc/post-types/content-item-template.php).
+Silver_Option::add_field( 'option', array(
+	'type'        => 'select',
+	'settings'    => 'blog_item_block',
+	'label'       => __( 'UX Block làm item bài viết', 'silver' ),
+	'description' => __( 'Thay item của bài viết ở trang blog, danh mục, lưu trữ và phần tử Blog posts / Posts (không chọn template) bằng UX Block. Dựng block bằng các phần tử Post Item (Post Title, Post Image...). Loại nội dung chưa chọn UX Block item riêng cũng dùng block này. Không chọn: dùng Post Item Style.', 'silver' ),
+	'section'     => 'blog-layout',
+	'default'     => '',
+	'transport'   => 'refresh',
+	'choices'     => silver_customizer_blocks(),
+) );
+
 $blog_item_options = require get_template_directory() . '/inc/helpers/blog-post-item-options.php';
 foreach ( $blog_item_options as $attribute => $field ) {
 	$field['settings'] = 'blog_item_' . $attribute;
