@@ -4,9 +4,19 @@
  * silver_builder_box_shadow_style() (inc/helpers/helpers-shortcode.php) and
  * adds silver_builder_box_shadow_atts() to its shortcode attributes.
  *
- * Theme levels 1-5 are the shadows of the Depth option (.box-shadow-N).
+ * Theme nhỏ / vừa / lớn / glow: the shadow variables of the theme (with the
+ * Modern UI values when it is off). Levels 1-5: the shadows of the old Depth
+ * option (.box-shadow-N).
  */
 return ( static function () {
+// Shadows of the theme (--sv-shadow-sm / --sv-shadow / --sv-shadow-lg of
+// silver-modern.css, --sv-glow of silver-vivid.css): first, the old levels after.
+$theme  = array(
+	'sm'   => __( 'Theme nhỏ', 'silver' ),
+	'md'   => __( 'Theme vừa', 'silver' ),
+	'lg'   => __( 'Theme lớn', 'silver' ),
+	'glow' => __( 'Theme vừa + glow', 'silver' ),
+);
 $levels = array(
 	'1' => __( 'Level 1', 'silver' ),
 	'2' => __( 'Level 2', 'silver' ),
@@ -24,7 +34,7 @@ return array(
 			'heading'    => __( 'Shadow', 'silver' ),
 			'default'    => '',
 			'description' => __( '—: theo theme (Depth, CSS sẵn có). None: bỏ bóng (box-shadow: none).', 'silver' ),
-			'options'    => array( '' => '—', 'none' => __( 'None', 'silver' ) ) + $levels + array( 'custom' => __( 'Custom', 'silver' ) ),
+			'options'    => array( '' => '—', 'none' => __( 'None', 'silver' ) ) + $theme + $levels + array( 'custom' => __( 'Custom', 'silver' ) ),
 		),
 		'shadow_x'      => array(
 			'type'       => 'slider',
@@ -86,7 +96,7 @@ return array(
 			'heading'     => __( 'Hover', 'silver' ),
 			'description' => __( 'Bóng khi rê chuột. —: giữ như trên.', 'silver' ),
 			'default'     => '',
-			'options'     => array( '' => '—', 'none' => __( 'None', 'silver' ) ) + $levels + array( 'custom' => __( 'Custom', 'silver' ) ),
+			'options'     => array( '' => '—', 'none' => __( 'None', 'silver' ) ) + $theme + $levels + array( 'custom' => __( 'Custom', 'silver' ) ),
 		),
 		'shadow_hover_x'      => array(
 			'type'       => 'slider',

@@ -205,7 +205,7 @@ add_ux_builder_shortcode('ux_container', array(
 					'css_property' => 'row-gap',
 					'placeholder' => 'px, rem...',
 					// Click to use the theme gap (Theme Options).
-					'presets' => array( array( 'value' => 'var(--fs-row-gap)', 'label' => '--fs-row-gap' ) ),
+					'presets' => array( array( 'value' => 'var(--fs-row-gap)', 'label' => __( 'Mặc định theme', 'silver' ) ) ),
 					'responsive' => true,
 					'conditions' => 'layout === "flex" || layout === "grid"',
 					'default' => '',
@@ -216,7 +216,7 @@ add_ux_builder_shortcode('ux_container', array(
 					'css_property' => 'column-gap',
 					'placeholder' => 'px, rem...',
 					// Click to use the theme gap (Theme Options).
-					'presets' => array( array( 'value' => 'var(--fs-column-gap)', 'label' => '--fs-column-gap' ) ),
+					'presets' => array( array( 'value' => 'var(--fs-column-gap)', 'label' => __( 'Mặc định theme', 'silver' ) ) ),
 					'responsive' => true,
 					'conditions' => 'layout === "flex" || layout === "grid"',
 					'default' => '',

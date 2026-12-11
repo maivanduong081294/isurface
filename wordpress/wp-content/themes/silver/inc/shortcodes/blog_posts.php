@@ -45,7 +45,6 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		'slider_nav_position' => '',
 		'slider_nav_color' => '',
 		'slider_bullets' => 'false',
-		'slider_arrows' => 'true',
 		'auto_slide' => 'false',
 		'infinitive' => 'true',
 		'thumb_role' => '',

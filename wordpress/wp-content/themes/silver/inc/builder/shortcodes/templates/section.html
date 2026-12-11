@@ -52,9 +52,9 @@
       	#{{:: shortcode.$id }} {margin-bottom: {{ shortcode.options.margin }};}
         #{{:: shortcode.$id }} .section-bg-overlay {background: {{ shortcode.options.bgOverlay }} }
         #{{:: shortcode.$id }} .ux-shape-divider--top svg {height: {{ shortcode.options.dividerTopHeight }}; width: calc({{ shortcode.options.dividerTopWidth }}% + 2px); }
-        #{{:: shortcode.$id }} .ux-shape-divider--top .ux-shape-fill {fill: {{ shortcode.options.dividerTopFill }}; }
+        #{{:: shortcode.$id }} .ux-shape-divider--top .ux-shape-fill {fill: {{ shortcode.options.dividerTopFill | silverSvgFill : shortcode.$id + '-top' }}; }
         #{{:: shortcode.$id }} .ux-shape-divider--bottom svg {height: {{ shortcode.options.dividerHeight}}; width: calc({{ shortcode.options.dividerWidth }}% + 2px); }
-        #{{:: shortcode.$id }} .ux-shape-divider--bottom .ux-shape-fill {fill: {{ shortcode.options.dividerFill }}; }
+        #{{:: shortcode.$id }} .ux-shape-divider--bottom .ux-shape-fill {fill: {{ shortcode.options.dividerFill | silverSvgFill : shortcode.$id + '-bottom' }}; }
         {{ shortcode.options | silverBoxShadow : shortcode.$id }}
      </style>
 </section>

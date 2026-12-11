@@ -237,7 +237,7 @@ function silver_card_attrs_settings() {
 
 	$settings['style'] = in_array( $settings['style'], SILVER_CARD_ATTRS_STYLES, true ) ? $settings['style'] : 'pill';
 	foreach ( array( 'bg', 'color', 'border' ) as $key ) {
-		$settings[ $key ] = silver_card_attrs_sanitize_color( $settings[ $key ] );
+		$settings[ $key ] = silver_card_attrs_sanitize_color( $settings[ $key ], 'bg' === $key );
 	}
 
 	/**
@@ -265,7 +265,7 @@ function silver_card_attrs_override_from_atts( $atts ) {
 		'show'   => '' === $show ? null : in_array( $show, array( 'true', '1', 'yes' ), true ),
 		'style'  => isset( $atts['attrs_style'] ) && in_array( $atts['attrs_style'], SILVER_CARD_ATTRS_STYLES, true ) ? $atts['attrs_style'] : null,
 		'max'    => $max > 0 ? $max : null,
-		'bg'     => isset( $atts['attrs_bg'] ) ? silver_card_attrs_sanitize_color( $atts['attrs_bg'] ) : null,
+		'bg'     => isset( $atts['attrs_bg'] ) ? silver_card_attrs_sanitize_color( $atts['attrs_bg'], true ) : null,
 		'color'  => isset( $atts['attrs_color'] ) ? silver_card_attrs_sanitize_color( $atts['attrs_color'] ) : null,
 		'border' => isset( $atts['attrs_border'] ) ? silver_card_attrs_sanitize_color( $atts['attrs_border'] ) : null,
 	);
@@ -277,10 +277,14 @@ function silver_card_attrs_override_from_atts( $atts ) {
  * @param mixed $color Value.
  * @return string The colour, or '' when it is empty or not a colour.
  */
-function silver_card_attrs_sanitize_color( $color ) {
+function silver_card_attrs_sanitize_color( $color, $gradient = false ) {
 	$color = trim( (string) $color );
 	if ( '' === $color ) {
 		return '';
+	}
+	// Background: a gradient too (the CSS uses the background shorthand).
+	if ( $gradient && function_exists( 'silver_css_is_gradient' ) && silver_css_is_gradient( $color ) ) {
+		return $color;
 	}
 	if ( preg_match( '/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $color )
 		|| preg_match( '/^(rgba?|hsla?)\(\s*[0-9.,%\s\/]+\)$/i', $color )

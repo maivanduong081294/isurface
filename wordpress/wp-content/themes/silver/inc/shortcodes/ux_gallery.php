@@ -9,7 +9,6 @@ function ux_gallery($atts) {
       'ids' => '', // Gallery IDS
       'lightbox' => true,
       'lightbox_image_size' => 'large',
-      'thumbnails' => true,
       'orderby' => 'post__in',
       'order' => '',
 
@@ -28,7 +27,6 @@ function ux_gallery($atts) {
       'slider_bullets' => 'false',
       'slider_nav_position' => '',
       'slider_nav_color' => '',
-      'slider_arrows' => 'true',
       'auto_slide' => 'false',
       'infinitive' => 'true',
       'thumb_role' => '',
@@ -46,7 +44,6 @@ function ux_gallery($atts) {
       'text_align' => 'left',
       'text_size' => '',
       'image_size' => 'medium',
-      'image_mask' => '',
       'image_width' => '',
       'image_height' => '',
       'image_radius' => '',
@@ -208,7 +205,7 @@ function ux_gallery($atts) {
                 <?php echo $image_output; ?>
                 <?php if($image_overlay){ ?>
                   <div class="overlay fill"
-                      style="background-color: <?php echo esc_attr( $image_overlay ); ?>">
+                      style="<?php echo esc_attr( silver_overlay_style( $image_overlay ) ); ?>">
                   </div>
                 <?php } ?>
                 <?php if($style == 'shade'){ ?>

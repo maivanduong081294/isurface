@@ -127,7 +127,7 @@ function button_shortcode($atts, $content = null)
 		array(
 			'unit'      => 'px',
 			'attribute' => 'border-radius',
-			'value'     => intval($radius),
+			'value'     => is_numeric($radius) ? intval($radius) : '', // Khung: 4 corners print in silver_frame_tag().
 		),
 		array(
 			'unit'      => 'px',

@@ -61,6 +61,9 @@ function ux_section( $atts, $content = null ) {
 		'divider_fill'           => '',
 		'divider_flip'           => 'false',
 		'divider_to_front'       => 'false',
+		// Background image hover (Hiệu ứng > Hover / Hover Alt).
+		'hover'            => '',
+		'hover_alt'        => '',
 		// Border Control.
 		'border'           => '',
 		'border_hover'     => '',
@@ -132,6 +135,13 @@ function ux_section( $atts, $content = null ) {
 
 	if ( $border_hover ) {
 		$classes[] = 'has-hover';
+	}
+
+	// Background image hover: .bg-zoom:hover .bg... (like the Banner).
+	foreach ( array( $hover, $hover_alt ) as $bg_hover ) {
+		if ( $bg_hover && preg_match( '/^[a-z-]+$/', $bg_hover ) ) {
+			$classes[] = 'bg-' . $bg_hover;
+		}
 	}
 
 	if ( $scroll_for_more ) {

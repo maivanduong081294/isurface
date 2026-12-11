@@ -29,7 +29,7 @@
 .ux-mega-menu-trigger {
   align-items: center;
   /* --ux-mega-trigger-bg / -color: element options "Button background / text color". */
-  background-color: var(--ux-mega-trigger-bg, rgba(var(--fs-color-primary-rgb, 68, 106, 179), 0.1));
+  background: var(--ux-mega-trigger-bg, rgba(var(--fs-color-primary-rgb, 68, 106, 179), 0.1));
   border: 0;
   border-radius: 99px;
   color: var(--ux-mega-trigger-color, var(--ux-mega-accent));

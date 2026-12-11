@@ -12,7 +12,6 @@ function ux_product_flip($atts, $content = null, $tag = '' ) {
     'slider_nav_style' => 'normal',
     'slider_nav_position' => 'outside',
     'slider_bullets' => 'true',
-    'slider_arrows' => 'true',
     'auto_slide' => 'false',
     'infinitive' => 'true',
 

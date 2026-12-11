@@ -51,7 +51,7 @@ function search_shortcode($atts) {
 	if ( 'true' === $atts['grow'] ) $classes[] = 'ux-search-grow';
 
 	$styles = array();
-	if ( '' !== $atts['radius'] && is_numeric( $atts['radius'] ) ) $styles[] = '--ux-search-radius:' . floatval( $atts['radius'] ) . 'px';
+	if ( '' !== silver_css_radius( $atts['radius'] ) ) $styles[] = '--ux-search-radius:' . silver_css_radius( $atts['radius'] );
 	if ( $atts['bg_color'] ) $styles[] = '--ux-search-bg:' . $atts['bg_color'];
 	if ( $atts['border_color'] ) $styles[] = '--ux-search-border:' . $atts['border_color'];
 

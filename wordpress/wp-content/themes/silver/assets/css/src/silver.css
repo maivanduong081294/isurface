@@ -11603,7 +11603,7 @@ ul.product-card-attrs {
   justify-content: flex-end;
 }
 .product-card-attrs > .product-card-attr {
-  background-color: var(--card-attrs-bg, var(--_attrs-bg));
+  background: var(--card-attrs-bg, var(--_attrs-bg));
   border: 1px solid var(--card-attrs-border, var(--_attrs-border));
   border-radius: 999px;
   color: var(--card-attrs-color, var(--_attrs-color));
@@ -12035,7 +12035,7 @@ ul.product-card-attrs--plain {
   border-top-right-radius: var(--ux-search-radius) !important;
 }
 .ux-search-box[style*="--ux-search-bg"] .search-field {
-  background-color: var(--ux-search-bg);
+  background: var(--ux-search-bg);
 }
 .ux-search-box[style*="--ux-search-border"] .search-field {
   border-color: var(--ux-search-border);

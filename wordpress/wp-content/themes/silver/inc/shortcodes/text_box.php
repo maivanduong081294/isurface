@@ -43,7 +43,6 @@ function silver_text_box( $atts, $content = null ){
     'border' => '',
     'border_color' => '',
     'border_style' => '',
-    'border_pos' => '',
     // Depth
     'depth' => '',
     'depth_hover' => '',

@@ -44,7 +44,7 @@ function silver_testimonial($atts, $content = null) {
   // Border (Border group): drawn by .is-border inside the box.
   if ( $border ) $classes[] = 'relative';
   if ( $border && $border_hover ) $classes[] = 'has-hover';
-  $box_style = $border && '' !== (string) $border_radius ? 'border-radius:' . intval( $border_radius ) . 'px' : '';
+  $box_style = $border ? implode( ';', silver_css_radius_declarations( $border_radius ) ) : '';
   if($image_width) $image_width = 'width: '.intval($image_width).'px';
 
 	$star_width = array(
@@ -118,7 +118,7 @@ function silver_testimonial($atts, $content = null) {
         <div class="<?php echo esc_attr( $classes_img ); ?> testimonial-avatar-initials" style="<?php if ( $image_width ) echo esc_attr( $image_width ); ?>">
           <span class="testimonial-initials" aria-hidden="true"<?php
             $initials_style = array_filter( array(
-              $initials_bg ? 'background-color:' . $initials_bg : '',
+              $initials_bg ? ( silver_css_is_gradient( $initials_bg ) ? 'background-image:' . trim( $initials_bg ) : 'background-color:' . $initials_bg ) : '',
               $initials_color ? 'color:' . $initials_color : '',
             ) );
             if ( $initials_style ) echo ' style="' . esc_attr( implode( ';', $initials_style ) ) . '"';

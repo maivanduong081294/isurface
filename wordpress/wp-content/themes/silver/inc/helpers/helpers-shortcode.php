@@ -33,6 +33,8 @@ function silver_overlay_style( $color ) {
   $color = trim( (string) $color );
   if ( $color === '' || $color === '1' || $color === 'true' ) return '';
 
+  // A gradient goes to background-image (silver_css_is_gradient()).
+  if ( function_exists( 'silver_css_is_gradient' ) && silver_css_is_gradient( $color ) ) return 'background-image:' . $color . ';';
   return 'background-color:' . $color . ';';
 }
 
@@ -40,9 +42,13 @@ function silver_overlay_style( $color ) {
 function silver_shortcode_order( $output, $tag, $atts ) {
   if ( ! is_array( $atts ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) return $output;
   $values = array();
-  foreach ( array( 'order', 'order__sm', 'order__md', 'order__ml', 'order__lg' ) as $key ) {
+  // Lists whose "order" is the query order (ASC / DESC) save the flex order
+  // as "flex_order" (inc/builder/option-normalize.php).
+  $name = isset( $atts['flex_order'] ) || isset( $atts['flex_order__md'] ) || isset( $atts['flex_order__ml'] ) || isset( $atts['flex_order__lg'] ) ? 'flex_order' : 'order';
+  foreach ( array( '', '__sm', '__md', '__ml', '__lg' ) as $suffix ) {
+    $key = $name . $suffix;
     if ( isset( $atts[$key] ) && preg_match( '/^[+-]?\d+$/D', trim( (string) $atts[$key] ) ) ) {
-      $values[$key] = (string) intval( $atts[$key] );
+      $values[ 'order' . $suffix ] = (string) intval( $atts[$key] );
     }
   }
   if ( ! $values ) return $output;
@@ -797,6 +803,12 @@ function get_shortcode_inline_css($args){
         // A gradient of a color option: background-image (see silver_css_is_gradient()).
         if ( $value['attribute'] === 'background-color' && function_exists( 'silver_css_is_gradient' ) && silver_css_is_gradient( $value['value'] ) ) {
           $style .= 'background-image:' . trim( $value['value'] ) . ';';
+          continue;
+        }
+        // Radius fields: 1 to 4 corners (silver_css_radius_corners()).
+        if ( $value['attribute'] === 'border-radius' && function_exists( 'silver_css_radius_declarations' ) ) {
+          $corners = silver_css_radius_declarations( $value['value'], $unit !== null ? $unit : 'px' );
+          if ( $corners ) $style .= implode( ';', $corners ) . ';';
           continue;
         }
         // A typed value with its own unit (300px, 20rem, calc(...)) is kept;
@@ -1564,6 +1576,11 @@ function silver_builder_box_shadow_value( $level, $atts = array(), $prefix = 'sh
     '4'    => '0 14px 28px rgba(0,0,0,.25), 0 10px 10px rgba(0,0,0,.1)',
     '5'    => '0 30px 40px 0 rgba(0,0,0,.2)',
     'none' => 'none',
+    // Theme shadows (silver-modern.css, silver-vivid.css): their values when off.
+    'sm'   => 'var(--sv-shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.05))',
+    'md'   => 'var(--sv-shadow, 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04))',
+    'lg'   => 'var(--sv-shadow-lg, 0 12px 32px -8px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.04))',
+    'glow' => 'var(--sv-shadow, 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04)), var(--sv-glow, 0 0 #0000)',
   );
   $level = (string) $level;
   if ( isset( $levels[ $level ] ) ) return $levels[ $level ];
@@ -1659,6 +1676,14 @@ function silver_builder_box_shadow_tags() {
     'ux_menu'        => array( '', '', null ),
     'ux_wp_menu'     => array( '', '', null ),
     'ux_hotspot'     => array( 'a', '', null ),
+    // Added by inc/builder/option-normalize.php.
+    // Each banner, like the old Depth option (row-box-shadow-N).
+    'ux_banner_grid' => array( '.col > .col-inner', '', '.col > .col-inner:hover' ),
+    'ux_slider'      => array( '', '', null ),
+    'title'          => array( '', '', null ),
+    'ux_text'        => array( '', '', null ),
+    'search'         => array( '', '', null ),
+    'ux_counter'     => array( '', '', null ),
   );
 }
 

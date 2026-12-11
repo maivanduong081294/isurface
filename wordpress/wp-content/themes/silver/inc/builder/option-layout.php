@@ -388,11 +388,39 @@ function silver_builder_option_layout( $data, $tag ) {
 		$count += 'group' === ( $option['type'] ?? '' ) ? count( (array) ( $option['options'] ?? array() ) ) : 1;
 	}
 	if ( ! $features && $count <= 5 ) {
+		// Options outside groups next to groups (Advanced): in a Nội dung group.
+		$loose = array_filter( $data['options'], static function ( $option ) {
+			return is_array( $option ) && 'group' !== ( $option['type'] ?? '' );
+		} );
+		if ( $loose && count( $loose ) < count( $data['options'] ) ) {
+			$data['options'] = array(
+				'silver_content_options' => array(
+					'type'    => 'group',
+					'heading' => silver_builder_option_sections()['content'],
+					'options' => $loose,
+				),
+			) + array_diff_key( $data['options'], $loose );
+		}
 		return $data;
 	}
 
+	// Same place in every element: the Box (Hộp) and Box Shadow groups after
+	// the other feature groups; Định vị and Biến đổi right before Advanced.
+	foreach ( array( 'silver_spacing_options', 'silver_frame_options', 'box_options', 'shadow_options' ) as $last ) {
+		if ( isset( $features[ $last ] ) ) {
+			$group = $features[ $last ];
+			unset( $features[ $last ] );
+			$features[ $last ] = $group;
+		}
+	}
+	$tail = array_intersect_key( $features, array_flip( array( 'silver_pos_options', 'silver_transform_options' ) ) );
+	$features = array_diff_key( $features, $tail );
+
 	$options = array();
 	foreach ( silver_builder_option_sections() as $section => $heading ) {
+		if ( 'advanced' === $section ) {
+			$options += $tail;
+		}
 		if ( 'font' === $section && $sections[ $section ] ) {
 			// One group per text part: Font chung, Font tiêu đề...
 			$options += silver_builder_font_groups( $tag, $sections[ $section ] );
@@ -411,11 +439,44 @@ function silver_builder_option_layout( $data, $tag ) {
 			}, ARRAY_FILTER_USE_BOTH );
 		}
 	}
-	$data['options'] = $options;
+	$data['options'] = silver_builder_option_tabs( $options + $tail );
 
 	return $data;
 }
 add_filter( 'ux_builder_shortcode_data', 'silver_builder_option_layout', 10, 2 );
+
+/**
+ * Tab of each group of the panel (assets/js/builder/custom/option-tabs.js):
+ * "content" (what the element shows and how it is laid out), "style" (how it
+ * looks) or "advanced" (effects, position, transform, Advanced).
+ *
+ * @param string $key Group key.
+ * @return string
+ */
+function silver_builder_option_tab( $key ) {
+	if ( in_array( $key, array( 'silver_effects_options', 'silver_pos_options', 'silver_transform_options', 'silver_advanced_options', 'advanced_options' ), true ) ) {
+		return 'advanced';
+	}
+	if ( 0 === strpos( $key, 'silver_font_' ) || in_array( $key, array( 'silver_style_options', 'silver_spacing_options', 'silver_frame_options', 'box_options', 'shadow_options' ), true ) ) {
+		return 'style';
+	}
+	return 'content';
+}
+
+/**
+ * Sets the tab ("silver_tab") of the top-level groups.
+ *
+ * @param array $options Options of the element.
+ * @return array
+ */
+function silver_builder_option_tabs( $options ) {
+	foreach ( $options as $key => $option ) {
+		if ( is_array( $option ) && 'group' === ( $option['type'] ?? '' ) ) {
+			$options[ $key ]['silver_tab'] = silver_builder_option_tab( (string) $key );
+		}
+	}
+	return $options;
+}
 
 /**
  * The Font section split by text part (silver_font_size_parts()): "Font
@@ -474,3 +535,18 @@ function silver_builder_font_groups( $tag, $options ) {
 	}
 	return $result;
 }
+
+/**
+ * Tabs of the element panel (Nội dung / Kiểu / Nâng cao) and empty sides of
+ * the Khoảng cách fields, in the editor.
+ */
+add_action( 'ux_builder_enqueue_scripts', function ( $context ) {
+	if ( 'editor' !== $context ) {
+		return;
+	}
+	foreach ( array( 'option-tabs', 'option-spacing' ) as $name ) {
+		$file = '/assets/js/builder/custom/' . $name . '.js';
+		wp_enqueue_script( 'silver-builder-' . $name, get_template_directory_uri() . $file,
+			array( 'ux-builder-core' ), filemtime( get_template_directory() . $file ), true );
+	}
+}, 20 );

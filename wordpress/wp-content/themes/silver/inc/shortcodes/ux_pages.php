@@ -27,7 +27,6 @@ function ux_pages($atts) {
       'slider_nav_position' => '',
       'slider_nav_color' => '',
       'slider_bullets' => 'false',
-      'slider_arrows' => 'true',
       'auto_slide' => 'false',
       'infinitive' => 'true',
       'thumb_role' => '',
@@ -45,7 +44,6 @@ function ux_pages($atts) {
       'text_align' => 'left',
       'text_size' => '',
       'image_size' => 'medium',
-      'image_mask' => '',
       'image_width' => '',
       'image_height' => '',
       'image_radius' => '',
@@ -160,6 +158,8 @@ function ux_pages($atts) {
       $repeater['depth'] = $depth;
       $repeater['depth_hover'] = $depth_hover;
 
+      // Box Shadow of each item (get_silver_repeater_start()).
+      $repeater['shadow_atts'] = (array) $atts;
       get_silver_repeater_start($repeater);
 
       foreach (  $childpages as $page ) {

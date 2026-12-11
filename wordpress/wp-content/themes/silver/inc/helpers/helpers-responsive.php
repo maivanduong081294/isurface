@@ -112,6 +112,163 @@ function silver_css_background_declarations($value, $has_gradient = false)
 	return array('background-color: ' . $value);
 }
 
+/**
+ * One corner of a radius: a number gets the unit, a typed length is kept,
+ * "-" (corner left empty: the theme value) and invalid values give ''.
+ *
+ * @param string $value Value.
+ * @param string $unit  Unit of a number.
+ * @return string
+ */
+function silver_css_radius_length($value, $unit = 'px')
+{
+	$value = trim((string) $value);
+	if ($value === '' || $value === '-') return '';
+	if (preg_match('/^(?:\d+(?:\.\d*)?|\.\d+)$/', $value)) return 0.0 === (float) $value ? '0' : $value . $unit;
+	if (preg_match('/^(?:\d+(?:\.\d*)?|\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|svh|dvh|ch|ex)$/i', $value) || preg_match('/^var\(--[\w-]+\)$/', $value)) return $value;
+	return '';
+}
+
+/**
+ * Corners of a radius field: 1 to 4 values in the order Trên trái, Trên
+ * phải, Dưới phải, Dưới trái (CSS border-radius shorthand), "-" = empty.
+ *
+ * @param string $value Value ("10", "10px - 0 -", "50%").
+ * @param string $unit  Unit of a number.
+ * @return array Corner (top-left...) => length, only the set corners.
+ */
+function silver_css_radius_corners($value, $unit = 'px')
+{
+	$value = trim((string) $value);
+	if ($value === '') return array();
+	$t     = preg_split('/\s+/', $value);
+	$count = count($t);
+	if ($count > 4) return array();
+	$t   = 1 === $count ? array($t[0], $t[0], $t[0], $t[0]) : (2 === $count ? array($t[0], $t[1], $t[0], $t[1]) : (3 === $count ? array($t[0], $t[1], $t[2], $t[1]) : $t));
+	$out = array();
+	foreach (array_combine(array('top-left', 'top-right', 'bottom-right', 'bottom-left'), $t) as $corner => $length) {
+		$length = silver_css_radius_length($length, $unit);
+		if ($length !== '') $out[$corner] = $length;
+	}
+	return $out;
+}
+
+/**
+ * Declarations of a radius field: one border-radius when the 4 corners are
+ * the same, else one per set corner (an empty corner keeps the theme value).
+ *
+ * @param string $value Value.
+ * @param string $unit  Unit of a number.
+ * @return string[]
+ */
+function silver_css_radius_declarations($value, $unit = 'px')
+{
+	$corners = silver_css_radius_corners($value, $unit);
+	if (count($corners) === 4 && count(array_unique($corners)) === 1) return array('border-radius: ' . reset($corners));
+	$out = array();
+	foreach ($corners as $corner => $length) $out[] = 'border-' . $corner . '-radius: ' . $length;
+	return $out;
+}
+
+/**
+ * A radius field as one border-radius value (a CSS variable): an empty
+ * corner is 0.
+ *
+ * @param string $value Value.
+ * @param string $unit  Unit of a number.
+ * @return string
+ */
+function silver_css_radius($value, $unit = 'px')
+{
+	$corners = silver_css_radius_corners($value, $unit);
+	if (! $corners) return '';
+	$out = array();
+	foreach (array('top-left', 'top-right', 'bottom-right', 'bottom-left') as $corner) $out[] = isset($corners[$corner]) ? $corners[$corner] : '0';
+	return count(array_unique($out)) === 1 ? $out[0] : implode(' ', $out);
+}
+
+/**
+ * Splits a CSS list at its top-level commas ("a, rgba(1,2,3,.5) 10%").
+ *
+ * @param string $list List.
+ * @return string[]
+ */
+function silver_css_split_commas($list)
+{
+	$parts = array();
+	$depth = 0;
+	$part  = '';
+	foreach (str_split((string) $list) as $char) {
+		if ('(' === $char) $depth++;
+		if (')' === $char) $depth--;
+		if (',' === $char && 0 === $depth) {
+			$parts[] = trim($part);
+			$part    = '';
+			continue;
+		}
+		$part .= $char;
+	}
+	if ('' !== trim($part)) $parts[] = trim($part);
+	return $parts;
+}
+
+/**
+ * A CSS gradient as an SVG gradient, for an SVG fill (Shape divider): fill
+ * can not hold a CSS gradient, it points at this one (fill: url(#id)).
+ * Linear and radial gradients; '' for others.
+ *
+ * @param string $value CSS gradient (silver_css_is_gradient()).
+ * @param string $id    ID of the SVG gradient.
+ * @return string <linearGradient> / <radialGradient>, '' when not possible.
+ */
+function silver_css_gradient_to_svg($value, $id)
+{
+	if (! silver_css_is_gradient($value) || ! preg_match('/^(?:repeating-)?(linear|radial)-gradient\((.*)\)$/is', trim($value), $found)) return '';
+	$type  = strtolower($found[1]);
+	$parts = silver_css_split_commas($found[2]);
+	$angle = 180;
+	if ($parts && 'linear' === $type) {
+		$first = strtolower(trim($parts[0]));
+		$sides = array('to top' => 0, 'to top right' => 45, 'to right top' => 45, 'to right' => 90, 'to bottom right' => 135, 'to right bottom' => 135, 'to bottom' => 180, 'to bottom left' => 225, 'to left bottom' => 225, 'to left' => 270, 'to top left' => 315, 'to left top' => 315);
+		if (preg_match('/^(-?[\d.]+)(deg|turn|rad|grad)$/', $first, $unit)) {
+			$angle = (float) $unit[1] * array('deg' => 1, 'turn' => 360, 'rad' => 180 / M_PI, 'grad' => 0.9)[$unit[2]];
+			array_shift($parts);
+		} elseif (isset($sides[preg_replace('/\s+/', ' ', $first)])) {
+			$angle = $sides[preg_replace('/\s+/', ' ', $first)];
+			array_shift($parts);
+		}
+	} elseif ($parts && preg_match('/^(circle|ellipse|closest|farthest|at\s)/i', trim($parts[0]))) {
+		array_shift($parts); // Shape / position of a radial gradient: centered.
+	}
+	$stops = array();
+	foreach ($parts as $part) {
+		if (! preg_match('/^(.+?)(?:\s+(-?[\d.]+)%)?(?:\s+-?[\d.]+%)?$/s', trim($part), $stop)) continue;
+		$stops[] = array('color' => trim($stop[1]), 'offset' => isset($stop[2]) && '' !== $stop[2] ? max(0, min(100, (float) $stop[2])) : null);
+	}
+	$count = count($stops);
+	if ($count < 2) return '';
+	// Offsets left out: first 0, last 100, the others spread between.
+	if (null === $stops[0]['offset']) $stops[0]['offset'] = 0;
+	if (null === $stops[$count - 1]['offset']) $stops[$count - 1]['offset'] = 100;
+	for ($i = 1; $i < $count - 1; $i++) {
+		if (null !== $stops[$i]['offset']) continue;
+		$next = $i + 1;
+		while (null === $stops[$next]['offset']) $next++;
+		$stops[$i]['offset'] = $stops[$i - 1]['offset'] + ($stops[$next]['offset'] - $stops[$i - 1]['offset']) / ($next - $i + 1);
+	}
+	$markup = '';
+	foreach ($stops as $stop) {
+		$markup .= '<stop offset="' . round($stop['offset'], 2) . '%" stop-color="' . esc_attr($stop['color']) . '"/>';
+	}
+	if ('radial' === $type) {
+		return '<radialGradient id="' . esc_attr($id) . '" cx="50%" cy="50%" r="50%">' . $markup . '</radialGradient>';
+	}
+	$rad = deg2rad($angle);
+	$dx  = sin($rad) * 50;
+	$dy  = -cos($rad) * 50;
+	return sprintf('<linearGradient id="%s" x1="%s%%" y1="%s%%" x2="%s%%" y2="%s%%">%s</linearGradient>', esc_attr($id), round(50 - $dx, 2), round(50 - $dy, 2), round(50 + $dx, 2), round(50 + $dy, 2), $markup);
+}
+
 function silver_responsive_style_tag($id, $atts, $rules)
 {
 	if (! $id || empty($atts)) return '';
@@ -147,6 +304,9 @@ function silver_responsive_style_tag($id, $atts, $rules)
 				$declarations = silver_responsive_split_declarations($rule['map'][$value]);
 			} elseif (isset($rule['callback'])) {
 				$declarations = silver_responsive_split_declarations(call_user_func($rule['callback'], $value));
+			} elseif (! empty($rule['property']) && 'border-radius' === trim($rule['property'])) {
+				// Radius fields: 1 to 4 corners (silver_css_radius_corners()).
+				$declarations = silver_css_radius_declarations($value, isset($rule['unit']) ? $rule['unit'] : 'px');
 			} elseif (! empty($rule['property'])) {
 				if (isset($rule['unit']) && is_numeric($value)) $value = floatval($value) . $rule['unit'];
 				foreach (array_map('trim', explode(',', $rule['property'])) as $property) {
@@ -429,8 +589,7 @@ function silver_responsive_box_rules($scope = '', $self = false)
 				'only_overrides' => true,
 				'default'        => '0',
 				'callback'       => function ($value) {
-					$css = silver_builder_css_value($value, '%');
-					return $css !== '' ? 'border-radius: ' . $css : '';
+					return implode('; ', silver_css_radius_declarations($value, '%'));
 				},
 			),
 			'text_pos'     => array(

@@ -96,11 +96,12 @@ function featured_box($atts, $content = null)
 	if ($img_width) $img_styles[] = $img_width;
 	if ($icon_bg) {
 		$classes_img[] = 'has-icon-box-bg';
-		$img_styles[]  = 'background-color: ' . $icon_bg;
+		$img_styles[]  = silver_css_is_gradient( $icon_bg ) ? 'background-image: ' . trim( $icon_bg ) : 'background-color: ' . $icon_bg;
 	}
-	if ('' !== (string) $icon_radius && intval($icon_radius) > 0) {
+	$icon_corners = silver_css_radius_declarations($icon_radius);
+	if ($icon_corners && '0' !== silver_css_radius($icon_radius)) {
 		$classes_img[] = 'has-icon-radius';
-		$img_styles[]  = 'border-radius: ' . intval($icon_radius) . 'px';
+		$img_styles    = array_merge($img_styles, $icon_corners);
 	}
 	if ($icon_padding_value) $img_styles[] = 'padding: ' . $icon_padding_value . 'px';
 	$icon_ratios = array(

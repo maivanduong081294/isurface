@@ -110,6 +110,8 @@ function ux_instagram_feed( $atts, $content = null ) {
 				$repeater['attrs'] = 'data-silver-instagram="' . esc_attr( "$hash:$encoded_value" ) . '"';
 			}
 
+			// Box Shadow of each item (get_silver_repeater_start()).
+			$repeater['shadow_atts'] = (array) $atts;
 			// Filters for custom classes.
 			get_silver_repeater_start( $repeater );
 

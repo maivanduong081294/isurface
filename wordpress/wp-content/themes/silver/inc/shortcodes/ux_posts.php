@@ -313,7 +313,6 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
     'slider_nav_position' => '',
     'slider_nav_color'    => '',
     'slider_bullets'      => 'false',
-    'slider_arrows'       => 'true',
     'auto_slide'          => 'false',
     'infinitive'          => 'true',
 

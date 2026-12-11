@@ -19,7 +19,17 @@ class DoShortcode {
 
 	define( 'UX_BUILDER_AJAX_REQUEST', true );
 
-    $shortcode = wp_parse_args( $_POST['ux_builder_shortcode'], array(
+    // One JSON field (content.js): a big element (lists, many options) as
+    // form fields passes max_input_vars (1000) and loses its last fields.
+    $posted = array();
+    if ( isset( $_POST['ux_builder_shortcode_json'] ) && is_string( $_POST['ux_builder_shortcode_json'] ) ) {
+      $decoded = json_decode( wp_unslash( $_POST['ux_builder_shortcode_json'] ), true );
+      $posted  = is_array( $decoded ) ? $decoded : array();
+    } elseif ( isset( $_POST['ux_builder_shortcode'] ) && is_array( $_POST['ux_builder_shortcode'] ) ) {
+      $posted = $_POST['ux_builder_shortcode'];
+    }
+
+    $shortcode = wp_parse_args( $posted, array(
       'tag' => '', '$id' => '', 'options' => array()
     ) );
 

@@ -35,7 +35,6 @@ function ux_product_categories($atts, $content = null, $tag = '' ) {
       'slider_nav_color' => '',
       'slider_nav_position' => '',
       'slider_bullets' => 'false',
-      'slider_arrows' => 'true',
       'auto_slide' => 'false',
       'infinitive' => 'true',
       'thumb_role' => '',
@@ -54,7 +53,6 @@ function ux_product_categories($atts, $content = null, $tag = '' ) {
       'text_size' => '',
 
       'image_size' => '',
-      'image_mask' => '',
       'image_width' => '',
       'image_hover' => '',
       'image_hover_alt' => '',

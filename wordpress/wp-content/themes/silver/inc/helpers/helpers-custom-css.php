@@ -99,6 +99,63 @@ function silver_custom_css_element_end( $html, $start, $name, $open_end ) {
 }
 
 /**
+ * Root element of a shortcode output when the output is one element (leading
+ * and trailing style / script tags, comments and whitespace left out).
+ *
+ * @param string $output Shortcode output.
+ * @return array|null array( offset of the opening tag, tag name, opening tag ).
+ */
+function silver_shortcode_single_root( $output ) {
+	$skip   = '/\G(?:\s+|<!--.*?-->|<(style|script)\b[^>]*>.*?<\/\1>)*/is';
+	$offset = preg_match( $skip, $output, $lead ) ? strlen( $lead[0] ) : 0;
+	if ( ! preg_match( '/\G<([a-z][a-z0-9-]*)\b[^>]*>/i', $output, $open, PREG_OFFSET_CAPTURE, $offset ) ) {
+		return null;
+	}
+	$open_end = $open[0][1] + strlen( $open[0][0] );
+	$end      = silver_custom_css_element_end( $output, $open[0][1], $open[1][0], $open_end );
+	if ( $end < 0 || '' !== preg_replace( $skip, '', substr( $output, $end ) ) ) {
+		return null;
+	}
+	return array( $open[0][1], $open[1][0], $open[0][0] );
+}
+
+/**
+ * Visibility of the elements of silver_builder_generic_visibility_tags()
+ * (their shortcode has no visibility of its own): the classes on the root
+ * element, else on a wrapper with display:contents (the classes only hide).
+ *
+ * @param string       $output Shortcode output.
+ * @param string       $tag    Shortcode tag.
+ * @param array|string $attr   Shortcode attributes.
+ * @return string
+ */
+function silver_builder_generic_visibility_tag( $output, $tag, $attr ) {
+	if ( ! is_array( $attr ) || empty( $attr['visibility'] ) || ! is_string( $output ) || '' === trim( $output )
+		|| ! function_exists( 'silver_builder_generic_visibility_tags' )
+		|| ! in_array( preg_replace( '/_inner(?:_\d+)?$/', '', $tag ), silver_builder_generic_visibility_tags(), true ) ) {
+		return $output;
+	}
+	$classes = implode( ' ', array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( (string) $attr['visibility'] ) ) ) );
+	if ( '' === $classes ) {
+		return $output;
+	}
+	$root = silver_shortcode_single_root( $output );
+	if ( ! $root ) {
+		return '<div class="silver-visibility-wrap ' . esc_attr( $classes ) . '" style="display:contents">' . $output . '</div>';
+	}
+	$open = $root[2];
+	if ( preg_match( '/\sclass=(["\'])(.*?)\1/is', $open, $class, PREG_OFFSET_CAPTURE ) ) {
+		$value = trim( $class[2][0] . ' ' . $classes );
+		$open  = substr_replace( $open, esc_attr( $value ), $class[2][1], strlen( $class[2][0] ) );
+	} else {
+		$open = substr_replace( $open, ' class="' . esc_attr( $classes ) . '"', 1 + strlen( $root[1] ), 0 );
+	}
+	return substr_replace( $output, $open, $root[0], strlen( $root[2] ) );
+}
+// Before Custom CSS (11), which reuses the root.
+add_filter( 'do_shortcode_tag', 'silver_builder_generic_visibility_tag', 9, 3 );
+
+/**
  * Prints the Custom CSS of an element after its output: on the root element
  * (its ID, else a new one) when the output is one element, else on a wrapper
  * with display:contents (layout unchanged, "selector .child" still works).
@@ -122,24 +179,16 @@ function silver_custom_css_tag( $output, $tag, $attr ) {
 		return $output;
 	}
 
-	// Leading style / script tags, comments and whitespace are not the element.
-	$skip   = '/\G(?:\s+|<!--.*?-->|<(style|script)\b[^>]*>.*?<\/\1>)*/is';
-	$offset = preg_match( $skip, $output, $lead ) ? strlen( $lead[0] ) : 0;
-	$id     = '';
-	if ( preg_match( '/\G<([a-z][a-z0-9-]*)\b[^>]*>/i', $output, $open, PREG_OFFSET_CAPTURE, $offset ) ) {
-		$open_end = $open[0][1] + strlen( $open[0][0] );
-		$end      = silver_custom_css_element_end( $output, $open[0][1], $open[1][0], $open_end );
-		$rest     = $end < 0 ? 'x' : preg_replace( $skip, '', substr( $output, $end ) );
-		if ( '' === $rest ) {
-			if ( preg_match( '/\sid=(["\'])([^"\']+)\1/i', $open[0][0], $found ) ) {
-				$id = $found[2];
-			} else {
-				$id     = 'silver-css-' . wp_rand();
-				$output = substr_replace( $output, ' id="' . esc_attr( $id ) . '"', $open[0][1] + 1 + strlen( $open[1][0] ), 0 );
-			}
+	$root = silver_shortcode_single_root( $output );
+	$id   = '';
+	if ( $root ) {
+		if ( preg_match( '/\sid=(["\'])([^"\']+)\1/i', $root[2], $found ) ) {
+			$id = $found[2];
+		} else {
+			$id     = 'silver-css-' . wp_rand();
+			$output = substr_replace( $output, ' id="' . esc_attr( $id ) . '"', $root[0] + 1 + strlen( $root[1] ), 0 );
 		}
-	}
-	if ( '' === $id ) {
+	} else {
 		$id     = 'silver-css-' . wp_rand();
 		$output = '<div id="' . esc_attr( $id ) . '" class="silver-css-wrap" style="display:contents">' . $output . '</div>';
 	}

@@ -34,7 +34,6 @@ function ux_products($atts, $content = null, $tag = '' ) {
 		'slider_nav_position' => '',
 		'slider_nav_color' => '',
 		'slider_bullets' => 'false',
-	 	'slider_arrows' => 'true',
 		'auto_slide' => '',
 		'infinitive' => 'true',
 		'thumb_role' => '',
@@ -332,7 +331,7 @@ function ux_products($atts, $content = null, $tag = '' ) {
 											echo woocommerce_get_product_thumbnail($image_size);
 										?>
 									</a>
-									<?php if($image_overlay){ ?><div class="overlay fill" style="background-color: <?php echo esc_attr($image_overlay);?>"></div><?php } ?>
+									<?php if($image_overlay){ ?><div class="overlay fill" style="<?php echo esc_attr( silver_overlay_style( $image_overlay ) ); ?>"></div><?php } ?>
 									 <?php if($style == 'shade'){ ?><div class="shade"></div><?php } ?>
 								</div>
 								<?php

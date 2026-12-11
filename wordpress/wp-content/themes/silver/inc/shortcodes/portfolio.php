@@ -37,7 +37,6 @@ function silver_portfolio_shortcode($atts, $content = null, $tag = '' ) {
         'slider_nav_position' => '',
         'slider_nav_color' => '',
         'slider_bullets' => 'false',
-        'slider_arrows' => 'true',
         'auto_slide' => 'false',
         'infinitive' => 'true',
         'thumb_role' => '',
@@ -55,7 +54,6 @@ function silver_portfolio_shortcode($atts, $content = null, $tag = '' ) {
         'text_align' => 'center',
         'text_size' => '',
         'image_size' => 'medium',
-        'image_mask' => '',
         'image_width' => '',
         'image_radius' => '',
         'image_height' => '100%',
@@ -221,6 +219,8 @@ if ( isset( $atts['ids'] ) ) {
 $wp_query = new WP_Query( $args );
 
 // Get repeater structure
+// Box Shadow of each item (get_silver_repeater_start()).
+$repeater['shadow_atts'] = (array) $atts;
 get_silver_repeater_start($repeater);
 
  ?>
