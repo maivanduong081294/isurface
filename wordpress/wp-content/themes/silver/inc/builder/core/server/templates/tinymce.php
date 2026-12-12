@@ -72,6 +72,25 @@ if ( isset( $_GET['post'] ) ) {
     }
     #wp-uxbuilder-editor-container {
       flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    /* Visual tab: the editor fills the height; code tab: the textarea. */
+    #wp-uxbuilder-editor-container > .mce-tinymce {
+      flex: 1;
+    }
+    #wp-uxbuilder-editor-container > textarea.wp-editor-area {
+      flex: 1;
+      height: auto !important;
+      min-height: 0;
+      resize: none;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    #wp-uxbuilder-editor-tools .wp-editor-tabs {
+      float: right;
     }
     #wp-uxbuilder-editor-container .mce-panel,
     #wp-uxbuilder-editor-container .mce-stack-layout {
@@ -113,16 +132,30 @@ if ( isset( $_GET['post'] ) ) {
       user-select: none;
       margin-bottom: 10px;
     }
+    /* OK, Cancel, Thêm tệp and the other media buttons: icon and label
+       centered on one line. */
     .wp-editor-tools .wp-media-buttons .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding-left: 7px;
       padding-right: 10px;
+      vertical-align: top;
     }
-    .wp-editor-tools .wp-media-buttons .dashicons {
+    .wp-editor-tools .wp-media-buttons .dashicons,
+    .wp-editor-tools .wp-media-buttons .wp-media-buttons-icon {
       display: inline-block;
-      margin-top: 10px;
-      margin-right: 5px;
+      margin: 0;
       width: 18px;
       height: 18px;
       font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .wp-editor-tools .wp-media-buttons .wp-media-buttons-icon:before {
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: top;
     }
     .wp-editor-tools .wp-media-buttons .separator {
       display: inline-block;
@@ -134,7 +167,8 @@ if ( isset( $_GET['post'] ) ) {
   </style>
 </head>
 <body>
-  <?php wp_editor( '', 'uxbuilder', array( 'wpautop' => false, 'quicktags' => false ) ); ?>
+  <?php // Trực quan / Mã tabs, as the post edit screen (the code tab is synced by onTextAreaChange below). ?>
+  <?php wp_editor( '', 'uxbuilder', array( 'wpautop' => false, 'quicktags' => true ) ); ?>
   <?php do_action( 'admin_footer', '' ); ?>
   <?php do_action( "admin_print_footer_scripts-{$hook_suffix}" ); ?>
   <?php do_action( 'admin_print_footer_scripts' ); ?>

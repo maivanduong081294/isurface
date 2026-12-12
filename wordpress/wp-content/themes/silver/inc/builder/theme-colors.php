@@ -64,7 +64,10 @@ function silver_ux_builder_theme_colors_enqueue( $context ) {
 		'success'   => get_theme_mod( 'color_success', Silver_Default::COLOR_SUCCESS ),
 	);
 
-	$css = '';
+	// Default border color of the theme (swatch "Border" of the border color
+	// options, shortcodes/helpers/colors-border.php), as silver.css /
+	// silver-modern.css define it.
+	$css = '--sv-control-border:' . ( get_theme_mod( 'silver_modern_ui', 1 ) ? '#cbd5e1' : '#ddd' ) . ';';
 	foreach ( $colors as $name => $color ) {
 		$css .= '--fs-color-' . $name . ':' . esc_attr( $color ) . ';';
 

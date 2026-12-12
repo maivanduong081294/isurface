@@ -199,7 +199,20 @@ function silver_toc_shortcode( $atts, $content = null, $tag = 'ux_toc' ) {
 		// "closed" / "open": the list in a box that opens and closes (<details>),
 		// its title as the button.
 		'collapse'   => '',
+		// "card": the card of the posts (silver-modern.css, .post-toc): at the
+		// top, collapsible (open unless set), two columns from 850px.
+		'style'      => '',
+		// "true": a closed box only as wide as its title.
+		'compact'    => '',
 	), $atts, $tag );
+
+	if ( 'card' === $atts['style'] ) {
+		$atts['position'] = 'top';
+		if ( ! in_array( $atts['collapse'], array( 'closed', 'open' ), true ) ) {
+			$atts['collapse'] = 'open';
+		}
+		$atts['class'] = trim( 'post-toc ' . $atts['class'] );
+	}
 
 	if ( 'hidden' === $atts['visibility'] ) {
 		return '';
@@ -268,6 +281,9 @@ function silver_toc_shortcode( $atts, $content = null, $tag = 'ux_toc' ) {
 	$collapse = in_array( $atts['collapse'], array( 'closed', 'open' ), true ) ? $atts['collapse'] : '';
 	if ( $collapse ) {
 		$toc[] = 'ux-toc--collapsible';
+		if ( 'true' === $atts['compact'] ) {
+			$toc[] = 'ux-toc--compact';
+		}
 	}
 
 	$style = '';

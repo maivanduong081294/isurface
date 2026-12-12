@@ -979,3 +979,39 @@ function silver_builder_decorative_border( $data, $tag ) {
 	return $data;
 }
 add_filter( 'ux_builder_shortcode_data', 'silver_builder_decorative_border', 12, 2 );
+
+/**
+ * Every border color option of every element (border_color, item_border_color,
+ * line_color, item_divider_color, button_border_color_hover, ...): the theme
+ * swatches with the default border color of the theme
+ * (shortcodes/helpers/colors-border.php).
+ *
+ * @param array  $data Element data.
+ * @param string $tag  Shortcode tag.
+ * @return array
+ */
+function silver_builder_border_color_helpers( $data, $tag ) {
+	static $helpers = null;
+	if ( empty( $data['options'] ) || ! is_array( $data['options'] ) ) {
+		return $data;
+	}
+	if ( null === $helpers ) {
+		$helpers = require __DIR__ . '/shortcodes/helpers/colors-border.php';
+	}
+	$walk = static function ( array $options ) use ( &$walk, $helpers ) {
+		foreach ( $options as $name => $option ) {
+			if ( ! is_array( $option ) ) {
+				continue;
+			}
+			if ( ! empty( $option['options'] ) && is_array( $option['options'] ) && 'group' === ( $option['type'] ?? '' ) ) {
+				$options[ $name ]['options'] = $walk( $option['options'] );
+			} elseif ( 'colorpicker' === ( $option['type'] ?? '' ) && preg_match( '/(border|divider|(^|_)line).*color|_border$/', (string) $name ) ) {
+				$options[ $name ]['helpers'] = $helpers;
+			}
+		}
+		return $options;
+	};
+	$data['options'] = $walk( $data['options'] );
+	return $data;
+}
+add_filter( 'ux_builder_shortcode_data', 'silver_builder_border_color_helpers', 13, 2 );

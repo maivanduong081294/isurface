@@ -8,24 +8,79 @@
 
 $ux_posts_types = silver_ux_posts_post_types();
 
-// Field chọn term cho từng taxonomy (hiện theo taxonomy đang chọn).
+// Tax Query: up to silver_ux_posts_tax_count() conditions (tax_taxonomy,
+// tax_taxonomy_2...), like the Meta Query. A condition shows once the
+// previous one has a taxonomy; "Relation" once two have one. Each condition
+// has a term field per taxonomy (tax_terms_{taxonomy}{suffix}), shown for the
+// chosen taxonomy.
 $ux_posts_tax_options = array('' => __('None', 'silver'));
-$ux_posts_term_fields = array();
 foreach (silver_ux_posts_taxonomies() as $ux_posts_tax) {
 	$ux_posts_tax_options[$ux_posts_tax->name] = $ux_posts_tax->labels->name . ' (' . $ux_posts_tax->name . ')';
+}
+$ux_posts_tax_fields = array();
+for ($ux_posts_i = 1; $ux_posts_i <= silver_ux_posts_tax_count(); $ux_posts_i++) {
+	$ux_posts_sfx   = silver_ux_posts_meta_suffix($ux_posts_i);
+	$ux_posts_num   = $ux_posts_i > 1 ? ' ' . $ux_posts_i : '';
+	$ux_posts_key   = 'tax_taxonomy' . $ux_posts_sfx;
+	$ux_posts_terms = $ux_posts_key . ' && tax_operator' . $ux_posts_sfx . ' !== "EXISTS" && tax_operator' . $ux_posts_sfx . ' !== "NOT EXISTS"';
 
-	$ux_posts_term_fields['tax_terms_' . $ux_posts_tax->name] = array(
-		'type'       => 'select',
-		'heading'    => $ux_posts_tax->labels->name,
-		'full_width' => true,
-		'conditions' => 'tax_taxonomy === "' . $ux_posts_tax->name . '" && tax_operator !== "EXISTS" && tax_operator !== "NOT EXISTS"',
-		'config'     => array(
-			'multiple'    => true,
-			'placeholder' => __('Select...', 'silver'),
-			'termSelect'  => array(
-				'taxonomies' => $ux_posts_tax->name,
+	if (2 === $ux_posts_i) {
+		$ux_posts_tax_fields['tax_relation'] = array(
+			'type'        => 'radio-buttons',
+			'heading'     => __('Relation', 'silver'),
+			'description' => __('AND: bài phải khớp mọi điều kiện. OR: khớp một điều kiện là đủ.', 'silver'),
+			'default'     => 'AND',
+			'conditions'  => 'tax_taxonomy && tax_taxonomy_2',
+			'options'     => array(
+				'AND' => array('title' => 'AND'),
+				'OR'  => array('title' => 'OR'),
 			),
+		);
+	}
+
+	$ux_posts_tax_fields[$ux_posts_key] = array(
+		'type'        => 'select',
+		'heading'     => __('Taxonomy', 'silver') . $ux_posts_num,
+		'description' => 1 === $ux_posts_i ? __('Chọn taxonomy để thêm điều kiện tiếp theo.', 'silver') : '',
+		'default'     => '',
+		'options'     => $ux_posts_tax_options,
+	);
+	if ($ux_posts_i > 1) {
+		$ux_posts_tax_fields[$ux_posts_key]['conditions'] = 'tax_taxonomy' . silver_ux_posts_meta_suffix($ux_posts_i - 1);
+	}
+	$ux_posts_tax_fields['tax_operator' . $ux_posts_sfx] = array(
+		'type'       => 'select',
+		'heading'    => __('Operator', 'silver') . $ux_posts_num,
+		'default'    => 'IN',
+		'conditions' => $ux_posts_key,
+		'options'    => array(
+			'IN'         => 'IN',
+			'NOT IN'     => 'NOT IN',
+			'AND'        => 'AND',
+			'EXISTS'     => 'EXISTS',
+			'NOT EXISTS' => 'NOT EXISTS',
 		),
+	);
+	foreach (silver_ux_posts_taxonomies() as $ux_posts_tax) {
+		$ux_posts_tax_fields['tax_terms_' . $ux_posts_tax->name . $ux_posts_sfx] = array(
+			'type'       => 'select',
+			'heading'    => $ux_posts_tax->labels->name . $ux_posts_num,
+			'full_width' => true,
+			'conditions' => $ux_posts_key . ' === "' . $ux_posts_tax->name . '" && tax_operator' . $ux_posts_sfx . ' !== "EXISTS" && tax_operator' . $ux_posts_sfx . ' !== "NOT EXISTS"',
+			'config'     => array(
+				'multiple'    => true,
+				'placeholder' => __('Select...', 'silver'),
+				'termSelect'  => array(
+					'taxonomies' => $ux_posts_tax->name,
+				),
+			),
+		);
+	}
+	$ux_posts_tax_fields['tax_include_children' . $ux_posts_sfx] = array(
+		'type'       => 'checkbox',
+		'heading'    => __('Include children', 'silver') . $ux_posts_num,
+		'default'    => 'true',
+		'conditions' => $ux_posts_terms,
 	);
 }
 
@@ -299,38 +354,7 @@ add_ux_builder_shortcode('ux_posts', array(
 		'tax_query_options' => array(
 			'type'    => 'group',
 			'heading' => __('Tax Query', 'silver'),
-			'options' => array_merge(
-				array(
-					'tax_taxonomy' => array(
-						'type'    => 'select',
-						'heading' => __('Taxonomy', 'silver'),
-						'default' => '',
-						'options' => $ux_posts_tax_options,
-					),
-					'tax_operator' => array(
-						'type'       => 'select',
-						'heading'    => __('Operator', 'silver'),
-						'default'    => 'IN',
-						'conditions' => 'tax_taxonomy',
-						'options'    => array(
-							'IN'         => 'IN',
-							'NOT IN'     => 'NOT IN',
-							'AND'        => 'AND',
-							'EXISTS'     => 'EXISTS',
-							'NOT EXISTS' => 'NOT EXISTS',
-						),
-					),
-				),
-				$ux_posts_term_fields,
-				array(
-					'tax_include_children' => array(
-						'type'       => 'checkbox',
-						'heading'    => __('Include children', 'silver'),
-						'default'    => 'true',
-						'conditions' => 'tax_taxonomy && tax_operator !== "EXISTS" && tax_operator !== "NOT EXISTS"',
-					),
-				)
-			),
+			'options' => $ux_posts_tax_fields,
 		),
 
 		'meta_query_options' => array(
@@ -348,4 +372,4 @@ add_ux_builder_shortcode('ux_posts', array(
 	)),
 ));
 
-unset($ux_posts_layout, $ux_posts_relay, $ux_posts_style_groups, $ux_posts_types,$ux_posts_tax, $ux_posts_tax_options, $ux_posts_term_fields);
+unset($ux_posts_layout, $ux_posts_relay, $ux_posts_style_groups, $ux_posts_types,$ux_posts_tax, $ux_posts_tax_options, $ux_posts_tax_fields);

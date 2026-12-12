@@ -6369,6 +6369,84 @@ ul.ul-reset > li {
 .entry-content ul.product_list_widget li {
   margin-left: 0;
 }
+/* Content text: the Text element (.text) and page / post content
+   (.entry-content) the same way. Content lists (no class: lists of the
+   editor, or .wp-block-list) indent by their padding instead of the margin
+   of each item; table cells keep the text size; no space after the last block. */
+.text :is(td, th),
+.entry-content :is(td, th) {
+  font-size: inherit;
+}
+.text :is(ul, ol):not([class]),
+.text .wp-block-list,
+.entry-content :is(ul, ol):not([class]),
+.entry-content .wp-block-list {
+  padding-left: 1.5em;
+}
+.text :is(ul, ol):not([class]) > li,
+.text .wp-block-list > li,
+.entry-content :is(ul, ol):not([class]) > li,
+.entry-content .wp-block-list > li {
+  margin-left: 0;
+}
+.text :last-child,
+.entry-content > :last-child {
+  margin-bottom: 0;
+}
+/* Embeds pasted in the content (YouTube, Google Maps...: an iframe without a
+   class, at any depth: also inside the table of contents or Read more
+   wrappers): centered, 800px wide at most, 16:9 (the width / height
+   attributes of the embed code are dropped). Iframes with a class (plugins)
+   and the ones in a box with its own ratio (block editor embeds, video
+   boxes, lightbox) keep their own sizing. */
+:is(.text, .entry-content) iframe:not([class]):not(:is(.wp-block-embed, .video-fit, .post-item-embed-ratio, .mfp-iframe-scaler, .responsive-embed, .embed-responsive) iframe) {
+  aspect-ratio: 16 / 9;
+  background-color: #000;
+  border: 0;
+  border-radius: var(--sv-radius, 12px);
+  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.35);
+  display: block;
+  height: auto;
+  margin: 0 auto 1.3em;
+  max-width: 100%;
+  width: 800px;
+}
+/* In a paragraph: the paragraph gives the space under it. */
+:is(.text, .entry-content) p > iframe:not([class]):not(:is(.wp-block-embed, .video-fit, .post-item-embed-ratio, .mfp-iframe-scaler, .responsive-embed, .embed-responsive) iframe) {
+  margin-bottom: 0;
+}
+/* Google Maps: no black behind the tiles while they load. */
+:is(.text, .entry-content) iframe[src*="google.com/maps"]:not([class]) {
+  background-color: #e5e3df;
+}
+
+/* Images of the content with a caption box (figure of the block editor,
+   .wp-caption of the classic one), like the embeds above: centered, 800px
+   wide at most (the inline width of the classic editor is dropped), rounded;
+   the caption centered and muted under the image. Floated ones (alignleft /
+   alignright) keep their side and width. */
+:is(.text, .entry-content) :is(figure, .wp-caption):has(> img, > a > img):not(.alignleft, .alignright) {
+  margin: 0 auto 1.3em;
+  max-width: min(800px, 100%);
+  width: auto !important;
+}
+:is(.text, .entry-content) :is(figure, .wp-caption):has(> img, > a > img) img {
+  border-radius: var(--sv-radius, 12px);
+  display: block;
+  height: auto;
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 100%;
+}
+:is(.text, .entry-content) :is(figure, .wp-caption):has(> img, > a > img) :is(figcaption, .wp-caption-text) {
+  background: none;
+  color: var(--sv-text-muted, #777);
+  font-size: 0.875em;
+  font-style: normal;
+  line-height: 1.5;
+  padding: 0.6em 0 0;
+  text-align: center;
+}
 ul li.bullet-arrow,
 ul li.bullet-checkmark,
 ul li.bullet-cross,
@@ -9831,22 +9909,33 @@ li.recentcomments a {
 .updated:not(.published) {
   display: none;
 }
-@media (min-width: 1200px) {
-  .alignleft {
-    display: inline;
-    float: left;
-    margin-right: 1.5em;
-  }
+/* Floated from mobile like the other unprefixed classes; on a phone at most
+   half the width, so the text beside it keeps room. */
+.alignleft {
+  display: inline;
+  float: left;
+  margin-right: 1.5em;
+  max-width: 50%;
+}
+.alignright {
+  display: inline;
+  float: right;
+  margin-left: 1.5em;
+  max-width: 50%;
+}
+@media (min-width: 550px) {
+  .alignleft,
   .alignright {
-    display: inline;
-    float: right;
-    margin-left: 1.5em;
+    max-width: 100%;
   }
-  .aligncenter {
-    clear: both;
-    display: block;
-    margin: 0 auto;
-  }
+}
+/* Centered on every screen (only the floats of alignleft / alignright wait
+   for a wide screen). */
+.aligncenter {
+  clear: both;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
 }
 .wp-caption {
   margin-bottom: 2em;
@@ -10147,13 +10236,20 @@ ul.menu > li.has-child {
   color: #fff;
 }
 .accordion .toggle {
+  /* Centered in the heading whatever its lines or font size; translate
+     (not transform) so the turn of an open panel stays. */
+  align-items: center;
   border-radius: 999px;
+  display: flex;
   height: 1.5em;
+  justify-content: center;
   left: 0;
   margin-right: 5px;
+  opacity: 1;
   position: absolute;
-  top: 0.3em;
+  top: 50%;
   transform-origin: 50% 47%;
+  translate: 0 -50%;
   width: 2.3em;
 }
 .accordion .active .toggle {

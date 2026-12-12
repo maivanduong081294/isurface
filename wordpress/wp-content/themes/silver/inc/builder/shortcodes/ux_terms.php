@@ -56,6 +56,24 @@ add_ux_builder_shortcode('ux_terms', array(
 		'silver-masonry-js' => get_template_directory_uri() . '/assets/libs/packery.pkgd.min.js',
 	),
 	'options'   => array(
+		'template_options' => array(
+			'type'    => 'group',
+			'heading' => __('Template', 'silver'),
+			'options' => array(
+				'template' => array(
+					'type'        => 'select',
+					'heading'     => __('UX Block', 'silver'),
+					'description' => __('Block dùng làm template cho mỗi term. Dùng các element nhóm "Term Item" trong block (Term Title, Term Thumbnail, Term Count, Term Description, Term Meta). Để trống: dùng nhóm Display bên dưới.', 'silver'),
+					'full_width'  => true,
+					'config'      => array(
+						'placeholder' => __('Select...', 'silver'),
+						'postSelect'  => array(
+							'post_type' => array('blocks'),
+						),
+					),
+				),
+			),
+		),
 		'query_options' => array(
 			'type'    => 'group',
 			'heading' => __('Terms', 'silver'),
@@ -118,8 +136,9 @@ add_ux_builder_shortcode('ux_terms', array(
 		),
 
 		'display_options' => array(
-			'type'    => 'group',
-			'heading' => __('Display', 'silver'),
+			'type'       => 'group',
+			'heading'    => __('Display', 'silver'),
+			'conditions' => '!template',
 			'options' => array(
 				'style'            => array(
 					'type'        => 'radio-buttons',
@@ -176,7 +195,7 @@ add_ux_builder_shortcode('ux_terms', array(
 		'image_options' => array(
 			'type'       => 'group',
 			'heading'    => __('Image', 'silver'),
-			'conditions' => 'show_thumbnail === "yes"',
+			'conditions' => 'show_thumbnail === "yes" && !template',
 			'options'    => array(
 				'image_size'   => array(
 					'type'    => 'select',

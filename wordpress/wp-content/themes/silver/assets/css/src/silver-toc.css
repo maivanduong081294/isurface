@@ -472,6 +472,17 @@
 	margin-bottom: 20px;
 }
 
+/* compact="true": a closed box only as wide as its title (the card of the
+   posts too, .post-toc); open, as wide as before. */
+.ux-toc.ux-toc--compact:has(> .ux-toc__details:not([open])) {
+	max-width: 100%;
+	width: fit-content;
+}
+
+.ux-toc--compact .ux-toc__details:not([open]) > .ux-toc__summary {
+	border-radius: inherit;
+}
+
 @media (max-width: 849px) {
 	.ux-toc.ux-toc--collapsible {
 		max-width: none;

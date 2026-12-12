@@ -1,0 +1,36 @@
+<div id="{{:: shortcode.$id }}" class="silver-table-wrap {{ shortcode.options.visibility }}"
+    ng-style="{'margin': shortcode.options.margin, 'background': shortcode.options.background, 'border-width': shortcode.options.borderWidth > 0 ? shortcode.options.borderWidth + 'px' : '', 'border-style': shortcode.options.borderWidth > 0 ? (shortcode.options.borderStyle || 'solid') : '', 'border-color': shortcode.options.borderWidth > 0 ? shortcode.options.borderColor : '', 'border-radius': shortcode.options.radius ? shortcode.options.radius + 'px' : ''}">
+    <div class="silver-table {{ shortcode.options.class }}"
+        ng-style="{'min-width': shortcode.options.minWidth > 0 ? shortcode.options.minWidth + 'px' : '', 'table-layout': shortcode.options.tableLayout || ''}">
+        <content></content>
+    </div>
+    <style scope="scope">
+        #{{:: shortcode.$id }} {overflow-x: auto; margin-bottom: 1em;}
+        #{{:: shortcode.$id }} .silver-table {display: table; width: 100%; background: transparent; border-collapse: collapse;}
+        #{{:: shortcode.$id }} .silver-thead {display: table-header-group;}
+        #{{:: shortcode.$id }} .silver-tbody {display: table-row-group;}
+        #{{:: shortcode.$id }} .silver-tfoot {display: table-footer-group;}
+        #{{:: shortcode.$id }} .silver-table-row {display: table-row;}
+        #{{:: shortcode.$id }} .silver-table-cell {display: table-cell; text-align: left; border-bottom: 1px solid #ececec; padding: .5em; font-size: .9em; line-height: 1.3; color: #666;}
+        #{{:: shortcode.$id }} .silver-table-cell:first-of-type {padding-left: 0;}
+        #{{:: shortcode.$id }} .silver-table-cell:last-of-type {padding-right: 0;}
+        #{{:: shortcode.$id }} .silver-table-th {font-weight: bolder;}
+        #{{:: shortcode.$id }} .silver-table-cell {
+            border-color: {{ shortcode.options.lineColor || shortcode.options.borderColor }};
+            text-align: {{ shortcode.options.textAlign }};
+            vertical-align: {{ shortcode.options.verticalAlign }};
+            color: {{ shortcode.options.textColor }};
+        }
+        #{{:: shortcode.$id }} .silver-thead > .silver-table-row {background: {{ shortcode.options.headerBackground }};}
+        #{{:: shortcode.$id }} .silver-thead .silver-table-cell {color: {{ shortcode.options.headerColor }};}
+        #{{:: shortcode.$id }} .silver-table-row.has-row-color > .silver-table-cell {color: inherit;}
+        {{ shortcode.options.gridLines === 'horizontal' ? '#' + shortcode.$id + ' .silver-table-cell {border: 0; border-bottom: 1px solid ' + (shortcode.options.lineColor || shortcode.options.borderColor || '#ececec') + ';}' : '' }}
+        {{ shortcode.options.gridLines === 'all' ? '#' + shortcode.$id + ' .silver-table .silver-table-cell {border: 1px solid ' + (shortcode.options.lineColor || shortcode.options.borderColor || '#ececec') + '; padding-left: .5em; padding-right: .5em;}' : '' }}
+        {{ shortcode.options.gridLines === 'none' ? '#' + shortcode.$id + ' .silver-table-cell {border: 0;}' : '' }}
+        {{ shortcode.options.cellPadding ? '#' + shortcode.$id + ' .silver-table .silver-table-cell {padding: ' + shortcode.options.cellPadding + ';}' : '' }}
+        {{ shortcode.options.striped === 'true' ? '#' + shortcode.$id + ' .silver-tbody > .silver-table-row:nth-of-type(even) {background-color: ' + (shortcode.options.stripeColor || 'rgba(0,0,0,0.03)') + ';}' : '' }}
+        {{ shortcode.options.hoverColor ? '#' + shortcode.$id + ' .silver-tbody > .silver-table-row:hover {background-color: ' + shortcode.options.hoverColor + ';}' : '' }}
+        {{ shortcode.options.borderWidth > 0 ? '#' + shortcode.$id + ' .silver-table > .silver-table-section:last-of-type > .silver-table-row:last-of-type > .silver-table-cell {border-bottom: 0;}' : '' }}
+        {{ shortcode.options | silverBoxShadow : shortcode.$id }}
+    </style>
+</div>

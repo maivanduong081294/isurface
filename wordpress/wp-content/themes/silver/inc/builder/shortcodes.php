@@ -23,6 +23,7 @@ require_once __DIR__ . '/shortcodes/scroll_to.php';
 require_once __DIR__ . '/shortcodes/section.php';
 require_once __DIR__ . '/shortcodes/tab.php';
 require_once __DIR__ . '/shortcodes/tabgroup.php';
+require_once __DIR__ . '/shortcodes/table.php';
 require_once __DIR__ . '/shortcodes/text_box.php';
 require_once __DIR__ . '/shortcodes/text.php';
 require_once __DIR__ . '/shortcodes/title.php';

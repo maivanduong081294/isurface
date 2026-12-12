@@ -30,6 +30,20 @@ if (! function_exists('silver_ux_builder_link_options')) {
       $type_labels += array($key => $type['label']);
       if (! empty($type['archive'])) $archive_types += array($key => $type['label']);
     }
+    // Trang kết hợp (silver_combo_page, đăng ký ở init 21 khi có taxonomy dùng
+    // URL kết hợp): link tới URL kết hợp của nó (post_type_link,
+    // inc/post-types/content-taxonomy-combo.php).
+    // The taxonomies of the config are not registered yet either: read the
+    // config (as silver_content_combo_taxonomies(), without taxonomy_exists()).
+    if (defined('SILVER_COMBO_PAGE_TYPE')) {
+      foreach ($config['taxonomies'] as $key => $tax) {
+        $prefix = $tax['url_prefix_taxonomy'] ?? '';
+        if ('' !== $prefix && $prefix !== $key && ! empty($tax['public'])) {
+          $type_labels += array(SILVER_COMBO_PAGE_TYPE => __('Trang kết hợp', 'silver'));
+          break;
+        }
+      }
+    }
 
     // CPT có trang archive.
     $archive_options = array('' => __('Select...')) + $archive_types;

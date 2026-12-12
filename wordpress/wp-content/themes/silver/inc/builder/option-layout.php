@@ -472,7 +472,10 @@ function silver_builder_option_tab( $key ) {
 function silver_builder_option_tabs( $options ) {
 	foreach ( $options as $key => $option ) {
 		if ( is_array( $option ) && 'group' === ( $option['type'] ?? '' ) ) {
-			$options[ $key ]['silver_tab'] = silver_builder_option_tab( (string) $key );
+			// A feature group may name its tab (Table: Hàng tiêu đề... in Kiểu).
+			$options[ $key ]['silver_tab'] = in_array( $option['silver_tab'] ?? '', array( 'content', 'style', 'advanced' ), true )
+				? $option['silver_tab']
+				: silver_builder_option_tab( (string) $key );
 		}
 	}
 	return $options;

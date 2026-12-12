@@ -713,8 +713,8 @@ label:has(> input[type="radio"]) > input {
 
 .accordion .toggle {
 	left: auto;
+	opacity: 1;
 	right: 0;
-	top: 0.75em;
 	width: 2em;
 }
 
@@ -2523,7 +2523,8 @@ footer.entry-meta a:hover {
 
 .blog-single .entry-content :is(ul, ol):not(.ux-toc *) {
 	margin: 0 0 1.25em;
-	padding-left: 1.25em;
+	/* Same indent as the content text (silver.css): the padding only. */
+	padding-left: 1.5em;
 }
 
 .blog-single .entry-content li:not(.ux-toc *) {

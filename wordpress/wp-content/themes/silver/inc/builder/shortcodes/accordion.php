@@ -37,6 +37,19 @@ add_ux_builder_shortcode( 'accordion', array(
 				'true' => array( 'title' => 'On' ),
 			),
 		),
+		'open_mode'       => array(
+			'type'        => 'radio-buttons',
+			'heading'     => __( 'Chế độ mở', 'silver' ),
+			'description' => __( 'Một item: mở item này thì đóng item khác. Nhiều item: các item mở / đóng riêng.', 'silver' ),
+			'default'     => '',
+			'options'     => array(
+				''         => array( 'title' => __( 'Một item', 'silver' ) ),
+				'multiple' => array( 'title' => __( 'Nhiều item', 'silver' ) ),
+			),
+		),
+	) + ( require __DIR__ . '/commons/accordion-panel.php' )( false ) + array(
+		// Fonts of every panel; one panel can still set its own.
+		'font_options'   => silver_ux_builder_font_size_group( 'accordion' ),
 		'shadow_options' => require __DIR__ . '/commons/box-shadow.php',
 		'class'           => array(
 			'type'        => 'textfield',

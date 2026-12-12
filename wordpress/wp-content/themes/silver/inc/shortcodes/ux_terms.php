@@ -130,6 +130,8 @@ function silver_terms_shortcode($atts, $content = null, $tag = 'ux_terms')
   $raw_atts = (array) $atts;
   $atts     = ux_builder_shortcode_atts(silver_builder_box_shadow_atts() + array(
     '_id'        => 'ux-terms-' . wp_rand(),
+    // UX Block rendered for each term (Term Item elements); '': Display options.
+    'template'   => '',
     'class'      => '',
     'visibility' => '',
 
@@ -180,6 +182,19 @@ function silver_terms_shortcode($atts, $content = null, $tag = 'ux_terms')
   ), $raw_atts, $tag);
 
   if ('hidden' === $atts['visibility']) return '';
+
+  // Template: a published UX Block, rendered for each term.
+  $template_html = null;
+  if ('' !== trim((string) $atts['template'])) {
+    $template_id = function_exists('silver_get_block_id') ? silver_get_block_id($atts['template']) : 0;
+    $template    = $template_id ? get_post($template_id) : null;
+    if (! $template || 'blocks' !== $template->post_type || 'publish' !== $template->post_status) {
+      return current_user_can('edit_pages') ? '<p class="text-center"><mark>' . esc_html__('Terms: template (UX Block) không tồn tại hoặc chưa publish.', 'silver') . '</mark></p>' : '';
+    }
+    // A template holding [ux_terms] again: no endless loop.
+    if (($GLOBALS['silver_term_item_loop_depth'] ?? 0) >= 3) return '';
+    $template_html = $template->post_content;
+  }
 
   $terms = get_terms(silver_terms_query_args($atts, $raw_atts));
   if (is_wp_error($terms) || ! $terms) {
@@ -238,14 +253,27 @@ function silver_terms_shortcode($atts, $content = null, $tag = 'ux_terms')
     $col_class = array('col', 'ux-terms-item', 'ux-terms-item-' . $term->slug);
     if ($current && (int) $term->term_id === (int) $current) $col_class[] = 'is-current';
     if ($grid) {
-      $current     = min($index, count($grid) - 1);
+      // Own variable: $current is the term of the archive being viewed.
+      $slot        = min($index, count($grid) - 1);
       $col_class[] = 'grid-col';
-      if ($grid[$current]['height']) $col_class[] = 'grid-col-' . $grid[$current]['height'];
-      if ($grid[$current]['span']) $col_class[] = 'xlarge-' . $grid[$current]['span'];
-      if ($grid[$current]['md']) $col_class[] = 'medium-' . $grid[$current]['md'];
+      if ($grid[$slot]['height']) $col_class[] = 'grid-col-' . $grid[$slot]['height'];
+      if ($grid[$slot]['span']) $col_class[] = 'xlarge-' . $grid[$slot]['span'];
+      if ($grid[$slot]['md']) $col_class[] = 'medium-' . $grid[$slot]['md'];
     }
 
     echo '<div class="' . esc_attr(implode(' ', $col_class)) . '"' . $animate . '><div class="col-inner">'; // phpcs:ignore WordPress.Security.EscapeOutput
+    if (null !== $template_html) {
+      // The Term Item elements of the block read this term (silver_term_item_current()).
+      $previous                                 = $GLOBALS['silver_term_item_loop'] ?? null;
+      $GLOBALS['silver_term_item_loop']         = $term;
+      $GLOBALS['silver_term_item_loop_depth']   = ($GLOBALS['silver_term_item_loop_depth'] ?? 0) + 1;
+      echo do_shortcode($template_html); // phpcs:ignore WordPress.Security.EscapeOutput
+      $GLOBALS['silver_term_item_loop_depth']--;
+      $GLOBALS['silver_term_item_loop'] = $previous;
+      echo '</div></div>';
+      continue;
+    }
+
     echo '<a class="ux-terms-link plain" href="' . esc_url($url) . '">';
 
     if ('yes' === $atts['show_thumbnail']) {

@@ -187,7 +187,59 @@ function silver_critical_main_taxonomy( $post_type ) {
 }
 
 /**
- * Sets a post can use, the most specific first: its own or its term's layout
+ * Whether a post of a CPT of the tool is shown with the full width UX
+ * Builder layout (its own, its term's or its CPT's): its content is its
+ * first screen, different for each post.
+ *
+ * @param int|WP_Post $post Post.
+ * @return bool
+ */
+function silver_critical_is_builder_post( $post ) {
+	$resolved = function_exists( 'silver_content_single_layout' ) ? silver_content_single_layout( $post ) : null;
+	return is_array( $resolved ) && 'builder' === ( $resolved['layout'] ?? '' );
+}
+
+/**
+ * Sample posts of a CPT laid out with UX Builder, latest changed first: one
+ * set each ("post-{ID}"). The posts after the limit use the set of their
+ * layout / CPT.
+ *
+ * @param string $post_type Post type.
+ * @return int[]
+ */
+function silver_critical_builder_posts( $post_type ) {
+	$type = function_exists( 'silver_content_single_layout_type' ) ? silver_content_single_layout_type( $post_type ) : null;
+	if ( null === $type || ! function_exists( 'silver_content_single_layout_choices' ) || ! isset( silver_content_single_layout_choices( $type )['builder'] ) ) {
+		return array();
+	}
+	$limit = max( 0, (int) apply_filters( 'silver_critical_max_builder_posts', 50, $post_type ) );
+	if ( ! $limit ) {
+		return array();
+	}
+	// Read a few more than the limit: some may use another layout.
+	$ids = get_posts( array(
+		'post_type'   => $post_type,
+		'post_status' => 'publish',
+		'numberposts' => $limit * 4,
+		'fields'      => 'ids',
+		'orderby'     => 'modified',
+		'order'       => 'DESC',
+	) );
+	$out = array();
+	foreach ( $ids as $id ) {
+		if ( silver_critical_is_builder_post( (int) $id ) ) {
+			$out[] = (int) $id;
+			if ( count( $out ) >= $limit ) {
+				break;
+			}
+		}
+	}
+	return $out;
+}
+
+/**
+ * Sets a post can use, the most specific first: its own set when laid out
+ * with UX Builder ("post-{ID}"), its own or its term's layout
  * of the tool ("single-{type}-lay-{layout}[-b{block ID}]"), its template
  * ("single-{type}-tpl-{template}"), the top-level terms of its main taxonomy
  * ("single-{type}-t{term ID}"), then the post type ("single-{type}").
@@ -202,6 +254,12 @@ function silver_critical_single_groups( $post ) {
 	}
 	$type   = $post->post_type;
 	$groups = array();
+
+	// Laid out with UX Builder (full width UX Builder layout): its own
+	// content, like a page, so a set of its own ("post-{ID}").
+	if ( silver_critical_is_builder_post( $post ) ) {
+		$groups[] = 'post-' . $post->ID;
+	}
 
 	// Own layout of the post or of its term (Công cụ > Loại nội dung).
 	$layout = function_exists( 'silver_content_single_layout_group' ) ? silver_content_single_layout_group( $post ) : '';
@@ -579,6 +637,10 @@ function silver_critical_sample_urls() {
 				}
 			}
 		}
+		// Posts laid out with UX Builder: one set each, like the pages.
+		foreach ( silver_critical_builder_posts( $type->name ) as $builder_id ) {
+			$add( get_permalink( $builder_id ), 'post-' . $builder_id );
+		}
 		// Posts with their own layout or their term's: one sample per layout.
 		if ( function_exists( 'silver_content_single_layout_samples' ) ) {
 			foreach ( silver_content_single_layout_samples( $type->name ) as $group => $sample_id ) {
@@ -710,7 +772,7 @@ function silver_critical_status_html() {
 
 	$groups = isset( $manifest['groups'] ) ? (array) $manifest['groups'] : array();
 	$pages  = count( array_filter( array_keys( $groups ), static function ( $group ) {
-		return 0 === strpos( $group, 'page-' );
+		return 0 === strpos( $group, 'page-' ) || 0 === strpos( $group, 'post-' );
 	} ) );
 
 	return '<span style="color:#008a20">Generated ' . esc_html( wp_date( 'd/m/Y H:i', (int) $manifest['generated'] ) )

@@ -11,9 +11,21 @@
  * Element dùng chung phần bọc/placeholder với Post Item (post_item.php).
  */
 
-/** Mục taxonomy đang xem, null khi không phải trang mục. */
+/**
+ * Term của item đang render trong vòng lặp của Terms (template UX Block,
+ * silver_terms_shortcode()), null ngoài vòng lặp.
+ */
+function silver_term_item_loop()
+{
+  $term = $GLOBALS['silver_term_item_loop'] ?? null;
+  return $term instanceof WP_Term ? $term : null;
+}
+
+/** Mục taxonomy đang xem (hoặc term của item trong Terms), null khi không có. */
 function silver_term_item_current()
 {
+  $loop = silver_term_item_loop();
+  if ($loop) return $loop;
   if (! (is_category() || is_tag() || is_tax())) return null;
   $term = get_queried_object();
   return $term instanceof WP_Term ? $term : null;
@@ -22,6 +34,7 @@ function silver_term_item_current()
 /** Trang kết hợp của URL kết hợp đang xem. */
 function silver_term_item_combo_page()
 {
+  if (silver_term_item_loop()) return null;
   return function_exists('silver_content_combo_current_page') ? silver_content_combo_current_page() : null;
 }
 
@@ -39,7 +52,7 @@ function silver_term_item_link($html, $atts, $term)
 {
   if ($html === '' || 'yes' !== $atts['link']) return $html;
 
-  $url = function_exists('silver_content_combo_current') && silver_content_combo_current() && function_exists('silver_content_combo_current_url')
+  $url = ! silver_term_item_loop() && function_exists('silver_content_combo_current') && silver_content_combo_current() && function_exists('silver_content_combo_current_url')
     ? silver_content_combo_current_url()
     : get_term_link($term);
   if (! $url || is_wp_error($url)) return $html;
@@ -60,7 +73,7 @@ function silver_term_title_shortcode($atts, $content = null, $tag = 'term_title'
   if (! $term) return silver_term_item_wrap('title', '', $atts);
 
   $tag_name = in_array($atts['tag_name'], array('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'p'), true) ? $atts['tag_name'] : 'h1';
-  $title    = single_term_title('', false);
+  $title    = silver_term_item_loop() ? $term->name : single_term_title('', false);
   if ($title === '' || null === $title) return silver_term_item_wrap('title', '', $atts);
 
   $html = '<' . $tag_name . ' class="term-item-title-text">' . silver_term_item_link(esc_html($title), $atts, $term) . '</' . $tag_name . '>';
@@ -74,9 +87,12 @@ function silver_term_description_shortcode($atts, $content = null, $tag = 'term_
 {
   $atts = ux_builder_shortcode_atts(silver_post_item_common_atts(), $atts, $tag);
 
-  if (! silver_term_item_current()) return silver_term_item_wrap('description', '', $atts);
+  $term = silver_term_item_current();
+  if (! $term) return silver_term_item_wrap('description', '', $atts);
 
-  $description = trim((string) get_the_archive_description());
+  $description = silver_term_item_loop()
+    ? trim((string) wpautop($term->description))
+    : trim((string) get_the_archive_description());
 
   return silver_term_item_wrap('description', $description !== '' ? wp_kses_post($description) : '', $atts);
 }
@@ -98,7 +114,7 @@ function silver_term_thumbnail_shortcode($atts, $content = null, $tag = 'term_th
   $image_id = $page ? (int) get_post_thumbnail_id($page) : 0;
   if (! $image_id) $image_id = (int) get_term_meta($term->term_id, 'thumbnail_id', true);
 
-  $html = $image_id ? wp_get_attachment_image($image_id, $atts['size'] ? $atts['size'] : 'medium', false, array('alt' => single_term_title('', false))) : '';
+  $html = $image_id ? wp_get_attachment_image($image_id, $atts['size'] ? $atts['size'] : 'medium', false, array('alt' => $term->name)) : '';
 
   return silver_term_item_wrap('thumbnail', silver_term_item_link($html, $atts, $term), $atts);
 }
@@ -115,7 +131,7 @@ function silver_term_count_shortcode($atts, $content = null, $tag = 'term_count'
   if (! $term) return silver_term_item_wrap('count', '', $atts);
 
   // URL kết hợp: số bài thuộc cả hai mục (kết quả truy vấn), không phải của mục.
-  $combo = function_exists('silver_content_combo_current') && silver_content_combo_current();
+  $combo = ! silver_term_item_loop() && function_exists('silver_content_combo_current') && silver_content_combo_current();
   $count = $combo && $wp_query instanceof WP_Query ? (int) $wp_query->found_posts : (int) $term->count;
 
   return silver_term_item_wrap('count', silver_post_item_label_value($atts['label'], esc_html(number_format_i18n($count))), $atts);

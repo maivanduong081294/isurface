@@ -4,6 +4,7 @@
 
 # WordPress runtime/config generated per environment
 wordpress/.htaccess
+wordpress/wp-content/themes/dienlanh-child/
 wordpress/wp-config.php
 wordpress/wp-content/cache/
 wordpress/wp-content/upgrade/

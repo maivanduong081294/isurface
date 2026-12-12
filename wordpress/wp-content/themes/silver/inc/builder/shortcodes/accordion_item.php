@@ -15,13 +15,16 @@ add_ux_builder_shortcode( 'accordion-item', array(
             'default' => __( 'Accordion Panel Title' ),
             'auto_focus' => true,
         ),
-        'font_options' => silver_ux_builder_font_size_group( 'accordion-item' ),
         'anchor' => array(
             'type' => 'textfield',
             'heading' => __( 'Anchor' ),
             'description' => __( 'Automatically generated if left blank.' ),
             'default' => '',
         ),
+    // This panel only: icons, padding, colors of the closed / open state (empty
+    // = the Accordion's value, commons/accordion-panel.php).
+    ) + ( require __DIR__ . '/commons/accordion-panel.php' )( true ) + array(
+        'font_options' => silver_ux_builder_font_size_group( 'accordion-item' ),
         'class' => array(
             'type' => 'textfield',
             'heading' => 'Custom Class',

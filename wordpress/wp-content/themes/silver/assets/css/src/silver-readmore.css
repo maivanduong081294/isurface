@@ -11,8 +11,8 @@
 /* Cut by the script only (.is-collapsible): without it the content is shown
    in full. The end fades out with a mask, on any background. */
 .ux-readmore.is-collapsible:not(.is-expanded) > .ux-readmore__content {
-	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent);
-	mask-image: linear-gradient(to bottom, #000 calc(100% - 120px), transparent);
+	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ux-readmore-fade, 120px)), transparent);
+	mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ux-readmore-fade, 120px)), transparent);
 	max-height: var(--ux-readmore-height, 400px);
 	overflow: hidden;
 	overflow: clip; /* Clips without being a scroll container (sticky children). */
@@ -79,6 +79,65 @@
 
 .ux-readmore.is-expanded .ux-readmore__icon {
 	transform: rotate(180deg);
+}
+
+/* Button options (Nút Xem thêm group; colors, sizes: inline style by ID). */
+.ux-readmore--btn-solid .ux-readmore__toggle {
+	background-color: var(--sv-primary, #2563eb);
+	border-color: var(--sv-primary, #2563eb);
+	color: #fff;
+}
+
+.ux-readmore--btn-solid .ux-readmore__toggle:hover {
+	color: #fff;
+	filter: brightness(1.08);
+}
+
+.ux-readmore--btn-link .ux-readmore__toggle {
+	background-color: transparent;
+	border-color: transparent;
+	color: var(--sv-primary, #2563eb);
+	min-height: 0;
+	padding: 0;
+}
+
+.ux-readmore--btn-link .ux-readmore__toggle:hover {
+	border-color: transparent;
+	text-decoration: underline;
+}
+
+.ux-readmore--btn-full .ux-readmore__toggle {
+	justify-content: center;
+	width: 100%;
+}
+
+.ux-readmore--icon-left .ux-readmore__icon {
+	order: -1;
+}
+
+.ux-readmore .ux-readmore__icon {
+	height: 1.15em;
+	width: 1.15em;
+}
+
+.ux-readmore__icon > svg {
+	display: block;
+	height: 100%;
+	width: 100%;
+}
+
+/* Own "Read less" icon: shown in place of the turned "Read more" one. */
+.ux-readmore.has-less-icon .ux-readmore__icon--less,
+.ux-readmore.has-less-icon.is-expanded .ux-readmore__icon--more {
+	display: none;
+}
+
+.ux-readmore.has-less-icon.is-expanded .ux-readmore__icon--less {
+	display: inline-block;
+}
+
+.ux-readmore.has-less-icon.is-expanded .ux-readmore__icon {
+	transform: none;
 }
 
 /* UX Builder: the content in full, with a label. */

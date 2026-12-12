@@ -29,8 +29,9 @@ return ( static function () {
 		}
 		return $option;
 	};
-	// Sides and z-index mean nothing without a position.
-	$placed = 'pos_type && pos_type !== "static"';
+	// Sides and z-index always show: a condition only reads the mobile value,
+	// so a position set from tablet up (pos_type__md...) would hide them.
+	$placed = '';
 
 	return array(
 		'silver_pos_options'       => array(
@@ -42,7 +43,7 @@ return ( static function () {
 					'heading'     => __( 'Kiểu', 'silver' ),
 					'responsive'  => true,
 					'default'     => '',
-					'description' => __( 'Trống: như màn hình nhỏ hơn. Mặc định: bỏ định vị.', 'silver' ),
+					'description' => __( 'Trống: như màn hình nhỏ hơn. Mặc định: bỏ định vị. Trên / Phải / Dưới / Trái / Lớp chồng chỉ có tác dụng khi Kiểu khác Mặc định.', 'silver' ),
 					'options'     => array(
 						''         => '—',
 						'static'   => __( 'Mặc định', 'silver' ),

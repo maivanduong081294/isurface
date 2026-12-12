@@ -85,22 +85,18 @@ function silver_ux_posts_query_args($atts, $raw_atts)
   if ($post_not_in) $args['post__not_in'] = $post_not_in;
   if ('post__in' === $orderby && ! $post_in) $args['orderby'] = 'date';
 
-  // tax_query.
-  $taxonomies = silver_ux_posts_taxonomies();
-  $taxonomy   = $atts['tax_taxonomy'];
-  if ($taxonomy && isset($taxonomies[$taxonomy])) {
-    $terms    = silver_ux_posts_ids(isset($raw_atts['tax_terms_' . $taxonomy]) ? $raw_atts['tax_terms_' . $taxonomy] : '');
-    $operator = in_array($atts['tax_operator'], array('IN', 'NOT IN', 'AND', 'EXISTS', 'NOT EXISTS'), true) ? $atts['tax_operator'] : 'IN';
-    $clause   = array('taxonomy' => $taxonomy, 'operator' => $operator);
-
-    if (in_array($operator, array('EXISTS', 'NOT EXISTS'), true)) {
-      $args['tax_query'] = array($clause);
-    } elseif ($terms) {
-      $clause['field']            = 'term_id';
-      $clause['terms']            = $terms;
-      $clause['include_children'] = 'true' === $atts['tax_include_children'];
-      $args['tax_query']          = array($clause);
-    }
+  // tax_query: one clause per condition with a taxonomy (and its terms),
+  // joined by the relation.
+  $tax_clauses = array();
+  for ($i = 1; $i <= silver_ux_posts_tax_count(); $i++) {
+    $clause = silver_ux_posts_tax_clause($atts, $raw_atts, silver_ux_posts_meta_suffix($i));
+    if ($clause) $tax_clauses[] = $clause;
+  }
+  if (count($tax_clauses) > 1) {
+    $relation = isset($atts['tax_relation']) && 'OR' === strtoupper((string) $atts['tax_relation']) ? 'OR' : 'AND';
+    $args['tax_query'] = array_merge(array('relation' => $relation), $tax_clauses);
+  } elseif ($tax_clauses) {
+    $args['tax_query'] = $tax_clauses;
   }
 
   // meta_query: one clause per condition with a key, joined by the relation.
@@ -136,7 +132,52 @@ function silver_ux_posts_meta_count()
   return max(1, min(10, (int) apply_filters('silver_ux_posts_meta_count', 3)));
 }
 
-/** Attribute suffix of a Meta Query condition: '' (1st), '_2', '_3'... */
+/**
+ * Number of Tax Query conditions of [ux_posts] (builder fields and query).
+ *
+ * @return int
+ */
+function silver_ux_posts_tax_count()
+{
+  return max(1, min(10, (int) apply_filters('silver_ux_posts_tax_count', 3)));
+}
+
+/**
+ * tax_query clause of one condition: tax_taxonomy{suffix}, tax_operator{suffix},
+ * tax_terms_{taxonomy}{suffix}, tax_include_children{suffix}.
+ *
+ * @param array  $atts     Parsed attributes.
+ * @param array  $raw_atts Raw attributes (term fields, conditions above the defaults).
+ * @param string $suffix   silver_ux_posts_meta_suffix().
+ * @return array|null Null without a taxonomy, or without terms (IN / NOT IN / AND).
+ */
+function silver_ux_posts_tax_clause($atts, $raw_atts, $suffix)
+{
+  $get = function ($name, $default) use ($atts, $raw_atts, $suffix) {
+    $key = $name . $suffix;
+    if (isset($atts[$key])) return (string) $atts[$key];
+    return isset($raw_atts[$key]) ? (string) $raw_atts[$key] : $default;
+  };
+
+  $taxonomies = silver_ux_posts_taxonomies();
+  $taxonomy   = trim($get('tax_taxonomy', ''));
+  if ($taxonomy === '' || ! isset($taxonomies[$taxonomy])) return null;
+
+  $operator = strtoupper($get('tax_operator', 'IN'));
+  $operator = in_array($operator, array('IN', 'NOT IN', 'AND', 'EXISTS', 'NOT EXISTS'), true) ? $operator : 'IN';
+  $clause   = array('taxonomy' => $taxonomy, 'operator' => $operator);
+  if (in_array($operator, array('EXISTS', 'NOT EXISTS'), true)) return $clause;
+
+  $terms = silver_ux_posts_ids($raw_atts['tax_terms_' . $taxonomy . $suffix] ?? '');
+  if (! $terms) return null;
+
+  $clause['field']            = 'term_id';
+  $clause['terms']            = $terms;
+  $clause['include_children'] = 'false' !== $get('tax_include_children', 'true');
+  return $clause;
+}
+
+/** Attribute suffix of a Meta / Tax Query condition: '' (1st), '_2', '_3'... */
 function silver_ux_posts_meta_suffix($index)
 {
   return $index > 1 ? '_' . (int) $index : '';
@@ -209,7 +250,20 @@ function silver_ux_posts_query_defaults()
     'meta_compare'         => '=',
     'meta_value'           => '',
     'meta_type'            => 'CHAR',
-  ) + silver_ux_posts_meta_defaults();
+  ) + silver_ux_posts_meta_defaults() + silver_ux_posts_tax_defaults();
+}
+
+/** Defaults of the Tax Query conditions after the first one, and the relation. */
+function silver_ux_posts_tax_defaults()
+{
+  $defaults = array('tax_relation' => 'AND');
+  for ($i = 2; $i <= silver_ux_posts_tax_count(); $i++) {
+    $suffix = silver_ux_posts_meta_suffix($i);
+    $defaults['tax_taxonomy' . $suffix]         = '';
+    $defaults['tax_operator' . $suffix]         = 'IN';
+    $defaults['tax_include_children' . $suffix] = 'true';
+  }
+  return $defaults;
 }
 
 /** Defaults of the Meta Query conditions after the first one, and the relation. */
@@ -246,9 +300,12 @@ function silver_ux_posts_apply_to_query($query, $raw_atts)
   foreach (array('post__in', 'post__not_in', 'meta_query') as $key) {
     if (! empty($args[$key])) $query->set($key, $args[$key]);
   }
-  // WordPress gộp tax_query này với taxonomy của trang đang mở.
+  // WordPress gộp tax_query này với taxonomy của trang đang mở (AND). Nhiều
+  // điều kiện có Relation riêng: lồng thành một nhóm để OR không áp lên
+  // taxonomy của trang.
   if (! empty($args['tax_query'])) {
-    $query->set('tax_query', array_merge((array) $query->get('tax_query'), $args['tax_query']));
+    $own = isset($args['tax_query']['relation']) ? array($args['tax_query']) : $args['tax_query'];
+    $query->set('tax_query', array_merge((array) $query->get('tax_query'), $own));
   }
 }
 
