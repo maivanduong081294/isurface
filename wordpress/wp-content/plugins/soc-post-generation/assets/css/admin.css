@@ -68,6 +68,9 @@
   border-radius: 4px;
   font-size: 16px !important;
 }
+.spg-meta-box .spg-secret-clear {
+  margin-top: 8px;
+}
 .spg-field-invalid {
   border-color: #d63638 !important;
 }
@@ -148,6 +151,9 @@
   .spg-switch-track::after {
     transition: none;
   }
+}
+.postbox.spg-box-hidden {
+  display: none;
 }
 body:not(.spg-ready) #publishing-action #publish,
 body:not(.spg-ready) #save-post {

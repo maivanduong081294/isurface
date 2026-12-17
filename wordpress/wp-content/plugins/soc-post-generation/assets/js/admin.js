@@ -1,3 +1,19 @@
+// Nút "Xoá key": chỉ đánh dấu, key bị xoá khi lưu; bấm lần nữa để hoàn tác.
+jQuery(document).on("click", ".spg-secret-clear", function () {
+  const $button = jQuery(this);
+  const $input = $button.prevAll("input").first();
+  const $flag = $button.next('input[name="pg_clear_secrets[]"]');
+  const pending = $flag.prop("disabled");
+  const swap = $button.text();
+
+  $flag.prop("disabled", !pending);
+  $button.text($button.data("undo")).data("undo", swap);
+  const placeholder = $input.attr("placeholder");
+  $input.val("").prop("readonly", pending);
+  $input.attr("placeholder", $button.data("pending"));
+  $button.data("pending", placeholder);
+});
+
 jQuery(function ($) {
   function spg_init_select2($context) {
     if (
@@ -151,6 +167,40 @@ jQuery(function ($) {
 
       $field.toggle(condition && spg_condition_matches($field, condition));
     });
+
+    // Cả khung cấu hình. Người dùng không thấy nút cho phép thì giữ trạng thái do máy chủ in ra.
+    $("[data-spg-box-condition]").each(function () {
+      var $marker = $(this);
+      var condition = JSON.parse($marker.attr("data-spg-box-condition"));
+      if (spg_condition_has_controls(condition)) {
+        $marker
+          .closest(".postbox")
+          .toggleClass(
+            "spg-box-hidden",
+            !spg_condition_matches($marker, condition),
+          );
+      }
+    });
+  }
+
+  function spg_condition_has_controls(condition) {
+    return (condition.any || condition.all || [condition]).some(
+      function (child) {
+        return $("input,select,textarea").is(function () {
+          return spg_condition_matches_field($(this), child.field);
+        });
+      },
+    );
+  }
+
+  /** Ô nằm trong khung hoặc dòng đang bị ẩn theo điều kiện. */
+  function spg_is_field_hidden($field) {
+    return (
+      $field.closest(".spg-box-hidden").length > 0 ||
+      $field.parents("[data-spg-condition]").is(function () {
+        return $(this).css("display") === "none";
+      })
+    );
   }
 
   $(document).on(
@@ -235,7 +285,7 @@ jQuery(function ($) {
 
       $(".spg-meta-box .spg-meta-box-required").each(function () {
         var $field = $(this);
-        if (spg_is_field_empty($field)) {
+        if (!spg_is_field_hidden($field) && spg_is_field_empty($field)) {
           $invalidFields = $invalidFields.add($field);
         }
       });

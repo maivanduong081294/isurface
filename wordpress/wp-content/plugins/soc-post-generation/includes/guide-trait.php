@@ -54,18 +54,21 @@ trait SOCPostGenerationGuideTrait
         ?>
         <section class="pg-guide-prompt">
             <div class="pg-guide-prompt-head">
-                <label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($prompt['title']); ?></label>
+                <h4 id="<?php echo esc_attr($id); ?>-title"><?php echo esc_html($prompt['title']); ?><?php if (!empty($prompt['badge'])) : ?> <span class="pg-guide-badge is-best"><?php echo esc_html($prompt['badge']); ?></span><?php endif; ?></h4>
                 <span class="pg-guide-actions">
                     <button type="button" class="button button-small" data-guide-copy="<?php echo esc_attr($id); ?>"><?php esc_html_e('Sao chép', 'spg'); ?></button>
                     <?php if ($can_fill && $prompt['field'] !== '') : ?>
-                        <button type="button" class="button button-small button-primary" data-guide-fill="<?php echo esc_attr($id); ?>" data-field="<?php echo esc_attr($prompt['field']); ?>"><?php esc_html_e('Điền vào ô', 'spg'); ?></button>
+                        <button type="button" class="button button-small button-primary" data-guide-fill="<?php echo esc_attr($id); ?>" data-field="<?php echo esc_attr($prompt['field']); ?>"<?php if (!empty($prompt['look'])) : ?> data-look="<?php echo esc_attr($prompt['look']); ?>"<?php endif; ?>><?php esc_html_e('Điền vào ô', 'spg'); ?></button>
                     <?php endif; ?>
                 </span>
             </div>
             <?php if ($prompt['note'] !== '') : ?>
-                <p class="description"><?php echo esc_html($prompt['note']); ?></p>
+                <p><?php echo esc_html($prompt['note']); ?></p>
             <?php endif; ?>
-            <textarea id="<?php echo esc_attr($id); ?>" rows="<?php echo esc_attr((string) min(9, substr_count($prompt['text'], "\n") + 2)); ?>" readonly><?php echo esc_textarea($prompt['text']); ?></textarea>
+            <details>
+                <summary><?php esc_html_e('Xem nội dung mẫu', 'spg'); ?></summary>
+                <textarea id="<?php echo esc_attr($id); ?>" aria-labelledby="<?php echo esc_attr($id); ?>-title" rows="<?php echo esc_attr((string) min(14, substr_count($prompt['text'], "\n") + 2)); ?>" readonly><?php echo esc_textarea($prompt['text']); ?></textarea>
+            </details>
         </section>
         <?php
     }

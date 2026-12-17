@@ -84,6 +84,7 @@ trait SOCPostGenerationAdminUiTrait
             }
         }
         if ($post->post_type == 'post_generation_item') {
+            $this->render_length_report($post->ID);
             $allow_audio = $this->allow_create_audio($post->ID);
             $allow_gallery = $this->allow_create_gallery($post->ID);
             $allow_thumbnail = $this->allow_create_thumbnail($post->ID);
@@ -343,7 +344,7 @@ trait SOCPostGenerationAdminUiTrait
         switch ($column) {
             case 'key':
                 $api_key = get_post_meta($post_id, 'pg_gemini_api_key', true);
-                echo esc_html($api_key);
+                echo esc_html($this->mask_secret((string) $api_key));
                 break;
             case 'type':
         }
@@ -513,6 +514,8 @@ trait SOCPostGenerationAdminUiTrait
             }
         } elseif ($status === 0 && !$this->article_has_content((int) $post_id)) {
             return esc_html__('Chưa viết', 'spg');
+        } elseif (!$this->article_has_content((int) $post_id) && get_post_meta($post_id, 'pg_article_error', true)) {
+            return '<span style="color:#b32d2e">' . esc_html__('Đã dừng, mở bài để xem lý do', 'spg') . '</span>';
         } else {
             $success = __('Hoàn tất', 'spg');
         }
@@ -1081,7 +1084,8 @@ trait SOCPostGenerationAdminUiTrait
         return $scheduled;
     }
 
-    private function soc_add_event(string $action_hook, $action_args, $schedule_time = 'pg_schedule_article_10s')
+    /** Lên lịch lặp lại nếu chưa có. Trả về true khi vừa tạo lịch mới. */
+    private function soc_add_event(string $action_hook, $action_args, $schedule_time = 'pg_schedule_article_10s'): bool
     {
         if (is_string($action_args) && !trim($action_args)) {
             $action_args = [];
@@ -1089,9 +1093,11 @@ trait SOCPostGenerationAdminUiTrait
             $action_args = [$action_args];
         }
 
-        if (!wp_next_scheduled($action_hook, $action_args)) {
-            wp_schedule_event(time(), $schedule_time, $action_hook, $action_args);
+        if (wp_next_scheduled($action_hook, $action_args)) {
+            return false;
         }
+
+        return wp_schedule_event(time(), $schedule_time, $action_hook, $action_args) === true;
     }
 
     private function soc_clear_event(string $action_hook, $action_args)
@@ -1122,23 +1128,16 @@ trait SOCPostGenerationAdminUiTrait
             return;
         }
 
-        $time = time();
-        $crawl_progress = (int) get_post_meta($post_id, 'pg_crawl_progress', true);
-        $crawl_progress_time = get_post_meta($post_id, 'pg_crawl_progress_datetime', true);
-
-        // error_log("START - {$post_id} - " . date("d/m/Y H:i:s", $time));
-
-        // Tính thời gian đã trôi qua, nếu không có mốc thời gian thì coi như timeout
-        $elapsed = $crawl_progress_time
-            ? (time() - strtotime($crawl_progress_time . ' UTC'))
-            : PHP_INT_MAX;
-        $timed_out = $elapsed > 5 * MINUTE_IN_SECONDS;
-
-        if ($crawl_progress <= 0 || $timed_out) {
-            if ($crawl_progress == 1) {
-                error_log('Đang khoá thời gian: ' . $crawl_progress_time . " - {$elapsed}");
-            }
-            $this->process_article_step($post_id);
+        // Khoá theo bài: hai lượt cron chạy cùng lúc không được làm cùng một bước.
+        global $wpdb;
+        $lock = 'spg_' . md5(DB_NAME . $wpdb->prefix . $post_id);
+        if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) === '0') {
+            return;
+        }
+        try {
+            $this->run_article_steps((int) $post_id);
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
 
         $crawl_status = get_post_meta($post_id, 'pg_crawl_status', true);
@@ -1154,9 +1153,78 @@ trait SOCPostGenerationAdminUiTrait
         // error_log("END - {$post_id} - " . date("d/m/Y H:i:s", $time));
     }
 
+    /**
+     * Chạy nối tiếp các bước của một bài, không chờ lượt cron sau cho từng bước.
+     *
+     * Dừng khi bước chưa xong (chờ ảnh, AI lỗi) hoặc lượt cron đã chạy đủ lâu; khi đó gọi lượt cron mới để viết tiếp.
+     * Filter spg_article_chain_seconds = 0 thì mỗi lượt cron chỉ chạy một bước.
+     */
+    private function run_article_steps(int $post_id): void
+    {
+        $limit = (int) apply_filters('spg_article_chain_seconds', 90, $post_id);
+        $started_at = (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
+
+        do {
+            // Bài có thể bị dừng, sửa hoặc xoá ở nơi khác trong lúc chờ AI.
+            clean_post_cache($post_id);
+            if (!$this->check_post_available($post_id)) {
+                return;
+            }
+
+            $progress_time = get_post_meta($post_id, 'pg_crawl_progress_datetime', true);
+            $elapsed = $progress_time ? time() - strtotime($progress_time . ' UTC') : PHP_INT_MAX;
+            if ((int) get_post_meta($post_id, 'pg_crawl_progress', true) > 0) {
+                if ($elapsed <= 5 * MINUTE_IN_SECONDS) {
+                    return;
+                }
+                error_log('Đang khoá thời gian: ' . $progress_time . " - {$elapsed}");
+            }
+
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(660); // Mỗi bước có hạn riêng; một lượt gọi AI chờ tối đa 600 giây.
+            }
+            $step = (int) get_post_meta($post_id, 'pg_crawl_step', true);
+            $this->process_article_step($post_id);
+
+            $advanced = (int) get_post_meta($post_id, 'pg_crawl_status', true) === 1
+                && (int) get_post_meta($post_id, 'pg_crawl_progress', true) <= 0
+                && (int) get_post_meta($post_id, 'pg_crawl_step', true) !== $step;
+        } while ($advanced && microtime(true) - $started_at < $limit);
+
+        if ($advanced && $limit > 0) {
+            $this->request_cron_run();
+        }
+    }
+
+    /** Gọi wp-cron.php ngay sau khi request này kết thúc, không đợi có người mở website. */
+    private function request_cron_run(): void
+    {
+        static $requested = false;
+        if ($requested) {
+            return;
+        }
+        $requested = true;
+
+        // spawn_cron() không chạy được khi đang ở trong cron nên gọi thẳng. Khoá cron của lượt này đã được nhả lúc shutdown.
+        add_action('shutdown', static function (): void {
+            $request = apply_filters('cron_request', [
+                'url' => site_url('wp-cron.php'),
+                'key' => '',
+                'args' => [
+                    'timeout' => 0.01,
+                    'blocking' => false,
+                    'sslverify' => apply_filters('https_local_ssl_verify', false),
+                ],
+            ], '');
+            wp_remote_post($request['url'], $request['args']);
+        }, 20, 0);
+    }
+
     private function generator_step_map()
     {
         return [
+            // Đặt ở đầu: các bước sau nhảy cóc theo số bước nên không chèn vào giữa được.
+            ['handle_article_specs', __('Lập bảng thông số', 'spg')],
             ['handle_article_keywords', __('Phân tích từ khoá', 'spg')],
             ['handle_article_example', __('Phân tích bài mẫu', 'spg')],
             ['handle_article_outline', __('Lên outline', 'spg')],

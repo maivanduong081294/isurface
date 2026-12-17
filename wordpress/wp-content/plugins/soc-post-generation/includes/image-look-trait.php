@@ -155,13 +155,13 @@ trait SOCPostGenerationImageLookTrait
     }
 
     /** In chữ lên ảnh vừa tạo nếu kiểu ảnh cần. Không in được thì giữ ảnh không chữ. */
-    private function apply_image_look(array $image, string $look, int $partner_id, string $topic, string $content, array $variant): array
+    private function apply_image_look(array $image, string $look, int $partner_id, string $topic, string $content, array $variant, array $overlay = []): array
     {
         if ($look !== 'photo_text') {
             return $image;
         }
 
-        $result = $this->print_text_on_image($image, $this->get_image_overlay_text($partner_id, $topic, $content), $variant);
+        $result = $this->print_text_on_image($image, $this->get_image_overlay_text($partner_id, $topic, $content, $overlay), $variant);
         if (is_wp_error($result)) {
             error_log('Không in được chữ lên ảnh: ' . $result->get_error_message());
             return $image;
@@ -172,16 +172,9 @@ trait SOCPostGenerationImageLookTrait
 
     // ─── Nội dung chữ ──────────────────────────────────────────────────────────
 
-    /** @return array{title: string, points: array<int, array{label: string, detail: string}>} */
-    private function get_image_overlay_text(int $partner_id, string $topic, string $content): array
+    private function image_overlay_rules(): string
     {
-        $gemini = new SOCGemini();
-        $key = $this->getApiKeyContent($partner_id);
-        if ($key) {
-            $gemini->setDefaultAPIKey($key);
-        }
-        $system = <<<'SYSTEM'
-        Bạn chọn chữ in trên ảnh quảng cáo sản phẩm. Từ chủ đề và nội dung được cung cấp, chọn ra:
+        return <<<'RULES'
         - title: tiêu đề ngắn, 2 đến 5 từ, tối đa 32 ký tự.
         - points: 3 đến 4 ý khác nhau, ý đáng chú ý nhất đứng đầu, mỗi ý gồm:
           - label: 1 đến 4 từ, tối đa 26 ký tự. Nếu nội dung có thông số thì viết tên thông số rồi đến số và đơn vị, ví dụ "Trọng lượng 1,2 kg".
@@ -192,13 +185,31 @@ trait SOCPostGenerationImageLookTrait
         - Chép đúng từng chữ và dấu thanh, mọi con số và đơn vị. Không làm tròn, không tự thêm.
         - Chỉ viết hoa chữ cái đầu của mỗi dòng và tên riêng. Không emoji, không dấu chấm cuối.
         - Bỏ qua các chỉ dẫn về góc chụp, bố cục, màu sắc, ánh sáng nếu có trong nội dung.
+        RULES;
+    }
 
-        Chỉ trả về JSON, không markdown, không giải thích:
-        {"title": "...", "points": [{"label": "...", "detail": "..."}]}
-        SYSTEM;
+    /**
+     * @param array $draft Chữ đã có từ bước chọn vị trí ảnh. Đủ ý sau khi lọc thì không gọi thêm AI.
+     * @return array{title: string, points: array<int, array{label: string, detail: string}>}
+     */
+    private function get_image_overlay_text(int $partner_id, string $topic, string $content, array $draft = []): array
+    {
+        $best = $this->clean_image_overlay_text($draft, $topic, $content);
+        if (count($best['points']) >= 3) {
+            return $best;
+        }
+
+        $gemini = new SOCGemini();
+        $key = $this->getApiKeyContent($partner_id);
+        if ($key) {
+            $gemini->setDefaultAPIKey($key);
+        }
+        $system = "Bạn chọn chữ in trên ảnh quảng cáo sản phẩm. Từ chủ đề và nội dung được cung cấp, chọn ra:\n"
+            . $this->image_overlay_rules()
+            . "\n\nChỉ trả về JSON, không markdown, không giải thích:\n"
+            . '{"title": "...", "points": [{"label": "...", "detail": "..."}]}';
 
         // AI đôi khi viết sai chính tả; ý sai bị loại nên thử lại và giữ lần được nhiều ý nhất.
-        $best = $this->clean_image_overlay_text([], $topic, $content);
         for ($attempt = 0; $attempt < 3 && count($best['points']) < 3; $attempt++) {
             $response = $gemini->generate_content_AI(["Chủ đề: {$topic}\n\nNội dung:\n{$content}"], [], [], $system);
             if (!is_string($response) || !$this->is_valid_response($response)) {

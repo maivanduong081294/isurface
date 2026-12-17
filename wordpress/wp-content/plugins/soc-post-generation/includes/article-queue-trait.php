@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Đưa bài vào quy trình viết tự động: khung nhập liệu và nút "Viết bài tự động" trên từng bài,
+ * Đưa bài vào quy trình viết tự động: khung nhập liệu, nút "Viết bài tự động" và "Viết lại từ đầu" trên từng bài,
  * thao tác trong danh sách bài, và đọc file CSV.
  */
 trait SOCPostGenerationArticleQueueTrait
@@ -35,16 +35,26 @@ trait SOCPostGenerationArticleQueueTrait
             && !get_post_meta($post_id, '_pg_srcset_ingested', true);
     }
 
-    /** Kiểm tra dữ liệu rồi đưa bài vào hàng đợi. Không bao giờ ghi đè bài đã có nội dung. */
-    private function start_article(int $post_id): bool|WP_Error
+    /**
+     * Kiểm tra dữ liệu rồi đưa bài vào hàng đợi.
+     *
+     * @param string[]|null $parts Các phần cần viết lại của bài đã có nội dung, xem REWRITE_PARTS. null: viết bài còn trống.
+     */
+    private function start_article(int $post_id, ?array $parts = null): bool|WP_Error
     {
+        $rewrite = $parts !== null;
+        $with_content = !$rewrite || in_array('content', $parts, true);
         if (get_post_type($post_id) !== 'post_generation_item') {
             return new WP_Error('pg_invalid_article', __('Không tìm thấy bài viết.', 'spg'));
         }
         if ((int) get_post_meta($post_id, 'pg_crawl_status', true) === 1) {
             return new WP_Error('pg_article_running', __('Bài đang được viết.', 'spg'));
         }
-        if (!$this->article_is_writable($post_id)) {
+        $rewrite_error = $rewrite ? $this->rewrite_error($post_id, $parts) : null;
+        if ($rewrite_error) {
+            return $rewrite_error;
+        }
+        if (!$this->article_is_writable($post_id) && !($rewrite && $this->article_is_rewritable($post_id))) {
             return new WP_Error('pg_article_has_content', __('Bài đã có nội dung nên không viết tự động để tránh ghi đè.', 'spg'));
         }
         if (!in_array(get_post_status($post_id), ['draft', 'private', 'publish'], true)) {
@@ -64,19 +74,25 @@ trait SOCPostGenerationArticleQueueTrait
             return new WP_Error('pg_no_post_type', __('Cấu hình không còn loại nội dung (CPT) của bài này.', 'spg'));
         }
         $source_id = $this->get_source_id($post_id);
-        $source_error = $source_id ? $this->source_error($source_id, (string) get_post_meta($post_id, 'pg_input_outline', true)) : null;
+        $source_error = $source_id && $with_content ? $this->source_error($source_id, (string) get_post_meta($post_id, 'pg_input_outline', true)) : null;
         if ($source_error) {
             return $source_error;
         }
-        if (!$this->article_prompts_ready($partner_id, $this->get_article_category_for_post($post_id))) {
+        if ($with_content && !$this->article_prompts_ready($partner_id, $this->get_article_category_for_post($post_id))) {
             return $this->missing_prompt_error();
         }
 
-        // Dữ liệu của lần chạy trước, nếu lần đó kết thúc mà không ra nội dung.
+        // Dữ liệu của lần chạy trước. Kết quả checklist, gallery và audio chỉ bỏ khi nội dung được viết lại.
+        $stale = 'pg_crawl_(handle_\w+|interaction_ids|key|insert_image|used_contexts|percent|image_data_\w+)|pg_postitions_ai\w*|pg_handle_(push_cms_auto|manual_mode_image_index)\w*|pg_manual_process_sequence_index\w*|_pg_srcset_cms_push_error|pg_bad_output|pg_article_error|pg_image_positions_failed'
+            . ($with_content ? '|pg_analytic_source\w*|pg_check_list_(?:result|error)|pg_gallery_ai_image_\w+|pg_generate_audio\w*|pg_generate_content_(gallery|thumbnail)\w*' : '');
         foreach (array_keys(get_post_meta($post_id)) as $key) {
-            if (preg_match('/^(pg_crawl_(handle_\w+|interaction_ids|key|insert_image|used_contexts|percent|image_data_\w+)|pg_postitions_ai\w*|pg_analytic_source\w*|pg_check_list_result|pg_handle_(push_cms_auto|manual_mode_image_index)\w*|pg_manual_process_sequence_index\w*|_pg_srcset_cms_push_error)$/', $key)) {
+            if (preg_match("/^({$stale})$/", $key)) {
                 delete_post_meta($post_id, $key);
             }
+        }
+        $this->clear_rewrite_state($post_id);
+        if ($rewrite) {
+            $this->prepare_rewrite($post_id, $parts);
         }
 
         $title = get_post_field('post_title', $post_id, 'raw');
@@ -144,12 +160,17 @@ trait SOCPostGenerationArticleQueueTrait
         }
     }
 
-    private function start_article_with_notice(int $post_id): void
+    private function start_article_with_notice(int $post_id, ?array $parts = null): void
     {
-        $result = $this->start_article($post_id);
+        $result = $this->start_article($post_id, $parts);
         is_wp_error($result)
             ? $this->add_article_notice('error', $result->get_error_message())
             : $this->add_article_notice('success', __('Đã đưa bài vào hàng đợi viết tự động.', 'spg'));
+        $needs_data = $parts === null || array_intersect(['content', 'images', 'specs'], $parts);
+        $warning = !is_wp_error($result) && $needs_data ? $this->product_data_warning($post_id) : '';
+        if ($warning !== '') {
+            $this->add_article_notice('warning', $warning);
+        }
     }
 
     // ─── Danh sách bài ─────────────────────────────────────────────────────────
@@ -166,18 +187,34 @@ trait SOCPostGenerationArticleQueueTrait
             $actions['pg_start_article'] = sprintf('<a href="%s">%s</a>', esc_url($url), esc_html__('Viết bài tự động', 'spg'));
         }
 
+        if (
+            $post->post_type === 'post_generation_item'
+            && $post->post_status !== 'trash'
+            && current_user_can('edit_post', $post->ID)
+            && $this->article_is_rewritable($post->ID)
+        ) {
+            $url = wp_nonce_url(admin_url('admin-post.php?action=pg_start_article&rewrite=1&post=' . $post->ID), 'pg_rewrite_article_' . $post->ID);
+            $actions['pg_rewrite_article'] = sprintf(
+                '<a href="%s" onclick="return confirm(\'%s\');">%s</a>',
+                esc_url($url),
+                esc_js($this->rewrite_confirm_message($post->ID)),
+                esc_html__('Viết lại từ đầu', 'spg')
+            );
+        }
+
         return $actions;
     }
 
     public function handle_start_article(): void
     {
         $post_id = absint($_GET['post'] ?? 0);
-        check_admin_referer('pg_start_article_' . $post_id);
+        $rewrite = !empty($_GET['rewrite']);
+        check_admin_referer(($rewrite ? 'pg_rewrite_article_' : 'pg_start_article_') . $post_id);
         if (!$post_id || !current_user_can('edit_post', $post_id)) {
             wp_die(esc_html__('Bạn không có quyền thực hiện thao tác này.', 'spg'), '', ['response' => 403]);
         }
 
-        $this->start_article_with_notice($post_id);
+        $this->start_article_with_notice($post_id, $rewrite ? $this->default_rewrite_parts($post_id) : null);
         wp_safe_redirect(wp_get_referer() ?: admin_url('edit.php?post_type=post_generation_item'));
         exit;
     }
@@ -217,8 +254,11 @@ trait SOCPostGenerationArticleQueueTrait
             echo '<p>' . esc_html__('Bài đang được viết. Tiến độ hiển thị ở đầu trang.', 'spg') . '</p>';
             return;
         }
-        if (!$this->article_is_writable($post->ID)) {
-            echo '<p>' . esc_html__('Bài đã có nội dung. Để viết tự động, hãy tạo bài mới hoặc xoá hết nội dung bài này rồi lưu.', 'spg') . '</p>';
+        $is_rewrite = $this->article_is_rewritable($post->ID);
+        if (!$is_rewrite && !$this->article_is_writable($post->ID)) {
+            echo '<p>' . ((int) get_post_meta($post->ID, 'pg_handle_push_cms_auto', true) === 1
+                ? esc_html__('Bài đang chờ đăng. Đăng xong thì có thể viết lại.', 'spg')
+                : esc_html__('Bài nhận từ API nên không viết tự động được.', 'spg')) . '</p>';
             return;
         }
 
@@ -228,6 +268,9 @@ trait SOCPostGenerationArticleQueueTrait
         $category = (string) get_post_meta($post->ID, 'pg_crawl_category', true);
         $outline = (string) get_post_meta($post->ID, 'pg_input_outline', true);
         $images = implode("\n", array_filter((array) get_post_meta($post->ID, 'pg_input_images', true)));
+        $warning = $partner_id ? $this->product_data_warning($post->ID) : '';
+        $rewrite_parts = $is_rewrite ? $this->rewrite_part_options($post->ID) : [];
+        $checked_parts = $is_rewrite ? $this->default_rewrite_parts($post->ID) : [];
 
         include self::TEMPLATES_PATH . 'article-input.php';
     }
@@ -252,6 +295,11 @@ trait SOCPostGenerationArticleQueueTrait
         ) {
             return;
         }
+        // Bài đã viết xong: chỉ lưu các ô này khi bấm viết lại, để nút Cập nhật không đổi từ khoá SEO của bài.
+        $is_rewrite = ($_POST['pg_start_article'] ?? '') === 'rewrite';
+        if (!$is_rewrite && $this->article_is_rewritable($post_id)) {
+            return;
+        }
 
         $this->saving_article_input = true;
         $input = static fn(string $key): string => is_string($_POST[$key] ?? null) ? trim(wp_unslash($_POST[$key])) : '';
@@ -274,7 +322,8 @@ trait SOCPostGenerationArticleQueueTrait
         $this->save_article_source($post_id, $this->split_article_list($input('pg_item_keywords'), true), $input('pg_item_outline'), $this->split_article_list($input('pg_item_images')));
 
         if (!empty($_POST['pg_start_article'])) {
-            $this->start_article_with_notice($post_id);
+            $parts = array_values(array_intersect(self::REWRITE_PARTS, (array) ($_POST['pg_rewrite_parts'] ?? [])));
+            $this->start_article_with_notice($post_id, $is_rewrite ? $parts : null);
         }
         $this->saving_article_input = false;
     }

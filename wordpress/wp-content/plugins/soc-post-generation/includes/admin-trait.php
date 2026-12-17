@@ -52,6 +52,8 @@ trait SOCPostGenerationAdminTrait
                     $check = !is_wp_error($started);
                     if (!$check) {
                         $this->add_article_notice('error', get_the_title($post_id) . ': ' . $started->get_error_message());
+                    } elseif (($warning = $this->product_data_warning((int) $post_id)) !== '') {
+                        $this->add_article_notice('warning', get_the_title($post_id) . ': ' . $warning);
                     }
                     break;
                 case 'audio_gallery_push':
@@ -273,6 +275,10 @@ trait SOCPostGenerationAdminTrait
             echo '<div class="notice notice-warning"><p>' . esc_html__('Một số tệp media nhập từ API chưa được gắn vào bài. Xem chi tiết tại URL trạng thái media.', 'spg') . '</p></div>';
         }
 
+        $article_error = (string) get_post_meta($post->ID, 'pg_article_error', true);
+        if ($article_error !== '') {
+            echo '<div class="notice notice-warning"><p>' . esc_html($article_error) . '</p></div>';
+        }
         $push_error = get_post_meta($post->ID, '_pg_srcset_cms_push_error', true);
         if (is_string($push_error) && $push_error !== '') {
             echo '<div class="notice notice-warning"><p>' . esc_html($push_error) . '</p></div>';
@@ -537,10 +543,13 @@ trait SOCPostGenerationAdminTrait
         add_action('pg_push_srcset_article_to_cms', [$this, 'push_srcset_article_to_cms']);
         add_action('post_submitbox_misc_actions', [$this, 'post_submitbox_misc_actions']);
         add_action('admin_menu', [$this, 'register_create_articles_page']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_create_articles_assets']);
         add_action('admin_post_pg_create_articles', [$this, 'handle_create_articles']);
         $this->register_article_queue_hooks();
+        $this->register_article_rewrite_hooks();
         $this->register_image_test_hooks();
         $this->register_source_post_hooks();
+        $this->register_product_specs_hooks();
         $this->register_guide_hooks();
         add_action('admin_enqueue_scripts', [$this, 'admin_enqueue_scripts']);
         add_action('add_meta_boxes_post_generation_item', [$this, 'register_check_list_result_meta_box']);

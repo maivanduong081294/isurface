@@ -121,7 +121,6 @@ trait SOCPostGenerationMetaBoxesTrait
                 $layout = $post_type . '-' . $group['id'];
                 if (
                     !$this->user_can_meta_box($group)
-                    || !$this->meta_box_condition_is_met($group, $post)
                     || !$this->layout_is_available_for_post(
                         $layout,
                         is_object($post) && isset($post->ID) ? (int) $post->ID : 0
@@ -131,14 +130,24 @@ trait SOCPostGenerationMetaBoxesTrait
                     continue;
                 }
 
+                $box_id = 'soc_' . $post_type . '_' . $group['id'];
+                // Khung chưa đủ điều kiện vẫn có trên trang nhưng bị ẩn, để admin.js hiện ra ngay khi bật nút cho phép.
+                if (!$this->meta_box_condition_is_met($group, $post)) {
+                    add_filter("postbox_classes_{$post_type}_{$box_id}", static fn(array $classes): array => [...$classes, 'spg-box-hidden']);
+                }
                 add_meta_box(
-                    'soc_' . $post_type . '_' . $group['id'],
+                    $box_id,
                     $group['title'],
                     [$this, 'meta_box_render'],
                     $post_type,
                     $group['context'] ?? 'normal',
                     'high',
-                    ['layout' => $layout, 'cap' => $group['cap'] ?? '', 'context' => $group['context'] ?? 'normal']
+                    [
+                        'layout' => $layout,
+                        'cap' => $group['cap'] ?? '',
+                        'context' => $group['context'] ?? 'normal',
+                        'condition' => $group['condition'] ?? [],
+                    ]
                 );
             }
         }
@@ -149,7 +158,7 @@ trait SOCPostGenerationMetaBoxesTrait
         $layout = $meta_box['args']['layout'] ?? '';
         if (
             !$layout
-            || !$this->user_can_layout($layout, $post->ID)
+            || !$this->user_can_layout($layout, $post->ID, false)
             || !method_exists($this, $this->meta_fields_method($layout))
         ) {
             return;
@@ -162,6 +171,10 @@ trait SOCPostGenerationMetaBoxesTrait
                 'soc_' . $post->post_type . '_nonce'
             );
             $nonce_printed[$post->post_type] = true;
+        }
+
+        if (!empty($meta_box['args']['condition'])) {
+            printf('<span hidden data-spg-box-condition="%s"></span>', esc_attr((string) wp_json_encode($this->normalize_field_condition($meta_box['args']['condition']))));
         }
 
         if (($meta_box['args']['context'] ?? 'normal') === 'side') {
@@ -251,6 +264,7 @@ trait SOCPostGenerationMetaBoxesTrait
         return preg_replace('/[^a-z0-9_]/', '_', strtolower($slug)) . '_meta_fields';
     }
 
+    /** Không xét điều kiện hiện khung ở đây: save_layout_post_fields() xét sau khi nút cho phép vừa gạt đã được lưu. */
     private function get_layout_slugs(string $post_type = '', int $post_id = 0): array
     {
         $slugs = [];
@@ -260,10 +274,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 continue;
             }
             foreach ($groups as $group) {
-                if (
-                    !$this->user_can_meta_box($group)
-                    || !$this->meta_box_condition_is_met($group, $post_id)
-                ) {
+                if (!$this->user_can_meta_box($group)) {
                     continue;
                 }
 
@@ -288,13 +299,13 @@ trait SOCPostGenerationMetaBoxesTrait
         return empty($meta_box['cap']) || current_user_can($meta_box['cap']);
     }
 
-    private function user_can_layout(string $layout, int $post_id = 0): bool
+    private function user_can_layout(string $layout, int $post_id = 0, bool $check_condition = true): bool
     {
         foreach ($this->get_meta_boxes() as $post_type => $groups) {
             foreach ($groups as $group) {
                 if ($layout === $post_type . '-' . $group['id']) {
                     return $this->user_can_meta_box($group)
-                        && $this->meta_box_condition_is_met($group, $post_id)
+                        && (!$check_condition || $this->meta_box_condition_is_met($group, $post_id))
                         && $this->layout_is_available_for_post($layout, $post_id);
                 }
             }
@@ -629,7 +640,13 @@ trait SOCPostGenerationMetaBoxesTrait
                     }));
                 }
             } elseif (isset($_POST[$name])) {
-                $value = $this->sanitize_meta_field_value($field, wp_unslash($_POST[$name]));
+                $value = $type === 'password'
+                    ? $this->resolve_posted_secret(
+                        wp_unslash($_POST[$name]),
+                        get_post_meta($post_id, $key, true),
+                        in_array($name, (array) wp_unslash($_POST['pg_clear_secrets'] ?? []), true)
+                    )
+                    : $this->sanitize_meta_field_value($field, wp_unslash($_POST[$name]));
             } else {
                 continue;
             }
@@ -890,6 +907,15 @@ trait SOCPostGenerationMetaBoxesTrait
                         'condition' => [
                             'field'    => 'excerpt_allow',
                             'operator' => 'checked',
+                        ],
+                    ],
+                    'spec_allow' => [
+                        'type'      => 'true/false',
+                        'title'     => __('Tạo bảng thông số kỹ thuật (thuộc tính và nhóm thông số của WooCommerce)', 'spg'),
+                        'condition' => [
+                            'field'    => 'post_type',
+                            'value'    => 'product',
+                            'operator' => '==',
                         ],
                     ],
                 ],
@@ -1524,7 +1550,7 @@ trait SOCPostGenerationMetaBoxesTrait
     {
         return [
             'pg_gemini_api_key' => [
-                'type'  => 'text',
+                'type'  => 'password',
                 'title' => __('Khóa API Gemini', 'spg'),
             ],
         ];

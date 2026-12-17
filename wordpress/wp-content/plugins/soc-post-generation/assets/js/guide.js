@@ -41,21 +41,29 @@
         !selected;
     });
     body.scrollTop = 0;
+    tab.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (focus) tab.focus();
   }
 
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => selectTab(tab));
     tab.addEventListener("keydown", (event) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+        event.key
+      ];
       if (!step) return;
       event.preventDefault();
       selectTab(tabs[(index + step + tabs.length) % tabs.length], true);
     });
   });
 
-  /** Ô trên trang cấu hình ứng với data-field, null nếu ô đang không có trên trang. */
+  /** Ô trên trang cấu hình ứng với data-field, null nếu không có hoặc khung của ô đang bị ẩn. */
   function findField(name) {
+    const field = queryField(name);
+    return field && !field.closest(".spg-box-hidden") ? field : null;
+  }
+
+  function queryField(name) {
     if (name.startsWith("#")) return document.querySelector(name);
     const [type, key] = name.split(":");
     if (!key) {
@@ -75,6 +83,34 @@
       : null;
   }
 
+  /** Mẫu của nút điền. Ô bối cảnh ảnh của hai bộ lấy mẫu theo "Kiểu ảnh" đang chọn. */
+  function sourceOf(button) {
+    const infographic =
+      button.dataset.look === "photo" && currentLook() === "infographic";
+    return document.getElementById(
+      infographic ? "pg-guide-img_infographic" : button.dataset.guideFill
+    );
+  }
+
+  function currentLook() {
+    const look = document.querySelector('select[name="pg_image_look_post"]');
+    if (!look) return "";
+    return look.value === "infographic" ? "infographic" : "photo";
+  }
+
+  /** Câu hỏi xác nhận nếu bộ prompt không khớp "Nơi đăng bài", rỗng nếu khớp. */
+  function setMismatch(panel) {
+    const set = panel.querySelector("[data-guide-set]");
+    const types = [
+      ...document.querySelectorAll(
+        'select[name^="pg_site_targets["][name$="[post_type]"]'
+      ),
+    ].map((item) => item.value);
+    return !set || !types.length || types.includes(set.dataset.guideSet)
+      ? ""
+      : `"Nơi đăng bài" của cấu hình này không có dòng ${set.dataset.label}, nên đây có thể là nhầm bộ. Vẫn điền?`;
+  }
+
   function setField(field, value) {
     field.value = value;
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -85,6 +121,7 @@
     try {
       await navigator.clipboard.writeText(source.value);
     } catch (error) {
+      source.closest("details").open = true;
       source.select();
       if (!document.execCommand("copy")) {
         notify("Không sao chép được. Hãy bấm Ctrl+C.", true);
@@ -95,15 +132,20 @@
   }
 
   function fill(button) {
-    const source = document.getElementById(button.dataset.guideFill);
+    const source = sourceOf(button);
     const field = findField(button.dataset.field);
     if (!field) {
       notify(
-        "Không thấy ô này trên trang. Hãy bật tính năng hoặc thêm CPT tương ứng, lưu cấu hình rồi thử lại.",
+        "Không thấy ô này trên trang. Hãy bật nút cho phép của tính năng hoặc thêm CPT tương ứng rồi thử lại.",
         true
       );
       return;
     }
+    const question =
+      button.dataset.look === "infographic" && currentLook() === "photo"
+        ? 'Mẫu này dành cho Infographic, còn "Kiểu ảnh" đang là Ảnh sản phẩm. Vẫn điền?'
+        : setMismatch(button.closest('[role="tabpanel"]'));
+    if (question && !window.confirm(question)) return;
     const current = field.value.trim();
     if (
       current &&
@@ -120,34 +162,66 @@
     );
   }
 
-  function fillAll(panel) {
-    let filled = 0;
-    panel.querySelectorAll("[data-guide-fill]").forEach((button) => {
-      const field = findField(button.dataset.field);
-      if (field && !field.value.trim()) {
-        setField(
-          field,
-          document.getElementById(button.dataset.guideFill).value
-        );
-        filled++;
-      }
-    });
+  /** Điền cả bộ prompt; replace = true thì thay luôn những ô đã có nội dung. */
+  function fillAll(panel, replace) {
+    const question = setMismatch(panel);
+    if (question && !window.confirm(question)) return;
+    const items = [...panel.querySelectorAll("[data-guide-fill]")].map(
+      (button) => ({
+        field: findField(button.dataset.field),
+        value: sourceOf(button).value,
+      })
+    );
+    const found = items.filter((item) => item.field);
+    const used = found.filter(
+      ({ field, value }) =>
+        field.value.trim() && field.value.trim() !== value.trim()
+    );
+    if (
+      replace &&
+      used.length &&
+      !window.confirm(
+        `${used.length} ô đã có nội dung khác sẽ bị thay bằng mẫu. Tiếp tục?`
+      )
+    ) {
+      return;
+    }
+
+    const targets = found.filter(
+      (item) =>
+        !item.field.value.trim() || (replace && used.includes(item))
+    );
+    targets.forEach(({ field, value }) => setField(field, value));
+
+    const missing = items.length - found.length;
     notify(
-      filled
-        ? `Đã điền ${filled} ô. Nhớ lưu cấu hình.`
-        : "Không có ô trống nào để điền."
+      (targets.length
+        ? `Đã điền ${targets.length} ô. Nhớ lưu cấu hình.`
+        : "Không có ô nào cần điền.") +
+        (missing
+          ? ` ${missing} ô không có trên trang: kiểm tra "Nơi đăng bài" đã có đúng loại nội dung và đã bật "Cho phép tạo Hình ảnh" chưa.`
+          : ""),
+      missing > 0
     );
   }
 
   dialog.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.dataset.guideCopy) {
+    if (button.dataset.guideTab) {
+      selectTab(
+        document.getElementById(`pg-guide-tab-${button.dataset.guideTab}`),
+        true
+      );
+    } else if (button.dataset.guideCopy) {
       copy(document.getElementById(button.dataset.guideCopy));
     } else if (button.dataset.guideFill) {
       fill(button);
     } else if (button.dataset.guideFillAll) {
-      fillAll(button.closest('[role="tabpanel"]'));
+      fillAll(
+        button.closest('[role="tabpanel"]'),
+        button.dataset.guideFillAll === "replace"
+      );
     }
   });
 })();

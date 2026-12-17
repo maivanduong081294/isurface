@@ -1,17 +1,24 @@
 #pg-guide {
-  width: min(960px, calc(100vw - 32px));
-  height: min(820px, calc(100dvh - 64px));
+  --guide-accent: var(--wp-admin-theme-color, #3858e9);
+  --guide-navy: #182250;
+  --guide-mark: #ffe27a;
+  --guide-tint: #f3f5fd;
+  --guide-line: #dde1ec;
+  --guide-text: #1d2327;
+  --guide-muted: #50575e;
+  width: min(1120px, calc(100vw - 32px));
+  height: min(860px, calc(100dvh - 48px));
   max-width: none;
   max-height: none;
   padding: 0;
   border: 0;
-  border-radius: 8px;
-  color: #1d2327;
+  border-radius: 10px;
+  color: var(--guide-text);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
 }
 #pg-guide[open] {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 224px minmax(0, 1fr);
 }
 #pg-guide::backdrop {
   background: rgba(0, 0, 0, 0.6);
@@ -19,16 +26,20 @@
 #pg-guide [hidden] {
   display: none;
 }
+
+/* Khung: tiêu đề, menu, nội dung */
 .pg-guide-header {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 12px 4px 24px;
+  padding: 10px 12px 10px 24px;
+  border-bottom: 1px solid var(--guide-line);
 }
 #pg-guide .pg-guide-header h2 {
   margin: 0;
   padding: 0;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.4;
 }
 #pg-guide .pg-guide-close {
@@ -37,43 +48,66 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  color: #50575e;
+  color: var(--guide-muted);
   text-decoration: none;
 }
 .pg-guide-tabs {
   display: flex;
-  flex-shrink: 0;
-  gap: 4px;
-  overflow-x: auto;
-  padding: 0 24px;
-  border-bottom: 1px solid #c3c4c7;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 8px 12px 24px;
+  background: var(--guide-tint);
+}
+.pg-guide-nav-group {
+  padding: 16px 12px 4px;
+  color: var(--guide-muted);
+  font-size: 12px;
 }
 .pg-guide-tabs [role="tab"] {
+  display: flex;
   flex-shrink: 0;
-  padding: 10px 12px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-radius: 6px;
   background: none;
-  color: #50575e;
+  color: var(--guide-text);
   font-size: 14px;
+  text-align: left;
   cursor: pointer;
 }
+.pg-guide-tabs .dashicons {
+  color: var(--guide-muted);
+}
 .pg-guide-tabs [role="tab"]:hover {
-  color: #135e96;
+  background: #e4e8f8;
 }
 .pg-guide-tabs [role="tab"][aria-selected="true"] {
-  border-bottom-color: #2271b1;
-  color: #1d2327;
+  background: var(--guide-navy);
+  color: #fff;
   font-weight: 600;
 }
+.pg-guide-tabs [aria-selected="true"] .dashicons {
+  color: var(--guide-mark);
+}
 .pg-guide-tabs [role="tab"]:focus-visible,
+.pg-guide-prompt summary:focus-visible,
 #pg-guide .pg-guide-close:focus-visible {
-  outline: 2px solid #2271b1;
-  outline-offset: -2px;
+  outline: 2px solid var(--guide-accent);
+  outline-offset: 2px;
+}
+.pg-guide-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 #pg-guide .pg-guide-message {
   margin: 0;
-  padding: 10px 24px;
+  padding: 10px 32px;
   background: #edfaef;
   color: #00450c;
   font-size: 14px;
@@ -86,84 +120,422 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 24px 32px;
-  font-size: 14px;
-  line-height: 1.6;
+  padding: 28px 32px 40px;
 }
 .pg-guide-body [role="tabpanel"]:focus {
   outline: none;
 }
-#pg-guide .pg-guide-body p,
-#pg-guide .pg-guide-body li,
-#pg-guide .pg-guide-body dd,
-#pg-guide .pg-guide-body td,
-#pg-guide .pg-guide-body th {
+
+/* Chữ */
+#pg-guide .pg-guide-body :is(p, li, dt, dd, td, th) {
   font-size: 14px;
   line-height: 1.6;
 }
-#pg-guide .pg-guide-body > div > p,
-#pg-guide .pg-guide-body > div > ol,
-#pg-guide .pg-guide-body > div > ul,
-.pg-guide-body dl {
-  max-width: 75ch;
+#pg-guide .pg-guide-body :is(p, dd) {
+  margin: 0;
 }
-.pg-guide-body ul {
-  list-style: disc;
-  margin-left: 2em;
+#pg-guide .pg-guide-body [role="tabpanel"] > p {
+  max-width: 75ch;
+  margin: 0 0 16px;
 }
 #pg-guide .pg-guide-body h3 {
-  margin: 28px 0 8px;
+  margin: 40px 0 12px;
+  font-size: 18px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+#pg-guide .pg-guide-body [role="tabpanel"] > h3:first-child {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+#pg-guide .pg-guide-body h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+#pg-guide mark {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--guide-mark);
+  color: var(--guide-text);
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Giới thiệu */
+.pg-guide-hero {
+  padding: 32px;
+  border-radius: 10px;
+  background: var(--guide-navy);
+  color: #fff;
+}
+#pg-guide .pg-guide-hero h3 {
+  max-width: 30ch;
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 30px;
+  line-height: 1.25;
+}
+#pg-guide .pg-guide-hero p {
+  max-width: 60ch;
   font-size: 16px;
 }
-#pg-guide .pg-guide-body h3:first-child {
-  margin-top: 4px;
+#pg-guide .pg-guide-hero .pg-guide-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
 }
-.pg-guide-body dt {
-  margin-top: 16px;
+#pg-guide .pg-guide-hero .button {
+  border-color: #fff;
+  background: #fff;
+  color: var(--guide-navy);
   font-weight: 600;
 }
-.pg-guide-body dd {
-  margin: 2px 0 0;
+#pg-guide .pg-guide-hero .button:hover {
+  background: var(--guide-mark);
+  border-color: var(--guide-mark);
+}
+#pg-guide .pg-guide-hero a {
+  color: #fff;
+}
+#pg-guide .pg-guide-hero :is(.button, a):focus-visible {
+  outline: 2px solid var(--guide-mark);
+  outline-offset: 3px;
+}
+.pg-guide-points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 28px;
+}
+#pg-guide .pg-guide-points h4 {
+  margin-bottom: 8px;
+  font-size: 17px;
+}
+#pg-guide .pg-guide-flow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.pg-guide-flow li {
+  position: relative;
+  margin: 0;
+  padding: 0 6px;
+  counter-increment: step;
+  font-weight: 600;
+  text-align: center;
+}
+.pg-guide-flow li::before,
+.pg-guide-steps > li::before {
+  content: counter(step);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--guide-navy);
+  color: #fff;
+  font-weight: 600;
+}
+.pg-guide-flow li::before {
+  position: relative;
+  z-index: 1;
+  margin: 0 auto 8px;
+}
+.pg-guide-flow li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--guide-line);
+}
+#pg-guide .pg-guide-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 28px;
+  margin: 0;
+  list-style: none;
+}
+.pg-guide-checks li {
+  position: relative;
+  margin: 0;
+  padding-left: 30px;
+}
+.pg-guide-checks li::before {
+  content: "\f147";
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #d8f3dd;
+  color: #00590f;
+  font: 18px/20px dashicons;
+  text-align: center;
+}
+
+/* Các bước, bảng, hàng hỏi đáp */
+#pg-guide .pg-guide-steps {
+  max-width: 78ch;
+  margin: 20px 0 24px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.pg-guide-steps > li {
+  position: relative;
+  min-height: 32px;
+  margin: 0;
+  padding: 3px 0 20px 48px;
+  counter-increment: step;
+}
+.pg-guide-steps > li::before {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+}
+.pg-guide-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 32px;
+  bottom: 0;
+  left: 15px;
+  width: 2px;
+  background: var(--guide-line);
+}
+#pg-guide .pg-guide-steps .button-link {
+  font-size: inherit;
+}
+.pg-guide-scroll {
+  overflow-x: auto;
+  margin-bottom: 16px;
+  border: 1px solid var(--guide-line);
+  border-radius: 8px;
+}
+.pg-guide-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+}
+.pg-guide-table :is(td, th) {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: top;
+}
+.pg-guide-table thead :is(td, th) {
+  background: var(--guide-tint);
+  font-weight: 600;
+}
+.pg-guide-table tbody tr {
+  border-top: 1px solid var(--guide-line);
+}
+.pg-guide-table tbody th {
+  width: 34%;
+  font-weight: 600;
+}
+.pg-guide-table.is-compare tbody th {
+  width: 18%;
+}
+.pg-guide-table .is-best {
+  background: #fffae6;
+}
+.pg-guide-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #e8eaf0;
+  color: var(--guide-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.pg-guide-badge.is-best {
+  background: var(--guide-mark);
+}
+.pg-guide-badge.is-keep {
+  background: #d8f3dd;
+  color: #00450c;
+}
+.pg-guide-badge.is-change {
+  background: #fde3cf;
+  color: #6b2c00;
+}
+#pg-guide .pg-guide-rows {
+  margin: 0 0 16px;
+}
+.pg-guide-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 28px;
+  padding: 14px 0;
+  border-top: 1px solid var(--guide-line);
+}
+.pg-guide-rows dt {
+  font-weight: 600;
+}
+.pg-guide-note {
+  margin-top: 32px;
+  padding: 18px 22px;
+  border-radius: 8px;
+  background: #fff6d6;
+}
+#pg-guide .pg-guide-note :is(ul, ol) {
+  max-width: 75ch;
+  margin: 8px 0 0 1.4em;
+}
+.pg-guide-note ul {
+  list-style: disc;
+}
+.pg-guide-note li {
+  margin-bottom: 4px;
+}
+
+/* Bộ prompt */
+#pg-guide .pg-guide-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin: 20px 0;
+}
+.pg-guide-facts dt {
+  color: var(--guide-muted);
+}
+.pg-guide-facts dd {
+  font-weight: 600;
+}
+.pg-guide-fill-set {
+  padding: 18px 20px;
+  border-radius: 8px;
+  background: var(--guide-tint);
+}
+#pg-guide .pg-guide-fill-set p + p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 12px;
+}
+.pg-guide-prompts {
+  margin-top: 12px;
 }
 .pg-guide-prompt {
-  margin: 20px 0;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--guide-line);
 }
 .pg-guide-prompt-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 16px;
 }
-.pg-guide-prompt-head label {
-  font-weight: 600;
+#pg-guide .pg-guide-prompt h4 {
+  flex: 1 1 300px;
+  margin: 0;
+}
+.pg-guide-prompt h4 .pg-guide-badge {
+  margin-left: 6px;
 }
 .pg-guide-actions {
   display: flex;
   gap: 6px;
 }
-#pg-guide .pg-guide-prompt .description {
-  margin: 4px 0 0;
+#pg-guide .pg-guide-prompt p {
+  max-width: 75ch;
+  margin-top: 2px;
+  color: var(--guide-muted);
+}
+.pg-guide-prompt summary {
+  width: fit-content;
+  margin-top: 6px;
+  padding: 2px 0;
+  color: var(--guide-accent);
+  font-size: 14px;
+  cursor: pointer;
 }
 #pg-guide .pg-guide-prompt textarea {
   display: block;
   width: 100%;
   margin-top: 8px;
-  padding: 10px 12px;
-  background: #f6f7f7;
-  color: #1d2327;
+  padding: 12px 14px;
+  border-color: var(--guide-line);
+  background: #fafbfe;
+  color: var(--guide-text);
   font-size: 13px;
   line-height: 1.6;
   resize: vertical;
 }
 
-@media (max-width: 782px) {
+@media (max-width: 900px) {
+  #pg-guide[open] {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
   .pg-guide-header {
     padding-left: 16px;
   }
-  .pg-guide-tabs,
+  .pg-guide-tabs {
+    flex-direction: row;
+    overflow: auto hidden;
+    padding: 8px 12px;
+  }
+  .pg-guide-nav-group {
+    display: none;
+  }
   .pg-guide-body {
-    padding-right: 16px;
-    padding-left: 16px;
+    padding: 20px 16px 32px;
+  }
+  #pg-guide .pg-guide-message {
+    padding: 10px 16px;
+  }
+  .pg-guide-facts,
+  #pg-guide .pg-guide-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .pg-guide-hero {
+    padding: 24px 20px;
+  }
+  #pg-guide .pg-guide-hero h3 {
+    font-size: 24px;
+  }
+  .pg-guide-points,
+  #pg-guide .pg-guide-checks,
+  .pg-guide-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #pg-guide .pg-guide-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .pg-guide-flow li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    text-align: left;
+  }
+  .pg-guide-flow li::before {
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .pg-guide-flow li:not(:last-child)::after {
+    top: 32px;
+    left: 15px;
+    width: 2px;
+    height: 12px;
   }
 }

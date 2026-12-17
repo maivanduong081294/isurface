@@ -29,8 +29,11 @@ require_once __DIR__ . '/includes/media-trait.php';
 require_once __DIR__ . '/includes/user-trait.php';
 require_once __DIR__ . '/includes/site-publish-trait.php';
 require_once __DIR__ . '/includes/article-queue-trait.php';
+require_once __DIR__ . '/includes/article-rewrite-trait.php';
 require_once __DIR__ . '/includes/image-test-trait.php';
 require_once __DIR__ . '/includes/product-source-trait.php';
+require_once __DIR__ . '/includes/product-specs-trait.php';
+require_once __DIR__ . '/includes/text-length-trait.php';
 require_once __DIR__ . '/includes/source-post-trait.php';
 require_once __DIR__ . '/includes/guide-trait.php';
 require_once __DIR__ . '/includes/image-look-trait.php';
@@ -38,7 +41,7 @@ require_once __DIR__ . '/includes/image-look-trait.php';
 class SOCPostGeneration
 {
     private static $instance;
-    private const VERSION = '1.7.0';
+    private const VERSION = '1.9.0';
     private const ADMIN_PATH = __DIR__ . '/';
     private const META_BOXES_PATH = __DIR__ . '/includes/meta-boxes/';
     private const TEMPLATES_PATH = __DIR__ . '/includes/templates/';
@@ -99,8 +102,11 @@ class SOCPostGeneration
     use SOCPostGenerationUserTrait;
     use SOCPostGenerationSitePublishTrait;
     use SOCPostGenerationArticleQueueTrait;
+    use SOCPostGenerationArticleRewriteTrait;
     use SOCPostGenerationImageTestTrait;
     use SOCPostGenerationProductSourceTrait;
+    use SOCPostGenerationProductSpecsTrait;
+    use SOCPostGenerationTextLengthTrait;
     use SOCPostGenerationSourcePostTrait;
     use SOCPostGenerationGuideTrait;
     use SOCPostGenerationImageLookTrait;

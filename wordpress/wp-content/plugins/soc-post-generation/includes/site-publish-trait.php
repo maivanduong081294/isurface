@@ -41,6 +41,7 @@ trait SOCPostGenerationSitePublishTrait
             'context_prompt' => '',
             'excerpt_allow' => 1,
             'excerpt_prompt' => '',
+            'spec_allow' => 0,
         ];
     }
 
@@ -106,6 +107,8 @@ trait SOCPostGenerationSitePublishTrait
         $source_context = $this->source_context($post_id);
         if ($source_context !== '') {
             $config['system_intro'] = trim(($config['system_intro'] ?? '') . $source_context);
+        } elseif ($this->specs_enabled($post_id) && $this->get_saved_specs($post_id)) {
+            $config['system_intro'] = trim(($config['system_intro'] ?? '') . "\n\nTrang sản phẩm đã có bảng thông số kỹ thuật riêng, không lập lại bảng hoặc danh sách toàn bộ thông số trong bài.");
         }
 
         return $config;
@@ -170,10 +173,11 @@ trait SOCPostGenerationSitePublishTrait
             $data['post_excerpt'] = $excerpt;
         }
 
+        $parts = $site_post_id ? $this->get_rewrite_parts($post_id) : [];
         if ($site_post_id) {
             // Giữ nguyên slug, trạng thái và tác giả của bài đã có.
-            $data['ID'] = $site_post_id;
-            $result = wp_update_post(wp_slash($data), true);
+            $data = ['ID' => $site_post_id] + $this->only_rewritten_fields($post_id, $data);
+            $result = count($data) > 1 ? wp_update_post(wp_slash($data), true) : $site_post_id;
         } else {
             $data += [
                 'post_type' => $target['post_type'],
@@ -190,13 +194,30 @@ trait SOCPostGenerationSitePublishTrait
 
         $site_post_id = (int) $result;
         update_post_meta($post_id, 'pg_site_post_id', $site_post_id);
-        $this->copy_article_seo_to_site_post($post_id, $site_post_id);
-        $this->assign_site_post_terms($post_id, $site_post_id);
-        $this->copy_article_media_to_site_post($post_id, $site_post_id);
+        if ($this->writes_part($post_id, 'meta') || !$parts) {
+            $this->copy_article_seo_to_site_post($post_id, $site_post_id, $parts ? ['rank_math_focus_keyword'] : []);
+        }
+        if (!$parts) {
+            $this->assign_site_post_terms($post_id, $site_post_id);
+        }
+        $this->copy_article_media_to_site_post($post_id, $site_post_id, (bool) $parts);
+        $this->publish_product_specs($post_id, $site_post_id);
 
         do_action('spg_article_published_to_site', $site_post_id, $post_id, $partner_id);
 
         return admin_url("post.php?post={$site_post_id}&action=edit");
+    }
+
+    /** Chỉ viết lại một phần thì chỉ ghi các trường của phần đó lên bài đã đăng. */
+    private function only_rewritten_fields(int $post_id, array $data): array
+    {
+        $fields = [
+            'post_title' => $this->writes_part($post_id, 'content'),
+            'post_content' => $this->writes_part($post_id, 'content') || $this->writes_part($post_id, 'images'),
+            'post_excerpt' => $this->writes_part($post_id, 'excerpt'),
+        ];
+
+        return array_filter($data, static fn(string $key): bool => $fields[$key] ?? true, ARRAY_FILTER_USE_KEY);
     }
 
     /** @param string[] $keep Các meta không được thay. */
@@ -352,6 +373,14 @@ trait SOCPostGenerationSitePublishTrait
         );
     }
 
+    public function enqueue_create_articles_assets(): void
+    {
+        if (($_GET['page'] ?? '') === 'pg-create-articles') {
+            wp_enqueue_style('pg-create-articles', self::css_uri() . 'create-articles.css', [], self::VERSION);
+            wp_enqueue_script('pg-create-articles', self::js_uri() . 'create-articles.js', ['jquery'], self::VERSION, true);
+        }
+    }
+
     private function create_articles_url(array $args = []): string
     {
         return add_query_arg(
@@ -422,6 +451,9 @@ trait SOCPostGenerationSitePublishTrait
                     : __('Đã tạo %d bài chờ viết. Trong danh sách bài, bấm "Viết bài tự động" ở từng bài hoặc chọn nhiều bài rồi dùng Thao tác hàng loạt.', 'spg'),
                 $result['created']
             ) . ($result['skipped'] ? ' ' . sprintf(__('Bỏ qua %d mục vì đã có bài.', 'spg'), $result['skipped']) : ''))];
+        foreach (is_wp_error($result) ? [] : $result['warnings'] as $warning => $count) {
+            $this->add_article_notice('warning', sprintf(__('%d bài sản phẩm:', 'spg'), $count) . ' ' . $warning);
+        }
 
         set_transient('pg_create_articles_' . get_current_user_id(), $notice, 5 * MINUTE_IN_SECONDS);
         wp_safe_redirect($this->create_articles_url(['config' => $partner_id]));
@@ -450,7 +482,7 @@ trait SOCPostGenerationSitePublishTrait
      * Mỗi bài hoặc sản phẩm có sẵn là một bài nháp; từ khoá lấy từ bài đó, trừ khi CSV ghi từ khoá riêng.
      * Kiểm tra hết rồi mới tạo, nên có lỗi thì chưa bài nào được tạo.
      *
-     * @return array{created: int, skipped: int}|WP_Error
+     * @return array{created: int, skipped: int, warnings: array<string, int>}|WP_Error
      */
     private function create_articles_from_input(int $partner_id, array $input): array|WP_Error
     {
@@ -546,19 +578,24 @@ trait SOCPostGenerationSitePublishTrait
         }
 
         $created = 0;
+        $warnings = [];
         foreach ($articles as $article) {
             $post_id = $this->create_article_item($partner_id, $article['keywords'], $article);
             if (!$post_id) {
                 continue;
             }
             $created++;
+            $warning = $this->product_data_warning($post_id);
+            if ($warning !== '') {
+                $warnings[$warning] = ($warnings[$warning] ?? 0) + 1;
+            }
             if ($input['start'] ?? true) {
                 $this->start_article($post_id);
             }
         }
 
         return $created
-            ? ['created' => $created, 'skipped' => $skipped]
+            ? ['created' => $created, 'skipped' => $skipped, 'warnings' => $warnings]
             : new WP_Error('pg_article_insert_failed', __('Không thể tạo bài viết.', 'spg'));
     }
 }

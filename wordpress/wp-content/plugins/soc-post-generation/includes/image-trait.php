@@ -83,20 +83,28 @@ trait SOCPostGenerationImageTrait
 
         // Bước A: AI chưa phân tích vị trí → gọi Gemini lấy vị trí + caption
         if (empty($positions_ai)) {
-            return $this->auto_analyze_positions($post_id, $partner_id, $ctx);
+            $this->auto_analyze_positions($post_id, $partner_id, $ctx);
+            $positions_ai = get_post_meta($post_id, 'pg_postitions_ai', true);
+            if (empty($positions_ai) || !is_array($positions_ai)) {
+                return 0;
+            }
         }
 
         $pending = false;
+        $scheduled = false;
 
         foreach ($positions_ai as $idx => $item) {
             $meta_key = 'pg_postitions_ai_image_' . $idx;
             $meta = get_post_meta($post_id, $meta_key, true);
             if (!$meta || is_array($meta)) {
                 $pending = true;
-                $this->soc_add_event('pg_generate_handle_insert_content_auto_images', [$post_id, $idx]);
+                $scheduled = $this->soc_add_event('pg_generate_handle_insert_content_auto_images', [$post_id, $idx]) || $scheduled;
             } else {
                 $positions_ai[$idx]['attachment_id'] = $meta;
             }
+        }
+        if ($scheduled) {
+            $this->request_cron_run();
         }
 
         if ($pending === false) {
@@ -109,6 +117,13 @@ trait SOCPostGenerationImageTrait
         // Bước B2: đã có data → upload lên server
     }
 
+    private function reject_image_positions(int $post_id): void
+    {
+        if ($this->ai_output_rejected($post_id, 'image_positions', __('AI không chọn được vị trí chèn ảnh nên bài chưa có ảnh. Hãy viết lại riêng phần Hình ảnh.', 'spg'))) {
+            update_post_meta($post_id, 'pg_image_positions_failed', 1);
+        }
+    }
+
     /** Gọi Gemini để AI phân tích bài và trả về danh sách vị trí + caption. */
     private function auto_analyze_positions(int $post_id, int $partner_id, array $ctx): int
     {
@@ -118,7 +133,7 @@ trait SOCPostGenerationImageTrait
         $prompts = [
             "{$ctx['primary_kw']}",
             "**NỘI DUNG** (mỗi đoạn có số thứ tự dạng [Đoạn N] ở đầu):\n" . $this->number_content_blocks($content, $blocks),
-            $this->auto_position_output_format(),
+            $this->auto_position_output_format($this->get_image_look($partner_id, $post_id) === 'photo_text'),
         ];
 
         $position_prompt = $this->get_scoped_image_setting('pg_image_positions_prompt', $partner_id, 'post', $post_id);
@@ -141,6 +156,8 @@ trait SOCPostGenerationImageTrait
             if (is_array($data) && $this->positions_have_section_summaries($data)) {
                 $data = $this->place_image_flags($post_id, $ctx['content'], $content, $blocks, array_values($data));
                 update_post_meta($post_id, 'pg_postitions_ai', wp_slash($data));
+            } else {
+                $this->reject_image_positions($post_id);
             }
         }
 
@@ -259,6 +276,39 @@ trait SOCPostGenerationImageTrait
         );
     }
 
+    /**
+     * Gọi sau khi dữ liệu ảnh đã nằm trong post meta, trước khi lưu vào thư viện.
+     * Nếu PHP hết giờ hoặc hết bộ nhớ lúc lưu thì nhả khoá ngay để lượt cron sau lưu lại, không phải chờ 5 phút.
+     */
+    private function protect_image_saving(int $post_id, string $progress_key): void
+    {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(300); // Tính lại từ đầu, không trừ thời gian đã chờ AI.
+        }
+        register_shutdown_function(static function () use ($post_id, $progress_key): void {
+            if (in_array(error_get_last()['type'] ?? 0, [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)
+                && (int) get_post_meta($post_id, $progress_key, true) === 1) {
+                update_post_meta($post_id, $progress_key, 0);
+            }
+        });
+    }
+
+    /** Mọi ảnh đã xong thì chạy tiếp quy trình viết bài ngay, không đợi lượt cron sau. */
+    private function continue_article_after_images(int $post_id, string $meta_prefix, array $indexes, callable $is_done): void
+    {
+        clean_post_cache($post_id);
+        if ((int) get_post_meta($post_id, 'pg_crawl_status', true) !== 1) {
+            return;
+        }
+        foreach ($indexes as $index) {
+            if (!$is_done(get_post_meta($post_id, $meta_prefix . $index, true))) {
+                return;
+            }
+        }
+
+        $this->handle_article_by_post_id($post_id);
+    }
+
     /** Tìm item đầu tiên trong $positions_ai chưa có attachment_id. */
     private function auto_find_pending_item(int $post_id, array $positions_ai): ?bool
     {
@@ -308,6 +358,7 @@ trait SOCPostGenerationImageTrait
 
                 $caption = $this->convertString($item['caption']);
                 $section_summary = is_string($item['section_summary'] ?? null) ? $this->convertString($item['section_summary']) : '';
+                $prompts = $this->product_image_prompts($post_id);
                 $prompts[] = [
                     'type' => 'text',
                     'text' => <<<TXT
@@ -325,7 +376,7 @@ trait SOCPostGenerationImageTrait
 
                 $look = $this->get_image_look($partner_id, $post_id);
                 $ratio = $this->get_scoped_image_setting('pg_image_post_ratio', (int) $partner_id, 'post', $post_id);
-                $variant = $this->image_variant((int) $post_id + (int) $idx, $caption . ' ' . ($item['heading'] ?? ''));
+                $variant = $this->image_variant((int) $post_id + (int) $idx + 5 * (int) get_post_meta($post_id, 'pg_image_round', true), $caption . ' ' . ($item['heading'] ?? ''));
                 $system_prompt = $look !== 'infographic' ? $this->photo_system_prompt($look, (string) $ratio, trim((string) $addon_condition), $variant) : $this->build_image_system_prompt(
                     is_string($item['image_type'] ?? null) && trim($item['image_type']) !== ''
                         ? $item['image_type']
@@ -351,20 +402,33 @@ trait SOCPostGenerationImageTrait
                     return false;
                 }
                 if (!empty($new_images)) {
-                    $_image = $this->apply_image_look($new_images[0], $look, $partner_id, $caption, $section_summary, $variant);
+                    $_image = $this->apply_image_look($new_images[0], $look, $partner_id, $caption, $section_summary, $variant, is_array($item['overlay'] ?? null) ? $item['overlay'] : []);
                     echo '<img src="data:' . $_image['mimeType'] . ';base64,' . $_image['data'] . '" alt="' . esc_attr($item['caption']) . '"/><br>';
                     echo esc_html($item['caption']) . '<br>';
 
+                    // Lưu dữ liệu ảnh trước: nếu lưu vào thư viện bị lỗi thì lượt sau lưu lại, không phải tạo lại ảnh.
                     update_post_meta($post_id, $meta_key, $_image);
-                    $this->soc_add_event('pg_generate_handle_insert_content_auto_images', [$post_id, $idx]);
+                    $this->protect_image_saving($post_id, $meta_key . '_progress');
+                    $this->auto_upload_image($post_id, $idx, $meta_key);
                 }
             } elseif (is_array($meta)) {
                 $this->auto_upload_image($post_id, $idx, $meta_key);
-                $this->soc_add_event('pg_generate_handle_insert_content_auto_images', [$post_id, $idx]);
-            } elseif (is_numeric($meta)) {
+            }
+            $saved = is_numeric(get_post_meta($post_id, $meta_key, true));
+            if ($saved) {
                 $this->soc_clear_event('pg_generate_handle_insert_content_auto_images', [$post_id, $idx]);
+            } else {
+                $this->soc_add_event('pg_generate_handle_insert_content_auto_images', [$post_id, $idx]);
             }
             update_post_meta($post_id, $meta_key . '_progress', 0);
+            if ($saved) {
+                $this->continue_article_after_images(
+                    $post_id,
+                    'pg_postitions_ai_image_',
+                    array_keys((array) get_post_meta($post_id, 'pg_postitions_ai', true)),
+                    'is_numeric'
+                );
+            }
         }
     }
 
@@ -635,8 +699,6 @@ trait SOCPostGenerationImageTrait
                         'data' => $image_data,
                     ];
                     update_post_meta($post_id, $meta_key, $item_data);
-                    update_post_meta($post_id, $meta_key . '_progress', 0);
-                    return;
                 }
             }
             if (isset($item_data['data'])) {
@@ -653,6 +715,15 @@ trait SOCPostGenerationImageTrait
                 }
             }
             update_post_meta($post_id, $meta_key . '_progress', 0);
+            if (isset($result['insert'])) {
+                $this->soc_clear_event('pg_handle_manual_mode_image_index', [$post_id, $idx]);
+                $this->continue_article_after_images(
+                    $post_id,
+                    'pg_handle_manual_mode_image_index_',
+                    array_keys($images),
+                    static fn($data): bool => isset($data['insert'])
+                );
+            }
         }
     }
 
@@ -664,6 +735,7 @@ trait SOCPostGenerationImageTrait
     ): int {
         // Bước 1: phân tích từng URL ảnh chưa được xử lý
         $continue = true;
+        $scheduled = false;
         $news_images = [];
         foreach ($images as $i_img => $item) {
             $item_data = get_post_meta($post_id, 'pg_handle_manual_mode_image_index_' . $i_img, true);
@@ -674,8 +746,11 @@ trait SOCPostGenerationImageTrait
                 }
             } else {
                 $continue = false;
-                $this->soc_add_event('pg_handle_manual_mode_image_index', [$post_id, $i_img]);
+                $scheduled = $this->soc_add_event('pg_handle_manual_mode_image_index', [$post_id, $i_img]) || $scheduled;
             }
+        }
+        if ($scheduled) {
+            $this->request_cron_run();
         }
         if (!$continue) {
             return $this->done($post_id);
@@ -692,7 +767,11 @@ trait SOCPostGenerationImageTrait
             $positions_ai = [];
         }
         if (empty($positions_ai)) {
-            return $this->manual_select_positions($post_id, $partner_id, $positions, $ctx);
+            $this->manual_select_positions($post_id, $partner_id, $positions, $ctx);
+            $positions_ai = get_post_meta($post_id, 'pg_postitions_ai', true);
+            if (!is_array($positions_ai) || empty($positions_ai['sequence'])) {
+                return 0;
+            }
         }
 
         // Bước 4: tạo / upload ảnh cho từng vị trí đã chọn
@@ -814,6 +893,8 @@ trait SOCPostGenerationImageTrait
             $data = $this->handle_gemini_json($response);
             if (!empty($data) && $this->positions_have_section_summaries($data)) {
                 update_post_meta($post_id, 'pg_postitions_ai', $data);
+            } else {
+                $this->reject_image_positions($post_id);
             }
         }
 
@@ -879,7 +960,7 @@ trait SOCPostGenerationImageTrait
                 $prompt = $this->build_manual_prompt($position);
                 $prompt_options = [
                     'title' => $position['heading'],
-                    'index' => (int) $post_id + (int) $i,
+                    'index' => (int) $post_id + (int) $i + 5 * (int) get_post_meta($post_id, 'pg_image_round', true),
                     'content' => implode("\n", array_unique(array_filter(
                         array_intersect_key($position, array_flip(['caption', 'section_extract', 'section_summary'])),
                         'is_string'
@@ -895,10 +976,9 @@ trait SOCPostGenerationImageTrait
                     $item_data['caption'] = $position['caption'];
                     $item_data['position'] = $position['position'];
                     $item_data['heading'] = $position['heading'];
+                    // Lưu dữ liệu ảnh trước: nếu lưu vào thư viện bị lỗi thì lượt sau lưu lại, không phải tạo lại ảnh.
                     update_post_meta($post_id, $meta_key, $item_data);
-
-                    $this->soc_clear_event('pg_manual_process_sequence_index', [$post_id, $i]);
-                    return;
+                    $this->protect_image_saving((int) $post_id, $meta_key . '_progress');
                 } else {
                     update_post_meta($post_id, $meta_key . '_progress', 0);
                     return;
@@ -958,6 +1038,12 @@ trait SOCPostGenerationImageTrait
                 update_post_meta($post_id, $meta_key, $item_data);
                 $this->soc_clear_event('pg_manual_process_sequence_index', [$post_id, $i]);
                 update_post_meta($post_id, $meta_key . '_progress', 0);
+                $this->continue_article_after_images(
+                    (int) $post_id,
+                    'pg_manual_process_sequence_index_',
+                    array_keys($positions_ai['sequence']),
+                    static fn($data): bool => isset($data['attachment_id'])
+                );
                 return;
             }
             update_post_meta($post_id, $meta_key . '_progress', 0);
@@ -1046,6 +1132,7 @@ trait SOCPostGenerationImageTrait
     ): int {
         $final = [];
         $continue = true;
+        $scheduled = false;
         foreach ($positions_ai['sequence'] as $i => $item) {
             $item_data = get_post_meta($post_id, 'pg_manual_process_sequence_index_' . $i, true);
             if (isset($item_data['attachment_id'])) {
@@ -1058,8 +1145,11 @@ trait SOCPostGenerationImageTrait
                 $final[] = $item_data;
             } else {
                 $continue = false;
-                $this->soc_add_event('pg_manual_process_sequence_index', [$post_id, $i]);
+                $scheduled = $this->soc_add_event('pg_manual_process_sequence_index', [$post_id, $i]) || $scheduled;
             }
+        }
+        if ($scheduled) {
+            $this->request_cron_run();
         }
         if (!$continue) {
             return $this->done($post_id);
@@ -1755,8 +1845,14 @@ trait SOCPostGenerationImageTrait
         SYSTEM;
     }
 
-    private function auto_position_output_format(): string
+    /** $with_overlay: lấy luôn chữ in trên ảnh, đỡ một lượt gọi AI cho mỗi ảnh. */
+    private function auto_position_output_format(bool $with_overlay = false): string
     {
+        $overlay_field = $with_overlay ? ",\n            \"overlay\": {\"title\": \"...\", \"points\": [{\"label\": \"...\", \"detail\": \"...\"}]}" : '';
+        $overlay_rules = $with_overlay
+            ? "\n\n    **TRƯỜNG overlay** (chữ in trên ảnh, viết sau cùng):\n    Với mỗi ảnh, \"chủ đề\" là caption và \"nội dung\" là section_summary của chính ảnh đó.\n" . $this->image_overlay_rules()
+            : '';
+
         return <<<FORMAT
     **ĐỊNH DẠNG ĐẦU RA**:
     Chỉ trả về JSON thuần túy. KHÔNG markdown. KHÔNG ```json. KHÔNG giải thích.
@@ -1772,9 +1868,9 @@ trait SOCPostGenerationImageTrait
             "section_summary": "...",
             "image_type": "...",
             "image_style": "...",
-            "caption": "..."
+            "caption": "..."{$overlay_field}
         }
-    ]
+    ]{$overlay_rules}
     FORMAT;
     }
 

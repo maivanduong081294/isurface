@@ -241,10 +241,10 @@ trait SOCPostGenerationSourcePostTrait
 
     // ─── Ghi vào bài cũ ────────────────────────────────────────────────────────
 
-    /** Bài đang hiển thị chỉ được tự cập nhật khi cấu hình chọn "Xuất bản ngay". */
+    /** Bài đang hiển thị (bài có sẵn, hoặc bài do lần viết trước tạo ra) chỉ được tự cập nhật khi cấu hình chọn "Xuất bản ngay". */
     private function source_needs_review(int $post_id): bool
     {
-        $source = $this->get_available_source($this->get_source_id($post_id));
+        $source = $this->get_available_source($this->get_source_id($post_id)) ?: get_post($this->get_site_post_id($post_id) ?: -1);
 
         return $source
             && in_array($source->post_status, ['publish', 'private', 'future'], true)
@@ -287,7 +287,9 @@ trait SOCPostGenerationSourcePostTrait
         if ($excerpt !== '') {
             $data['post_excerpt'] = $excerpt;
         }
-        $result = wp_update_post(wp_slash($data), true);
+        $parts = $this->get_rewrite_parts($post_id);
+        $data = $this->only_rewritten_fields($post_id, $data);
+        $result = count($data) > 1 ? wp_update_post(wp_slash($data), true) : $source_id;
         if (is_wp_error($result)) {
             return $result;
         }
@@ -300,12 +302,17 @@ trait SOCPostGenerationSourcePostTrait
 
         // Từ khoá Rank Math đã nhập luôn được giữ; tiêu đề SEO được giữ nếu người dùng chọn.
         $keep = ['rank_math_focus_keyword'];
-        if (get_post_meta($post_id, 'pg_keep_seo_title', true)) {
+        if (!$parts && get_post_meta($post_id, 'pg_keep_seo_title', true)) {
             $keep[] = 'rank_math_title';
         }
         $keep = array_filter($keep, static fn(string $key): bool => (string) get_post_meta($source_id, $key, true) !== '');
-        $this->copy_article_seo_to_site_post($post_id, $source_id, $keep);
+        if ($this->writes_part($post_id, 'meta')) {
+            $this->copy_article_seo_to_site_post($post_id, $source_id, $keep);
+        }
         $this->copy_article_media_to_site_post($post_id, $source_id, true);
+        if ($source->post_type === 'product') {
+            $this->publish_product_specs($post_id, $source_id);
+        }
 
         do_action('spg_article_published_to_site', $source_id, $post_id, (int) get_post_meta($post_id, 'pg_partner', true));
 
@@ -319,15 +326,10 @@ trait SOCPostGenerationSourcePostTrait
             return $content;
         }
 
-        $images = array_values(array_unique($matches[0]));
-        $sections = preg_split('/(?=<h[2-6]\b)/i', $content);
-        $first = count($sections) > 1 ? 1 : 0; // Phần trước tiêu đề đầu tiên là mở bài.
-        $slots = count($sections) - $first;
-        foreach ($images as $index => $image) {
-            $sections[$first + intdiv($index * $slots, max($slots, count($images)))] .= "\n<p>{$image}</p>\n";
-        }
-
-        return implode('', $sections);
+        return $this->spread_images($content, array_map(
+            static fn(string $image): string => "<p>{$image}</p>",
+            array_values(array_unique($matches[0]))
+        ));
     }
 
     public function handle_restore_source(): void
@@ -364,6 +366,11 @@ trait SOCPostGenerationSourcePostTrait
         }
         foreach ((array) ($backup['meta'] ?? []) as $key => $value) {
             $value === '' ? delete_post_meta($source_id, $key) : update_post_meta($source_id, $key, wp_slash($value));
+        }
+
+        if (metadata_exists('post', $source_id, self::SPEC_TERMS_META)) {
+            $this->write_product_specs($source_id, []);
+            delete_post_meta($post_id, 'pg_spec_note');
         }
 
         // Lần đăng sau sẽ lưu lại nội dung cũ một lần nữa.

@@ -21,6 +21,12 @@ trait SOCPostGenerationArticleTrait
             update_post_meta($post_id, 'pg_crawl_step', $step);
         }
 
+        $next_step = $this->next_rewrite_step($post_id, $step);
+        if ($next_step !== $step) {
+            $step = $next_step;
+            update_post_meta($post_id, 'pg_crawl_step', $step);
+        }
+
         [$method, $title] = $step_map[$step];
         error_log("Đang thực hiện bước: {$post_id} - {$method} - {$title}");
         $addon_step = $method ? $this->{$method}($post_id) : -99;
@@ -33,12 +39,36 @@ trait SOCPostGenerationArticleTrait
             delete_post_meta($post_id, 'pg_crawl_outline');
             delete_post_meta($post_id, 'pg_crawl_handle_kw');
             delete_post_meta($post_id, 'pg_crawl_handle_outline');
+            delete_post_meta($post_id, 'pg_bad_output');
+            $this->clear_rewrite_state($post_id);
             update_post_meta($post_id, 'pg_crawl_status', 2);
             update_post_meta($post_id, 'pg_crawl_step', 0);
             $this->soc_clear_event('pg_handle_article_by_post_id', [$post_id]);
         } else {
             $this->soc_add_event('pg_handle_article_by_post_id', [$post_id]);
         }
+    }
+
+    /**
+     * AI có trả lời nhưng kết quả không dùng được. Đếm theo bước để không gọi lại mãi; AI hết lượt gọi thì không tính.
+     *
+     * @return bool true khi đã sai 3 lần: nơi gọi phải bỏ qua bước hoặc dừng bài, $message được báo cho người dùng.
+     */
+    private function ai_output_rejected(int $post_id, string $step, string $message): bool
+    {
+        $counts = get_post_meta($post_id, 'pg_bad_output', true);
+        $counts = is_array($counts) ? $counts : [];
+        $counts[$step] = ($counts[$step] ?? 0) + 1;
+        error_log("AI trả kết quả không dùng được - {$post_id} - {$step} - lần {$counts[$step]}");
+        if ($counts[$step] < 3) {
+            update_post_meta($post_id, 'pg_bad_output', $counts);
+            return false;
+        }
+
+        unset($counts[$step]);
+        update_post_meta($post_id, 'pg_bad_output', $counts);
+        update_post_meta($post_id, 'pg_article_error', wp_slash(trim(get_post_meta($post_id, 'pg_article_error', true) . ' ' . $message)));
+        return true;
     }
 
     private function set_progress(int $post_id, int $value): void
@@ -159,7 +189,11 @@ trait SOCPostGenerationArticleTrait
 
                 if (empty($parsed) || !$parsed['search_intent'] || empty($parsed['keywords'])) {
                     error_log('JSON parse error: ' . json_last_error_msg());
-                    return $this->done($post_id);
+                    if (!$this->ai_output_rejected($post_id, 'keywords', __('AI không phân tích được từ khoá nên bài dùng đúng từ khoá bạn nhập.', 'spg'))) {
+                        return $this->done($post_id);
+                    }
+                    $keywords = array_values($keywords);
+                    $parsed = ['search_intent' => '', 'keywords' => ['primary' => $keywords[0], 'secondary' => array_slice($keywords, 1)]];
                 }
 
                 $apiKey = $result['key'];
@@ -642,6 +676,9 @@ trait SOCPostGenerationArticleTrait
                 $prompts[] = "outline:\n" . $outline;
             }
             $prompts[] = $prompt_article;
+            if (!empty(((array) get_post_meta($post_id, 'pg_bad_output', true))['content'])) {
+                $prompts[] = 'Lần trước bạn chỉ trả về dàn ý hoặc bài quá ngắn. Lần này viết bài hoàn chỉnh, đủ các đoạn văn cho từng mục trong outline, ít nhất 400 từ.';
+            }
             $prompts[] = "
             ========================
             FINAL REQUIREMENT
@@ -676,6 +713,9 @@ trait SOCPostGenerationArticleTrait
             $word_count = preg_split('/\s+/u', trim($plain_content), -1, PREG_SPLIT_NO_EMPTY);
             $word_count = is_array($word_count) ? count($word_count) : 0;
             if ($word_count < $minimum_article_words) {
+                if ($this->ai_output_rejected($post_id, 'content', sprintf(__('Đã dừng: AI viết 3 lần đều quá ngắn (lần cuối %1$d từ, cần ít nhất %2$d). Hãy kiểm tra Prompt viết bài, bổ sung Outline hoặc đổi model rồi viết lại.', 'spg'), $word_count, $minimum_article_words))) {
+                    return $this->done($post_id, -99);
+                }
                 error_log("Article generation for post {$post_id} appears outline-only: {$word_count} words (minimum {$minimum_article_words}). Rerunning the outline step.");
                 return $this->done($post_id, -1);
             }
@@ -998,6 +1038,10 @@ SYSTEM;
                         return $this->done($post_id, 2);
                     }
                 }
+                if ($this->ai_output_rejected($post_id, 'analytic_source', __('AI không phân tích được đoạn cần dẫn nguồn nên bài không có nguồn.', 'spg'))) {
+                    delete_post_meta($post_id, 'pg_analytic_source');
+                    return $this->done($post_id, 4);
+                }
             }
 
             return $this->done($post_id);
@@ -1122,6 +1166,9 @@ SYSTEM;
                         update_post_meta($source_scope_id, $source_settings['cache_key'], array_values($sources));
                         return $this->done($post_id, 1);
                     }
+                }
+                if ($this->ai_output_rejected($post_id, 'source_list', __('AI không lập được danh sách nguồn cho phép nên bài không có nguồn.', 'spg'))) {
+                    return $this->done($post_id, 3);
                 }
             }
 
@@ -1728,28 +1775,12 @@ SYSTEM;
             $content = get_post_field('post_content', $post_id, 'raw');
             $keywords = (array) get_post_meta($post_id, 'pg_crawl_handle_kw', true);
 
-            $check_list = get_post_meta($post_id, 'pg_check_list_result', true);
             $fixed_list = [];
-            $check_groups = is_array($check_list) && is_array($check_list['nhom'] ?? null)
-                ? $check_list['nhom']
-                : [];
-            foreach ($check_groups as $group) {
-                if (!is_array($group) || !is_array($group['tieu_chi'] ?? null)) {
-                    continue;
-                }
-                foreach ($group['tieu_chi'] as $tc) {
-                    if (!is_array($tc)) {
-                        continue;
-                    }
-                    if (($tc['dat'] ?? null) !== 'DAT' && ($tc['dat'] ?? null) !== true) {
-                        $lydo = $this->handle_reason_checklist($tc['ly_do'] ?? '');
-
-                        $fixed_list[] = [
-                            'ten' => $tc['ten'] ?? '',
-                            'ly_do' => $lydo,
-                        ];
-                    }
-                }
+            foreach ($this->failed_checklist_items(get_post_meta($post_id, 'pg_check_list_result', true)) as $tc) {
+                $fixed_list[] = [
+                    'ten' => $tc['ten'] ?? '',
+                    'ly_do' => $this->handle_reason_checklist($tc['ly_do'] ?? ''),
+                ];
             }
 
             if (!$content || empty($keywords) || empty($fixed_list)) {
@@ -1883,6 +1914,9 @@ SYSTEM;
             if ($this->is_valid_response_v3($result)) {
 
                 $data = $this->handle_gemini_json($result['text']);
+                if (!is_array($data) || !is_string($data['content'] ?? null) || trim($data['content']) === '') {
+                    return $this->done($post_id, $this->ai_output_rejected($post_id, 'fix_content', __('AI không sửa được các lỗi trong checklist, hãy tự kiểm tra lại.', 'spg')) ? 1 : 0);
+                }
                 if (!empty($data)) {
                     $content = $this->clean_html_content($data['content']);
                     $title = '';
@@ -1891,13 +1925,26 @@ SYSTEM;
                         $title = trim(strip_tags($m[1]));
                     }
 
-                    $meta_title = $data['meta_title'];
-                    if (isset($meta_title['changed']) && $meta_title['changed'] && isset($meta_title['value']) && $meta_title['value']) {
+                    $changed_meta = [];
+                    foreach (['meta_title', 'meta_description'] as $key) {
+                        if (!empty($data[$key]['changed']) && is_string($data[$key]['value'] ?? null) && trim($data[$key]['value']) !== '') {
+                            $changed_meta[$key] = $data[$key]['value'];
+                        }
+                    }
+                    if ($changed_meta && $this->writes_part($post_id, 'meta')) {
+                        foreach ($this->fix_text_lengths($post_id, $changed_meta) as $key => $value) {
+                            $data[$key]['value'] = $value;
+                        }
+                    }
+
+                    $meta_title = $data['meta_title'] ?? [];
+                    $writes_meta = $this->writes_part($post_id, 'meta');
+                    if ($writes_meta && isset($meta_title['changed']) && $meta_title['changed'] && isset($meta_title['value']) && $meta_title['value']) {
                         update_post_meta($post_id, 'rank_math_title', $meta_title['value']);
                     }
 
-                    $meta_description = $data['meta_description'];
-                    if (isset($meta_description['changed']) && $meta_description['changed'] && isset($meta_description['value']) && $meta_description['value']) {
+                    $meta_description = $data['meta_description'] ?? [];
+                    if ($writes_meta && isset($meta_description['changed']) && $meta_description['changed'] && isset($meta_description['value']) && $meta_description['value']) {
                         update_post_meta($post_id, 'rank_math_description', $meta_description['value']);
                     }
 
@@ -1952,18 +1999,24 @@ SYSTEM;
                 if ($result > 0) {
                     return $result + $addonStep;
                 }
-                return $result;
+                return $this->image_positions_failed($post_id) ? $this->done($post_id, $this->article_images_bypass_step_count($partner_id)) : $result;
             }
 
             $result = $this->handle_manual_mode($post_id, $partner_id, $images, $ctx);
             if ($result > 0) {
                 return $result + $addonStep;
             }
-            return $result;
+            return $this->image_positions_failed($post_id) ? $this->done($post_id, $this->article_images_bypass_step_count($partner_id)) : $result;
         } catch (Exception $e) {
             error_log("handle_article_images [{$post_id}]: " . $e->getMessage());
             return $this->done($post_id);
         }
+    }
+
+    /** AI đã 3 lần trả vị trí chèn ảnh không dùng được: bài hoàn tất mà không có ảnh. */
+    private function image_positions_failed(int $post_id): bool
+    {
+        return (bool) delete_post_meta($post_id, 'pg_image_positions_failed');
     }
 
     private function article_images_bypass_step_count(int $partner_id): int

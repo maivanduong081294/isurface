@@ -1782,7 +1782,10 @@ trait SOCPostGenerationMediaTrait
         $post_id = intval($_POST['post_id'] ?? 0);
         $result = $this->handle_article_quanlity_content($post_id);
         if (!$result) {
-            !wp_send_json_error(['message' => 'Không nhận được kết quả từ AI.']);
+            wp_send_json_error(['message' => 'Không nhận được kết quả từ AI.']);
+        }
+        if (get_post_meta($post_id, 'pg_check_list_error', true)) {
+            wp_send_json_error(['message' => __('AI trả kết quả sai định dạng. Hãy thử lại.', 'spg')]);
         }
         wp_send_json_success();
     }

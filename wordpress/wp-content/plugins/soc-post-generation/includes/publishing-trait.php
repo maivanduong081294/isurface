@@ -142,6 +142,8 @@ trait SOCPostGenerationPublishingTrait
 
             $prompt_meta = $this->get_article_prompt_config_for_post($post_id)['meta_prompt'] ?? '';
             $prompt_excerpt = $this->get_excerpt_prompt($post_id);
+            $prompt_meta = $this->writes_part($post_id, 'meta') ? $prompt_meta : '';
+            $prompt_excerpt = $this->writes_part($post_id, 'excerpt') ? $prompt_excerpt : '';
             if (!$prompt_meta && !$prompt_excerpt) {
                 $step_advance = 1;
                 if (empty($this->get_article_prompt_config_for_post($post_id)['qc_check_list'])) {
@@ -191,6 +193,7 @@ trait SOCPostGenerationPublishingTrait
             // $saved = $this->meta_generate_and_save($post_id, $partner_id, $prompt_meta, $keywords);
             // Meta và mô tả ngắn dùng chung một lượt gọi AI.
             $prompts[] = implode("\n\n", array_filter([$prompt_meta, $prompt_excerpt]))
+                . $this->length_instruction($post_id, [...($prompt_meta ? ['meta_title', 'meta_description'] : []), ...($prompt_excerpt ? ['short_description'] : [])])
                 . $this->meta_output_format((bool) $prompt_meta, (bool) $prompt_excerpt);
 
             $result = $this->call_gemini_v3($partner_id, $prompts, $call_system, $gemini, $interaction_id, false, $post_id);
@@ -209,9 +212,13 @@ trait SOCPostGenerationPublishingTrait
             );
             foreach ($required_keys as $key) {
                 if (!is_array($data) || !is_string($data[$key] ?? null) || trim($data[$key]) === '') {
-                    return $this->done($post_id);
+                    return $this->done($post_id, $this->ai_output_rejected($post_id, 'meta', __('AI không viết được meta hoặc mô tả ngắn. Hãy viết lại riêng phần đó.', 'spg'))
+                        ? (empty($this->get_article_prompt_config_for_post($post_id)['qc_check_list']) ? 3 : 1)
+                        : 0);
                 }
             }
+
+            $data = array_merge($data, $this->fix_text_lengths($post_id, array_map('strval', array_intersect_key($data, array_flip($required_keys)))));
 
             if ($prompt_meta) {
                 update_post_meta($post_id, 'rank_math_title', $data['meta_title']);
@@ -334,7 +341,8 @@ trait SOCPostGenerationPublishingTrait
             if ($this->allow_create_thumbnail($post_id)) {
                 $auto[] = 'thumbnail';
             }
-            if (!empty($auto)) {
+            // Nội dung không đổi thì không tạo lại audio, gallery và ảnh đại diện.
+            if (!empty($auto) && $this->writes_part($post_id, 'content')) {
                 $this->handle_push_cms_auto($post_id);
                 return $this->done($post_id, -99);
             } else {
@@ -366,6 +374,14 @@ trait SOCPostGenerationPublishingTrait
                 return $this->done($post_id, 1);
             }
 
+            // Lần 2 (ngay sau bước tạo ảnh): lần 1 đã đạt hết nên bài không bị sửa, không cần chấm lại.
+            if ($this->is_step_after_images($post_id)) {
+                $old_result = get_post_meta($post_id, 'pg_check_list_result', true);
+                if (!empty($old_result['nhom']) && !$this->failed_checklist_items($old_result)) {
+                    return $this->done($post_id, 1);
+                }
+            }
+
             $completed_without_new_result = false;
             $saved = $this->quality_run_checklist(
                 $post_id,
@@ -381,6 +397,30 @@ trait SOCPostGenerationPublishingTrait
         }
     }
 
+
+    /** Bài đang chạy quy trình tự động và ở bước ngay sau "Tạo ảnh". */
+    private function is_step_after_images(int $post_id): bool
+    {
+        $step = (int) get_post_meta($post_id, 'pg_crawl_step', true);
+
+        return (int) get_post_meta($post_id, 'pg_crawl_status', true) === 1
+            && ($this->generator_step_map()[$step - 1][0] ?? '') === 'handle_article_images';
+    }
+
+    /** Tiêu chí không đạt. "Không áp dụng" không phải là lỗi. */
+    private function failed_checklist_items($result): array
+    {
+        $failed = [];
+        foreach (is_array($result) && is_array($result['nhom'] ?? null) ? $result['nhom'] : [] as $group) {
+            foreach (is_array($group) && is_array($group['tieu_chi'] ?? null) ? $group['tieu_chi'] : [] as $item) {
+                if (is_array($item) && !in_array($item['dat'] ?? null, ['DAT', 'KHONG_AP_DUNG', true], true)) {
+                    $failed[] = $item;
+                }
+            }
+        }
+
+        return $failed;
+    }
 
     private function quality_run_checklist(
         int $post_id,
@@ -404,18 +444,6 @@ trait SOCPostGenerationPublishingTrait
 
         $has_old = !empty($old_result);
         if ($has_old) {
-            $checklist_fail = false;
-            foreach ($old_result['nhom'] as $group) {
-                foreach ($group['tieu_chi'] as $tc) {
-                    if ($tc['dat'] !== TRUE) {
-                        $checklist_fail = true;
-                        break;
-                    }
-                }
-            }
-            if (!$checklist_fail) {
-                return true;
-            }
             $content = $this->apply_sil($partner_id, $post_id, $content);
             $content = preg_replace('/(<a\s[^>]*?)\s+rel=["\'][^"\']*["\']([^>]*>)/i', '$1$2', $content);
         }
@@ -437,6 +465,7 @@ trait SOCPostGenerationPublishingTrait
             "[CONTENT] => <h1>{$title}</h1>{$content}",
             "**Meta Title** => {$meta_title}",
             "**Meta Description** => {$meta_description}",
+            $this->length_facts($post_id),
         ];
 
         if ($has_old) {
@@ -455,18 +484,33 @@ trait SOCPostGenerationPublishingTrait
 
         // Content check không dùng interaction_id ở bước sau, nên gọi trực tiếp
         // generateContent để tránh phải chờ workflow /interactions/ hoàn tất.
-        $result = $gemini->generate_content_AI($prompts, [], [], $system);
+        // AI đôi khi trả về sai định dạng; chấm lại một lần trước khi bỏ qua.
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $result = $gemini->generate_content_AI($prompts, [], [], $system);
+            if (!is_string($result) || trim($result) === '' || $result === 'No response returned!') {
+                return false;
+            }
 
-        if (!is_string($result) || trim($result) === '' || $result === 'No response returned!') {
-            return false;
+            $data = $this->handle_gemini_json($result);
+            if (is_array($data) && !empty($data['nhom']) && is_array($data['nhom'])) {
+                break;
+            }
+            $data = [];
+            error_log(sprintf(
+                'Checklist sai định dạng (lần %d) - Post ID: %d - %d ký tự - đầu: %s - cuối: %s',
+                $attempt,
+                $post_id,
+                mb_strlen($result),
+                mb_substr(trim($result), 0, 150),
+                mb_substr(trim($result), -150)
+            ));
         }
-
-        $data = $this->handle_gemini_json($result);
-        if (empty($data)) {
+        if (!$data) {
             $completed_without_new_result = true;
-            error_log("Quality check completed without a new result - Post ID: {$post_id}");
+            update_post_meta($post_id, 'pg_check_list_error', 1);
             return false;
         }
+        delete_post_meta($post_id, 'pg_check_list_error');
 
         $interaction_ids = [];
         $interaction_ids['check'] = '';
@@ -478,7 +522,7 @@ trait SOCPostGenerationPublishingTrait
         return true;
     }
 
-    /** Phần bổ sung vào system prompt: cách làm việc + quy tắc đếm ký tự. */
+    /** Phần bổ sung vào system prompt: cách làm việc và cách chấm độ dài. */
     private function quality_system_suffix(): string
     {
         return <<<'SYSTEM'
@@ -498,17 +542,9 @@ trait SOCPostGenerationPublishingTrait
     - Không viết lại bài — chỉ chỉ ra vấn đề và gợi ý hướng sửa.
     - Ưu tiên tính chính xác của thông tin sản phẩm trên hết.
  
-    # ⚠️ QUY TẮC ĐẾM KÝ TỰ — BẮT BUỘC — ĐỌC TRƯỚC KHI LÀM BẤT CỨ VIỆC GÌ
-    > **1 ký tự = 1 Unicode code point, bất kể loại ký tự là gì.**
-    - Chữ có dấu tiếng Việt: à ă ấ ề ổ ụ ắ … → mỗi chữ = 1
-    - Khoảng trắng → 1
-    - Dấu câu . , : ; ! ? | – — … → mỗi dấu = 1
- 
-    ## Quy trình bắt buộc mỗi khi output nội dung có giới hạn ký tự
-    1. Viết bản nháp
-    2. Đếm thủ công từng ký tự một
-    3. Báo cáo số ký tự thực tế ngay sau nội dung
-    4. Không bao giờ đưa ra con số mà chưa đếm từng ký tự
+    ## TIÊU CHÍ VỀ ĐỘ DÀI
+    - Số ký tự và số từ đã được đếm sẵn ở phần [ĐỘ DÀI ĐÃ ĐẾM CHÍNH XÁC]. So số đó với giới hạn của tiêu chí, không tự đếm lại.
+    - Nằm trong giới hạn là đạt. Nêu đúng con số đó trong lý do.
     SYSTEM;
     }
 
@@ -565,6 +601,8 @@ trait SOCPostGenerationPublishingTrait
         - "DAT"           → tiêu chí được đáp ứng
         - "KHONG_DAT"     → tiêu chí không được đáp ứng
         - "KHONG_AP_DUNG" → tiêu chí không áp dụng cho vị trí này
+
+        Trong các chuỗi, khi trích dẫn bài viết thì dùng dấu nháy đơn ', không dùng dấu nháy kép và không xuống dòng.
 
         Nghiêm cấm: true, false, 1, 0, "Đạt", "đạt"
 
@@ -1275,7 +1313,57 @@ trait SOCPostGenerationPublishingTrait
             }
         }
 
+        // Có lời dẫn trước hoặc sau JSON, hoặc JSON lỗi nhẹ.
+        $length = strcspn($content, '{[');
+        $end = max((int) strrpos($content, '}'), (int) strrpos($content, ']'));
+        if ($end > $length) {
+            $json = substr($content, $length, $end - $length + 1);
+            foreach ([$json, $this->repair_json($json)] as $candidate) {
+                $decoded = json_decode($candidate, true);
+                // Bỏ qua những thứ như [1] trong văn bản thường.
+                if (is_array($decoded) && (!array_is_list($decoded) || is_array($decoded[0] ?? null))) {
+                    return $decoded;
+                }
+            }
+        }
+
         return [];
+    }
+
+    /** Sửa lỗi JSON hay gặp của AI: nháy kép và xuống dòng trong chuỗi, dấu \ và dấu phẩy thừa. */
+    private function repair_json(string $json): string
+    {
+        $result = '';
+        $in_string = false;
+        $open = []; // Các { [ đang mở.
+        for ($i = 0, $length = strlen($json); $i < $length; $i++) {
+            $char = $json[$i];
+            if (!$in_string) {
+                if ($char === ',' && preg_match('/\G\s*[}\]]/', $json, $match, 0, $i + 1)) {
+                    continue;
+                }
+                if ($char === '{' || $char === '[') {
+                    $open[] = $char;
+                } elseif ($char === '}' || $char === ']') {
+                    array_pop($open);
+                }
+                $in_string = $char === '"';
+                $result .= $char;
+            } elseif ($char === '\\') {
+                $next = $json[++$i] ?? '';
+                $result .= $next !== '' && str_contains('"\\/bfnrtu', $next) ? '\\' . $next : $next;
+            } elseif ($char === '"') {
+                // Nháy kết thúc chuỗi luôn đứng trước : } ] hoặc dấu phẩy rồi tới khoá (trong object) hay giá trị (trong mảng) tiếp theo.
+                $next = end($open) === '{' ? '"\w+"\s*:' : '["{\[]|-?\d|true\b|false\b|null\b';
+                $closes = preg_match('/\G\s*(?:[:}\]]|,\s*(?:[}\]]|' . $next . ')|$)/', $json, $match, 0, $i + 1) === 1;
+                $in_string = !$closes;
+                $result .= $closes ? '"' : '\\"';
+            } else {
+                $result .= ["\n" => '\n', "\r" => '', "\t" => '\t'][$char] ?? $char;
+            }
+        }
+
+        return $result;
     }
 
 
@@ -1569,9 +1657,17 @@ trait SOCPostGenerationPublishingTrait
     {
         $raw = get_post_meta($post->ID, 'pg_check_list_result', true);
         if (empty($raw)) {
-            echo '<p>';
-            _e('Chưa có dữ liệu.', 'spg');
-            echo '</p>';
+            echo '<p>' . (get_post_meta($post->ID, 'pg_check_list_error', true)
+                ? esc_html__('AI đã chấm nhưng trả kết quả sai định dạng nên không lưu được. Nội dung bài không bị ảnh hưởng. Hãy bấm chấm lại.', 'spg')
+                : esc_html__('Chưa có dữ liệu.', 'spg')) . '</p>';
+            if (
+                $this->article_has_content($post->ID)
+                && (int) get_post_meta($post->ID, 'pg_crawl_status', true) !== 1
+                && !empty($this->get_article_prompt_config_for_post($post->ID)['qc_check_list'])
+            ) {
+                echo '<p><button type="button" id="pg-recheck-btn" class="button button-primary" data-post-id="' . (int) $post->ID . '">' . esc_html__('Chấm checklist', 'spg') . '</button>'
+                    . '<span id="pg-recheck-status" style="margin-left:12px;font-size:13px;color:#666;"></span></p>';
+            }
             return;
         }
 
@@ -1709,7 +1805,6 @@ trait SOCPostGenerationPublishingTrait
         switch ($type) {
             case 'text':
             case 'number':
-            case 'password':
             case 'email':
             case 'tel':
             case 'date':
@@ -1731,6 +1826,18 @@ trait SOCPostGenerationPublishingTrait
                     $addon .= ' placeholder="' . $placeholder . '"';
                 }
                 $render .= '<input type="' . esc_attr($type) . '" id="' . $id . '" class="' . esc_attr($input_class) . '" name="' . $name . '" value="' . esc_attr($value) . '"' . $addon . '/>';
+                break;
+
+            // Khoá API: ô luôn trống, bản che nằm ở placeholder, key thật không có trong mã nguồn HTML.
+            // new-password: để trình duyệt không tự điền mật khẩu đăng nhập vào rồi bị lưu thành key.
+            case 'password':
+                $masked = $this->mask_secret((string) $wp_data_value);
+                $render .= '<input type="password" id="' . $id . '" class="' . esc_attr($input_class) . '" name="' . esc_attr($name) . '" value="" placeholder="' . esc_attr($masked !== '' ? $masked : $placeholder) . '" autocomplete="new-password"' . ($readonly ? ' readonly="true"' : '') . '/>';
+                if ($masked !== '') {
+                    $render .= ' <button type="button" class="button spg-secret-clear" data-undo="' . esc_attr__('Hoàn tác', 'spg') . '" data-pending="' . esc_attr__('Key sẽ bị xoá khi bấm Cập nhật', 'spg') . '">' . esc_html__('Xoá key', 'spg') . '</button>'
+                        . '<input type="hidden" name="pg_clear_secrets[]" value="' . esc_attr($name) . '" disabled />'
+                        . '<p class="description">' . esc_html__('Đã lưu key. Để trống nếu không đổi, dán key mới để thay.', 'spg') . '</p>';
+                }
                 break;
 
             case 'true/false':
@@ -1958,6 +2065,28 @@ trait SOCPostGenerationPublishingTrait
         }
 
         return $html;
+    }
+
+    /** AIza****wxyz. Key quá ngắn thì che hết để không lộ phần lớn key. */
+    private function mask_secret(string $secret): string
+    {
+        $secret = trim($secret);
+        if ($secret === '') {
+            return '';
+        }
+
+        return strlen($secret) < 16 ? '****' : substr($secret, 0, 4) . '****' . substr($secret, -4);
+    }
+
+    /** Ô trống là giữ key đang lưu; chỉ gỡ khi đã bấm nút "Xoá key". Key thật không có dấu * nên bản che dán vào cũng bị bỏ qua. */
+    private function resolve_posted_secret($posted, $saved, bool $clear): string
+    {
+        $posted = is_scalar($posted) ? sanitize_text_field(trim((string) $posted)) : '';
+        if ($posted !== '' && !str_contains($posted, '*')) {
+            return $posted;
+        }
+
+        return $clear || !is_string($saved) ? '' : $saved;
     }
 
     private function render_repeater_row(
