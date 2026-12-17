@@ -76,9 +76,11 @@ if ( $silver_footer_meta || $silver_share ) : ?>
 			<?php if ( $silver_author_desc ) : ?>
 				<p class="author-desc"><?php echo wp_kses_post( $silver_author_desc ); ?></p>
 			<?php endif; ?>
+			<?php if ( silver_blog_author_link_enabled() ) : ?>
 			<a class="entry-author__link" href="<?php echo esc_url( get_author_posts_url( $silver_author_id ) ); ?>">
 				<?php esc_html_e( 'View all posts', 'silver' ); ?> <?php echo get_silver_icon( 'icon-angle-right' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 			</a>
+			<?php endif; ?>
 		</div>
 	</div>
 <?php endif; ?>

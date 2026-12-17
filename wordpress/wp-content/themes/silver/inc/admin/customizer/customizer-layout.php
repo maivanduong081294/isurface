@@ -199,6 +199,7 @@ function silver_customizer_layout( $wp_customize ) {
 	$root    = silver_customizer_layout_root();
 	$channel = __( 'Turn the channels on and order them in Floating contact > Channels.', 'silver' );
 	$descs   = array(
+		'silver-blog-card' => __( 'Mặc định cho item bài viết ở trang blog, lưu trữ và phần tử Blog posts / Posts (không chọn template); giá trị đặt riêng ở phần tử được ưu tiên. Bố cục Normal / Inline chuyển sang dạng thẻ khi có tùy chọn được đặt.', 'silver' ),
 		'silver-fc-chat'   => $channel,
 		'silver-fc-social' => $channel,
 		'silver-fc-shops'  => $channel,

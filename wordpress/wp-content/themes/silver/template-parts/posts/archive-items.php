@@ -48,13 +48,7 @@ if ('vertical' === $style) {
 if ('normal' !== $style) {
 	$item_atts['title_size'] = 'large';
 }
-$item_options = require get_template_directory() . '/inc/helpers/blog-post-item-options.php';
-foreach ($item_options as $attribute => $field) {
-	$value = get_theme_mod('blog_item_' . $attribute, '');
-	if ('' === $value || null === $value) continue;
-	if (isset($field['choices']) && 'select' === $field['type'] && ! array_key_exists($value, $field['choices'])) continue;
-	$item_atts[$attribute] = 'excerpt_length' === $attribute ? max(5, min(100, (int) $value)) : $value;
-}
+$item_atts = array_merge($item_atts, silver_blog_item_atts());
 ?>
 <div id="post-list">
 	<?php echo silver_blog_list_title_html(); // Blog Layout > Posts list title (H2). ?>

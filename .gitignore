@@ -5,10 +5,13 @@
 # WordPress runtime/config generated per environment
 wordpress/.htaccess
 wordpress/wp-content/themes/dienlanh-child/
+wordpress/wp-content/themes/seooneclick/
 wordpress/wp-config.php
 wordpress/wp-content/cache/
 wordpress/wp-content/upgrade/
 wordpress/wp-content/uploads/
+wordpress/wp-content/plugins/dlt-post-importer/
+wordpress/wp-content/plugins/soc-api-create-post/
 
 # Local/editor files
 .vscode/

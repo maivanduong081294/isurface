@@ -139,6 +139,29 @@ class Silver_Infinite_Scroll {
 	}
 
 	/**
+	 * URL of the next page of the archive.
+	 *
+	 * @return string Empty on the last page.
+	 */
+	private function get_next_page_url() {
+		if ( 'shop' === $this->context ) {
+			$current = (int) wc_get_loop_prop( 'current_page' );
+			$total   = (int) wc_get_loop_prop( 'total_pages' );
+		} else {
+			$current = (int) get_query_var( 'paged' );
+			$total   = (int) $GLOBALS['wp_query']->max_num_pages;
+		}
+		$current = max( 1, $current );
+
+		if ( $current >= $total ) {
+			return '';
+		}
+
+		// The same URL as the pagination (woocommerce/loop/pagination.php).
+		return remove_query_arg( 'add-to-cart', get_pagenum_link( $current + 1, false ) );
+	}
+
+	/**
 	 * Add extension CSS
 	 */
 	public function add_css() {
@@ -149,6 +172,11 @@ class Silver_Infinite_Scroll {
 			<?php echo 'blog' === $this->context ? '#post-list .page-numbers.nav-pagination' : '.archive .woocommerce-pagination'; ?> {
 				display: none;
 			}
+			<?php if ( 'shop' === $this->context ) : // Its wrapper would still take a row gap. ?>
+			.archive .container:has(> .woocommerce-pagination) {
+				display: none;
+			}
+			<?php endif; ?>
 		</style>
 		<?php
 		$css = ob_get_clean();

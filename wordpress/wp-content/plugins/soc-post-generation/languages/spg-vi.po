@@ -1,0 +1,1019 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: SEOoneclick - Post Generation\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-03 08:22+0000\n"
+"PO-Revision-Date: 2026-11-05 03:36+0000\n"
+"Last-Translator: \n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.9; wp-7.1.4; php-8.3.36\n"
+"X-Domain: spg"
+
+#: includes/admin-trait.php:210
+#, php-format
+msgid "%1$d item xử lý thất bại (%2$s) — vui lòng kiểm tra lại hoặc thử lại."
+msgid_plural ""
+"%1$d items xử lý thất bại (%2$s) — vui lòng kiểm tra lại hoặc thử lại."
+msgstr[0] "%1$d mục xử lý thất bại (%2$s) — vui lòng kiểm tra hoặc thử lại."
+
+#: includes/admin-ui-trait.php:224
+#, php-format
+msgid "%s mới"
+msgstr "%s mới"
+
+#: includes/admin-meta-boxes-trait.php:880
+#: includes/admin-meta-boxes-trait.php:952
+msgid "1, 2, 3, 4, 5"
+msgstr "1, 2, 3, 4, 5"
+
+#: includes/admin-trait.php:432
+msgid "Action"
+msgstr "Thao tác"
+
+#: includes/publishing-trait.php:1991
+msgid "Add Row"
+msgstr "Thêm dòng"
+
+#: includes/admin-meta-boxes-trait.php:10
+msgid "Admin - Config"
+msgstr "Quản trị - Cấu hình"
+
+#: includes/admin-ui-trait.php:337 includes/meta-boxes/gemini_api-config.php:10
+msgid "API Key"
+msgstr "Khóa API"
+
+#: includes/admin-meta-boxes-trait.php:648
+msgid "API Key - Generate Content"
+msgstr "Khóa API - Tạo nội dung"
+
+#: includes/admin-meta-boxes-trait.php:643
+msgid "API Key - Generate Image"
+msgstr "Khóa API - Tạo hình ảnh"
+
+#: includes/admin-ui-trait.php:237
+msgid "API Tạo bài"
+msgstr "API tạo bài viết"
+
+#: includes/admin-trait.php:435
+msgid "Args"
+msgstr "Tham số"
+
+#: includes/admin-meta-boxes-trait.php:817
+#: includes/admin-meta-boxes-trait.php:1310
+msgid "Audio"
+msgstr "Âm thanh"
+
+#: includes/admin-trait.php:180
+msgid "Audio, Gallery và Push CMS"
+msgstr "Âm thanh, thư viện ảnh và đẩy lên CMS"
+
+#: includes/admin-trait.php:27
+msgid "Audio, Gallery, Push"
+msgstr "Âm thanh, thư viện ảnh, đẩy dữ liệu"
+
+#: includes/admin-meta-boxes-trait.php:753
+msgid "Auto Push"
+msgstr "Tự động đẩy"
+
+#: includes/admin-ui-trait.php:254
+msgid "Bài viết"
+msgstr "Bài viết"
+
+#: includes/publishing-trait.php:1368
+msgid "Bài viết chưa có giá trị pg_partner."
+msgstr "Bài viết chưa được gán giá trị pg_partner."
+
+#: includes/admin-ui-trait.php:756 includes/admin-ui-trait.php:778
+msgid "Bạn không có quyền cập nhật đối tác này."
+msgstr "Bạn không có quyền cập nhật thông tin đối tác này."
+
+#: includes/admin-meta-boxes-trait.php:789
+msgid "Category"
+msgstr "Danh mục"
+
+#: includes/publishing-trait.php:2053
+msgid "Change media"
+msgstr "Thay đổi tệp phương tiện"
+
+#: includes/publishing-trait.php:1409
+msgid "Check List Result"
+msgstr "Kết quả danh sách kiểm tra."
+
+#: includes/admin-meta-boxes-trait.php:1062
+#: includes/admin-meta-boxes-trait.php:1136
+msgid "Chiều ngang hình tối đa (Width)"
+msgstr "Chiều rộng tối đa của hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:681
+msgid "Cho phép chèn Internal Links"
+msgstr "Cho phép chèn liên kết nội bộ"
+
+#: includes/admin-meta-boxes-trait.php:665
+msgid "Cho phép tạo Audio"
+msgstr "Cho phép tạo âm thanh"
+
+#: includes/admin-meta-boxes-trait.php:669
+msgid "Cho phép tạo Gallery"
+msgstr "Cho phép tạo thư viện ảnh"
+
+#: includes/admin-meta-boxes-trait.php:661
+msgid "Cho phép tạo Hình ảnh"
+msgstr "Cho phép tạo hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:673
+msgid "Cho phép tạo Thumbnail"
+msgstr "Cho phép tạo Thumbnail"
+
+#: includes/admin-meta-boxes-trait.php:677
+msgid "Cho phép tạo Video"
+msgstr "Cho phép tạo video"
+
+#: includes/admin-trait.php:140
+msgid ""
+"Chưa cài Google API Client. Hãy chạy composer install trong thư mục plugin."
+msgstr ""
+"Chưa cài Google API Client. Hãy chạy lệnh composer install trong thư mục "
+"plugin."
+
+#: includes/publishing-trait.php:1422
+msgid "Chưa có dữ liệu."
+msgstr "Chưa có dữ liệu."
+
+#: includes/admin-meta-boxes-trait.php:1262
+msgid "Chất lượng ảnh"
+msgstr "Chất lượng hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1293
+msgid "Chỉ thuyết minh"
+msgstr "Chỉ tạo lời thuyết minh"
+
+#: includes/admin-ui-trait.php:1148
+msgid "Chỉnh sửa bài viết"
+msgstr "Chỉnh sửa bài viết"
+
+#: includes/admin-ui-trait.php:223
+#, php-format
+msgid "Chỉnh sửa thông tin %s"
+msgstr "Chỉnh sửa thông tin %s"
+
+#: includes/user-trait.php:417
+msgid "Chọn đối tác"
+msgstr "Chọn đối tác"
+
+#: includes/admin-meta-boxes-trait.php:92
+msgid "Config"
+msgstr "Cấu hình"
+
+#: includes/admin-meta-boxes-trait.php:63
+msgid "Config - Gallery"
+msgstr "Cấu hình - Thư viện ảnh"
+
+#: includes/admin-meta-boxes-trait.php:72
+msgid "Config - Generated Audio"
+msgstr "Cấu hình - Âm thanh được tạo"
+
+#: includes/admin-meta-boxes-trait.php:27
+msgid "Config - Generated Image"
+msgstr "Cấu hình - Hình ảnh được tạo"
+
+#: includes/admin-meta-boxes-trait.php:23
+msgid "Config - Generated Post"
+msgstr "Cấu hình - Bài viết được tạo"
+
+#: includes/admin-meta-boxes-trait.php:45
+msgid "Config - Generated Thumbnail"
+msgstr "Cấu hình - Ảnh đại diện được tạo"
+
+#: includes/admin-meta-boxes-trait.php:81
+msgid "Config - Generated Video"
+msgstr "Cấu hình - Video được tạo"
+
+#: includes/admin-meta-boxes-trait.php:54
+msgid "Config - Images in Post"
+msgstr "Cấu hình - Hình ảnh trong bài viết"
+
+#: includes/admin-meta-boxes-trait.php:15
+msgid "Config - Sheet"
+msgstr "Cấu hình - Bảng tính"
+
+#: includes/admin-meta-boxes-trait.php:19
+msgid "Config - Webhook"
+msgstr "Cấu hình - Webhook"
+
+#: includes/user-trait.php:316 includes/user-trait.php:317
+msgid "Cấu hình"
+msgstr "Cấu hình"
+
+#: includes/admin-meta-boxes-trait.php:924
+msgid "Cấu hình tạo bài theo danh mục"
+msgstr "Cấu hình tạo bài viết theo danh mục"
+
+#: includes/admin-meta-boxes-trait.php:1145
+msgid "Cấu hình tạo gallery theo danh mục"
+msgstr "Cấu hình tạo thư viện ảnh theo danh mục"
+
+#: includes/admin-meta-boxes-trait.php:1072
+msgid "Cấu hình tạo hình ảnh bài viết theo danh mục"
+msgstr "Cấu hình tạo hình ảnh trong bài viết theo danh mục"
+
+#: includes/admin-meta-boxes-trait.php:1202
+msgid "Cấu hình tạo thumbnail theo danh mục"
+msgstr "Cấu hình tạo ảnh đại diện theo danh mục"
+
+#: includes/admin-meta-boxes-trait.php:719
+msgid "Cột Chuyên Mục"
+msgstr "Cột danh mục"
+
+#: includes/admin-meta-boxes-trait.php:713
+msgid "Cột Hình ảnh"
+msgstr "Cột hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:731
+msgid "Cột Input Link CMS"
+msgstr "Cột nhập liên kết CMS"
+
+#: includes/admin-meta-boxes-trait.php:725
+msgid "Cột Người Viết"
+msgstr "Cột tác giả"
+
+#: includes/admin-meta-boxes-trait.php:707
+msgid "Cột outline"
+msgstr "Cột dàn ý"
+
+#: includes/admin-meta-boxes-trait.php:703
+msgid "Cột số 2, 4 , 6 (Chỉ nhập số 2,4,6)"
+msgstr "Cột số 2, 4, 6 (chỉ nhập các số 2, 4 hoặc 6)"
+
+#: includes/admin-meta-boxes-trait.php:709
+#: includes/admin-meta-boxes-trait.php:715
+#: includes/admin-meta-boxes-trait.php:721
+msgid "Cột số 5 (chỉ nhập 5)"
+msgstr "Cột số 5 (chỉ nhập số 5)"
+
+#: includes/admin-meta-boxes-trait.php:727
+#: includes/admin-meta-boxes-trait.php:733
+msgid "Cột T (chỉ nhập T)"
+msgstr "Cột T (chỉ nhập chữ T)"
+
+#: includes/admin-meta-boxes-trait.php:701
+msgid "Cột từ khoá"
+msgstr "Cột từ khóa"
+
+#: includes/admin-ui-trait.php:308
+msgid "Danh mục bài viết"
+msgstr "Danh mục bài viết"
+
+#: includes/admin-ui-trait.php:238
+msgid "Danh sách api tạo bài"
+msgstr "Danh sách API tạo bài viết"
+
+#: includes/admin-meta-boxes-trait.php:951
+msgid "Danh sách bài mẫu (IDs)"
+msgstr "Danh sách ID bài viết mẫu"
+
+#: includes/admin-ui-trait.php:255
+msgid "Danh sách bài viết"
+msgstr "Danh sách bài viết"
+
+#: includes/admin-ui-trait.php:280
+msgid "Danh sách Gemini API"
+msgstr "Danh sách Gemini API"
+
+#: includes/admin-meta-boxes-trait.php:801
+msgid "Description"
+msgstr "Mô tả"
+
+#: includes/admin-ui-trait.php:704
+msgid "Domain không khớp với Webhook URL đã đăng ký"
+msgstr "Tên miền không khớp với URL Webhook đã đăng ký."
+
+#: includes/admin-ui-trait.php:695
+msgid "Domain not found"
+msgstr "Không tìm thấy tên miền."
+
+#: includes/publishing-trait.php:2130
+msgid "Drag to reorder row"
+msgstr "Kéo để sắp xếp lại dòng"
+
+#: includes/admin-meta-boxes-trait.php:1103
+#: includes/admin-meta-boxes-trait.php:1175
+#: includes/admin-meta-boxes-trait.php:1220
+msgid "Dùng cấu hình mặc định"
+msgstr "Dùng cấu hình mặc định"
+
+#: includes/publishing-trait.php:1431
+msgid "Dữ liệu không hợp lệ."
+msgstr "Dữ liệu không hợp lệ."
+
+#: includes/admin-meta-boxes-trait.php:826
+#: includes/admin-meta-boxes-trait.php:1315
+msgid "Gallery"
+msgstr "Thư viện ảnh"
+
+#: includes/admin-ui-trait.php:279
+msgid "Gemini API"
+msgstr "Gemini API"
+
+#: includes/admin-meta-boxes-trait.php:1242
+msgid "Giọng nam"
+msgstr "Giọng nam"
+
+#: includes/admin-meta-boxes-trait.php:1241
+msgid "Giọng nữ"
+msgstr "Giọng nữ"
+
+#: includes/admin-meta-boxes-trait.php:1237
+msgid "Giọng đọc"
+msgstr "Giọng đọc"
+
+#: includes/admin-trait.php:181
+msgid "Google Document"
+msgstr "Tài liệu Google"
+
+#: includes/admin-trait.php:77
+msgid "Google Sheets ID hoặc range không hợp lệ."
+msgstr "Google Sheets ID hoặc phạm vi ô không hợp lệ."
+
+#: includes/admin-trait.php:103
+msgid "Google Sheets ID, range hoặc dữ liệu không hợp lệ."
+msgstr "Google Sheets ID, phạm vi ô hoặc dữ liệu không hợp lệ."
+
+#: includes/admin-meta-boxes-trait.php:864
+#: includes/admin-meta-boxes-trait.php:937
+msgid "H2"
+msgstr "H2"
+
+#: includes/admin-meta-boxes-trait.php:865
+#: includes/admin-meta-boxes-trait.php:938
+msgid "H3"
+msgstr "H3"
+
+#: includes/admin-meta-boxes-trait.php:874
+#: includes/admin-meta-boxes-trait.php:946
+msgid "Heading 2"
+msgstr "Tiêu đề 2"
+
+#: includes/admin-ui-trait.php:457
+msgid "Hoàn tất"
+msgstr "Hoàn tất"
+
+#: includes/admin-ui-trait.php:395 includes/admin-ui-trait.php:1153
+msgid "Hoàn tất tạo nội dung"
+msgstr "Hoàn tất tạo nội dung"
+
+#. URI of the plugin
+msgid "https://seooneclick.vn/"
+msgstr "https://seooneclick.vn/"
+
+#. Author URI of the plugin
+msgid "https://www.facebook.com/duongsilver0812"
+msgstr "https://www.facebook.com/duongsilver0812"
+
+#: includes/admin-meta-boxes-trait.php:1273
+msgid "Hình ảnh Intro"
+msgstr "Hình ảnh mở đầu"
+
+#: includes/admin-meta-boxes-trait.php:737
+msgid "Internal Link - Sheet Name"
+msgstr "Liên kết nội bộ - Tên trang tính"
+
+#: includes/admin-ui-trait.php:228
+#, php-format
+msgid "Không có %s trong thùng rác"
+msgstr "Không có %s nào trong thùng rác."
+
+#: includes/admin-ui-trait.php:227
+#, php-format
+msgid "Không tìm thấy %s"
+msgstr "Không tìm thấy %s."
+
+#: includes/admin-trait.php:227
+msgid "Không tìm thấy bài viết"
+msgstr "Không tìm thấy bài viết."
+
+#: includes/publishing-trait.php:1386
+msgid "Không tìm thấy chuyên mục phù hợp."
+msgstr "Không tìm thấy danh mục phù hợp."
+
+#: includes/admin-trait.php:152
+msgid "Không tìm thấy credentials.json hoặc file credentials không đọc được."
+msgstr ""
+"Không tìm thấy credentials.json hoặc không thể đọc tệp thông tin xác thực."
+
+#: includes/admin-ui-trait.php:887
+msgid "Không tìm thấy cột từ khoá hoặc outline"
+msgstr "Không tìm thấy cột từ khóa hoặc dàn ý."
+
+#: includes/publishing-trait.php:1583 includes/admin-ui-trait.php:884
+msgid "Không tìm thấy đường dẫn"
+msgstr "Không tìm thấy đường dẫn."
+
+#: includes/admin-ui-trait.php:1147
+msgid "Kiểm tra nội dung lần 1"
+msgstr "Kiểm tra nội dung lần thứ nhất"
+
+#: includes/admin-ui-trait.php:1151
+msgid "Kiểm tra nội dung lần 2"
+msgstr "Kiểm tra nội dung lần thứ hai"
+
+#: includes/admin-ui-trait.php:1141
+msgid "Kiểm tra và chỉnh sửa"
+msgstr "Kiểm tra và chỉnh sửa"
+
+#: includes/admin-trait.php:278
+#, php-format
+msgid "Link CMS: %s"
+msgstr "Liên kết CMS: %s"
+
+#: includes/admin-trait.php:286
+#, php-format
+msgid "Link Google Document: %s"
+msgstr "Liên kết tài liệu Google: %s"
+
+#: includes/admin-ui-trait.php:60
+msgid "Làm mới bộ từ khoá chèn tự động"
+msgstr "Làm mới danh sách từ khóa được tự động chèn"
+
+#: includes/admin-ui-trait.php:1139
+msgid "Lên outline"
+msgstr "Tạo dàn ý"
+
+#: includes/publishing-trait.php:1458
+msgid "Lý do"
+msgstr "Lý do"
+
+#: includes/admin-ui-trait.php:57
+msgid "Lấy bài viết từ Sheet"
+msgstr "Lấy bài viết từ trang tính"
+
+#: includes/publishing-trait.php:1630 includes/admin-ui-trait.php:899
+msgid "Lỗi đọc file"
+msgstr "Lỗi đọc tệp"
+
+#: includes/admin-meta-boxes-trait.php:809
+msgid "Meta Description"
+msgstr "Mô tả Meta"
+
+#: includes/admin-meta-boxes-trait.php:813
+msgid "Meta Keywords"
+msgstr "Từ khóa Meta"
+
+#: includes/admin-meta-boxes-trait.php:805
+msgid "Meta Title"
+msgstr "Tiêu đề Meta"
+
+#: includes/publishing-trait.php:1452
+msgid "Mô tả"
+msgstr "Mô tả"
+
+#: includes/admin-meta-boxes-trait.php:879
+msgid "Mặc định - Danh sách bài mẫu (IDs)"
+msgstr "Mặc định - Danh sách ID bài viết mẫu"
+
+#: includes/admin-meta-boxes-trait.php:884
+msgid "Mặc định - Prompt - Bối cảnh"
+msgstr "Mặc định - Prompt - Bối cảnh"
+
+#: includes/admin-meta-boxes-trait.php:902
+msgid "Mặc định - Prompt - Kiểm tra, đánh giá và bổ sung thông tin quan trọng"
+msgstr "Mặc định - Prompt - Kiểm tra, đánh giá và bổ sung thông tin quan trọng"
+
+#: includes/admin-meta-boxes-trait.php:888
+msgid "Mặc định - Prompt - Phân tích từ khoá"
+msgstr "Mặc định - Prompt - Phân tích từ khóa"
+
+#: includes/admin-meta-boxes-trait.php:910
+msgid "Mặc định - Prompt - Q/C Content"
+msgstr "Mặc định - Prompt - Kiểm tra chất lượng nội dung"
+
+#: includes/admin-meta-boxes-trait.php:906
+msgid "Mặc định - Prompt - Tạo Meta Title & Meta Description"
+msgstr "Mặc định - Prompt - Tạo tiêu đề và mô tả Meta"
+
+#: includes/admin-meta-boxes-trait.php:893
+msgid "Mặc định - Prompt - Tạo outline"
+msgstr "Mặc định - Prompt - Tạo dàn ý"
+
+#: includes/admin-meta-boxes-trait.php:897
+msgid "Mặc định - Prompt - Viết bài theo outline AI"
+msgstr "Mặc định - Prompt - Viết bài theo dàn ý do AI tạo"
+
+#: includes/admin-meta-boxes-trait.php:1240
+msgid "Ngẫu nhiên"
+msgstr "Ngẫu nhiên"
+
+#: includes/publishing-trait.php:1442
+msgid "Nhóm"
+msgstr "Nhóm"
+
+#: includes/admin-ui-trait.php:763 includes/admin-ui-trait.php:782
+msgid "Offset reset to 0 và xoá toàn bộ internal links hiện tại"
+msgstr "Đã đặt lại offset về 0 và xóa toàn bộ liên kết nội bộ hiện có."
+
+#: includes/admin-meta-boxes-trait.php:873
+#: includes/admin-meta-boxes-trait.php:945
+msgid "Paragraph"
+msgstr "Đoạn văn"
+
+#: includes/admin-ui-trait.php:685 includes/admin-ui-trait.php:739
+#: includes/admin-ui-trait.php:752 includes/admin-ui-trait.php:774
+msgid "Partner not found"
+msgstr "Không tìm thấy đối tác."
+
+#: includes/admin-meta-boxes-trait.php:757
+msgid "Partner Webhook API"
+msgstr "API Webhook của đối tác"
+
+#: includes/admin-meta-boxes-trait.php:1012
+msgid "Phong cách mô tả hình ảnh"
+msgstr "Phong cách mô tả hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1023
+msgid "Phong cách tên tệp hình ảnh"
+msgstr "Phong cách đặt tên tệp hình ảnh"
+
+#: includes/admin-ui-trait.php:1138
+msgid "Phân tích bài mẫu"
+msgstr "Phân tích bài viết mẫu"
+
+#: includes/admin-ui-trait.php:1142
+msgid "Phân tích nội dung cần dẫn nguồn"
+msgstr "Phân tích nội dung cần trích dẫn nguồn"
+
+#: includes/admin-ui-trait.php:1137
+msgid "Phân tích từ khoá"
+msgstr "Phân tích từ khóa"
+
+#: includes/admin-ui-trait.php:581
+msgid "Post Generation - Every 10 Seconds"
+msgstr "Tạo bài viết - Mỗi 10 giây"
+
+#: includes/admin-ui-trait.php:577
+msgid "Post Generation - Every Minute"
+msgstr "Tạo bài viết - Mỗi phút"
+
+#: includes/admin-ui-trait.php:586
+msgid "Post Generation - Schedule Google Sheet"
+msgstr "Tạo bài viết - Lịch chạy Google Sheet"
+
+#: includes/admin-meta-boxes-trait.php:780
+msgid "Post ID"
+msgstr "ID bài viết"
+
+#: includes/admin-meta-boxes-trait.php:98
+msgid "Post Media"
+msgstr "Phương tiện của bài viết"
+
+#: includes/admin-ui-trait.php:680
+msgid "Post not found"
+msgstr "Không tìm thấy bài viết."
+
+#: includes/admin-meta-boxes-trait.php:956
+msgid "Prompt - Bối cảnh"
+msgstr "Prompt - Bối cảnh"
+
+#: includes/admin-meta-boxes-trait.php:1233
+msgid "Prompt - Bối cảnh audio"
+msgstr "Prompt - Bối cảnh âm thanh"
+
+#: includes/admin-meta-boxes-trait.php:914
+#: includes/admin-meta-boxes-trait.php:986
+msgid "Prompt - Bối cảnh Q/C Content"
+msgstr "Prompt - Bối cảnh kiểm tra chất lượng nội dung"
+
+#: includes/admin-meta-boxes-trait.php:1281
+msgid "Prompt - bối cảnh tạo kịch bản"
+msgstr "Prompt - Bối cảnh tạo kịch bản"
+
+#: includes/admin-meta-boxes-trait.php:1289
+msgid "Prompt - bối cảnh tạo video"
+msgstr "Prompt - Bối cảnh tạo video"
+
+#: includes/admin-meta-boxes-trait.php:918
+#: includes/admin-meta-boxes-trait.php:990
+msgid "Prompt - Checklist Q/C Content"
+msgstr "Prompt - Danh sách kiểm tra chất lượng nội dung"
+
+#: includes/admin-meta-boxes-trait.php:974
+msgid "Prompt - Kiểm tra, đánh giá và bổ sung thông tin quan trọng"
+msgstr "Prompt - Kiểm tra, đánh giá và bổ sung thông tin quan trọng"
+
+#: includes/admin-meta-boxes-trait.php:960
+msgid "Prompt - Phân tích từ khoá"
+msgstr "Prompt - Phân tích từ khóa"
+
+#: includes/admin-meta-boxes-trait.php:982
+msgid "Prompt - Q/C Content"
+msgstr "Prompt - Kiểm tra chất lượng nội dung"
+
+#: includes/admin-meta-boxes-trait.php:1277
+msgid "Prompt - Thay đổi hình Intro"
+msgstr "Prompt - Chỉnh sửa hình ảnh mở đầu"
+
+#: includes/admin-meta-boxes-trait.php:978
+msgid "Prompt - Tạo Meta Title & Meta Description"
+msgstr "Prompt - Tạo tiêu đề và mô tả Meta"
+
+#: includes/admin-meta-boxes-trait.php:965
+msgid "Prompt - Tạo outline"
+msgstr "Prompt - Tạo dàn ý"
+
+#: includes/admin-meta-boxes-trait.php:969
+msgid "Prompt - Viết bài theo outline AI"
+msgstr "Prompt - Viết bài theo dàn ý do AI tạo"
+
+#: includes/admin-meta-boxes-trait.php:1285
+msgid "Prompt - yêu cầu kịch bản"
+msgstr "Prompt - Yêu cầu về kịch bản"
+
+#: includes/admin-meta-boxes-trait.php:1188
+#: includes/admin-meta-boxes-trait.php:1211
+msgid "Prompt - Yêu cầu Title và Hình ảnh"
+msgstr "Prompt - Yêu cầu về tiêu đề và hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1044
+#: includes/admin-meta-boxes-trait.php:1085
+#: includes/admin-meta-boxes-trait.php:1120
+#: includes/admin-meta-boxes-trait.php:1158
+msgid "Prompt bối cảnh hình ảnh"
+msgstr "Prompt bối cảnh hình ảnh"
+
+#: includes/admin-ui-trait.php:718
+msgid "Pull link CMS không thành công"
+msgstr "Lấy liên kết CMS thất bại."
+
+#: includes/admin-ui-trait.php:724
+msgid "Pull link CMS thành công"
+msgstr "Đã lấy liên kết CMS thành công."
+
+#: includes/admin-ui-trait.php:92
+msgid "Push CMS - Đối tác"
+msgstr "Đẩy lên CMS - Đối tác"
+
+#: includes/admin-ui-trait.php:432
+msgid "Push sang CMS"
+msgstr "Đẩy lên CMS"
+
+#: includes/admin-meta-boxes-trait.php:1089
+#: includes/admin-meta-boxes-trait.php:1162
+msgid "Quy định bối cảnh, vật phẩm, nhân vật"
+msgstr "Quy định về bối cảnh, vật phẩm và nhân vật"
+
+#: includes/admin-meta-boxes-trait.php:1048
+#: includes/admin-meta-boxes-trait.php:1124
+msgid "Quy định bối cảnh, vật phẩm, nhân vật khi tạo ảnh"
+msgstr "Quy định về bối cảnh, vật phẩm và nhân vật khi tạo ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1052
+#: includes/admin-meta-boxes-trait.php:1093
+msgid "Quy định chọn vị trí chèn hình"
+msgstr "Quy định chọn vị trí chèn hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1128
+#: includes/admin-meta-boxes-trait.php:1166
+msgid "Quy định số lượng, chủ đề và thứ tự ảnh"
+msgstr "Quy định về số lượng, chủ đề và thứ tự hình ảnh"
+
+#: includes/publishing-trait.php:2050
+msgid "Remove"
+msgstr "Xóa"
+
+#: includes/publishing-trait.php:2132
+msgid "Remove row"
+msgstr "Xóa dòng"
+
+#: includes/admin-ui-trait.php:710
+msgid "Row not found"
+msgstr "Không tìm thấy dòng."
+
+#: includes/admin-trait.php:438
+msgid "Schedule"
+msgstr "Lịch chạy"
+
+#: includes/publishing-trait.php:2053
+msgid "Select media"
+msgstr "Chọn tệp phương tiện"
+
+#: includes/admin-meta-boxes-trait.php:776
+msgid "Send Post ID"
+msgstr "Gửi ID bài viết"
+
+#. Name of the plugin
+msgid "SEOoneclick - Post Generation"
+msgstr "SEOoneclick - Tạo bài viết"
+
+#: includes/admin-meta-boxes-trait.php:691
+msgid "Sheet ID"
+msgstr "ID trang tính"
+
+#: includes/admin-meta-boxes-trait.php:696
+msgid "Sheet Name"
+msgstr "Tên trang tính"
+
+#. Author of the plugin
+msgid "Silver"
+msgstr "Silver"
+
+#: includes/admin-meta-boxes-trait.php:797
+msgid "Slug"
+msgstr "Slug"
+
+#: includes/admin-meta-boxes-trait.php:653
+msgid "Số lượng bài tạo cùng lúc"
+msgstr "Số lượng bài viết tạo đồng thời"
+
+#: includes/admin-meta-boxes-trait.php:1132
+#: includes/admin-meta-boxes-trait.php:1170
+msgid "Số lượng hình ảnh tối đa"
+msgstr "Số lượng hình ảnh tối đa"
+
+#: includes/admin-meta-boxes-trait.php:1056
+#: includes/admin-meta-boxes-trait.php:1097
+msgid "Số lượng hình ảnh tối đa được chèn"
+msgstr "Số lượng hình ảnh tối đa được chèn"
+
+#: includes/admin-meta-boxes-trait.php:1026
+msgid "Theo phụ đề ảnh"
+msgstr "Theo chú thích hình ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1018
+#: includes/admin-meta-boxes-trait.php:1029
+msgid "Theo tiêu đề + số đếm (1, 2, 3,...)"
+msgstr "Theo tiêu đề + số thứ tự (1, 2, 3, ...)"
+
+#: includes/admin-meta-boxes-trait.php:1027
+msgid "Theo từ khoá chính + heading"
+msgstr "Theo từ khóa chính + tiêu đề mục"
+
+#: includes/admin-meta-boxes-trait.php:1017
+#: includes/admin-meta-boxes-trait.php:1028
+msgid "Theo từ khoá chính + số đếm (1, 2, 3,...)"
+msgstr "Theo từ khóa chính + số thứ tự (1, 2, 3, ...)"
+
+#: includes/admin-meta-boxes-trait.php:1016
+msgid "Theo từ khoá chính + tiêu đề"
+msgstr "Theo từ khóa chính + tiêu đề"
+
+#: includes/admin-meta-boxes-trait.php:835
+msgid "Thumbnail"
+msgstr "Ảnh đại diện"
+
+#: includes/admin-ui-trait.php:221 includes/admin-ui-trait.php:222
+#, php-format
+msgid "Thêm %s mới"
+msgstr "Thêm %s mới"
+
+#: includes/admin-ui-trait.php:1145
+msgid "Thêm nguồn vào nội dung"
+msgstr "Thêm nguồn trích dẫn vào nội dung"
+
+#: includes/user-trait.php:411
+msgid "Thông tin đối tác"
+msgstr "Thông tin đối tác"
+
+#: includes/admin-meta-boxes-trait.php:861
+#: includes/admin-meta-boxes-trait.php:935
+msgid "Thẻ Heading bắt đầu"
+msgstr "Thẻ Heading bắt đầu"
+
+#: includes/admin-ui-trait.php:1143
+msgid "Thống kê tất cả nguồn được cho phép"
+msgstr "Thống kê tất cả các nguồn được phép sử dụng"
+
+#: includes/admin-meta-boxes-trait.php:1297
+msgid "Thời lượng Video"
+msgstr "Thời lượng video"
+
+#: includes/admin-trait.php:429
+msgid "Time"
+msgstr "Thời gian"
+
+#: includes/admin-meta-boxes-trait.php:793
+msgid "Title"
+msgstr "Tiêu đề"
+
+#: includes/publishing-trait.php:1449
+msgid "Tiêu chí"
+msgstr "Tiêu chí"
+
+#: includes/admin-ui-trait.php:365
+msgid "Trạng thái"
+msgstr "Trạng thái"
+
+#: includes/user-trait.php:342 includes/user-trait.php:365
+#: includes/user-trait.php:388
+msgid "Tài khoản chưa được gán đối tác hợp lệ."
+msgstr "Tài khoản chưa được gán một đối tác hợp lệ."
+
+#: includes/admin-meta-boxes-trait.php:1076
+#: includes/admin-meta-boxes-trait.php:1149
+#: includes/admin-meta-boxes-trait.php:1206
+msgid "Tên danh mục (phân tách bằng dấu phẩy)"
+msgstr "Tên danh mục (các tên cách nhau bằng dấu phẩy)"
+
+#: includes/admin-meta-boxes-trait.php:929
+msgid ""
+"Tên danh mục trong Sheet (có thể nhập nhiều tên, cách nhau bằng dấu phẩy)"
+msgstr ""
+"Tên danh mục trong trang tính (có thể nhập nhiều tên, cách nhau bằng dấu "
+"phẩy)"
+
+#: includes/admin-ui-trait.php:226
+#, php-format
+msgid "Tìm %s"
+msgstr "Tìm %s"
+
+#: includes/admin-ui-trait.php:1144
+msgid "Tìm nguồn đã phân tích"
+msgstr "Tìm nguồn đã phân tích"
+
+#: includes/admin-ui-trait.php:429
+#, php-format
+msgid "Tạo %s push sang CMS"
+msgstr "Tạo %s và đẩy lên CMS"
+
+#: includes/admin-ui-trait.php:109
+#, php-format
+msgid "Tạo %s và Push CMS"
+msgstr "Tạo %s và đẩy lên CMS"
+
+#: includes/admin-ui-trait.php:70
+msgid "Tạo audio tóm tắt"
+msgstr "Tạo bản tóm tắt bằng âm thanh"
+
+#: includes/admin-ui-trait.php:1140
+msgid "Tạo bài viết"
+msgstr "Tạo bài viết"
+
+#: includes/admin-ui-trait.php:75
+msgid "Tạo gallery bài viết"
+msgstr "Tạo thư viện ảnh cho bài viết"
+
+#: includes/admin-ui-trait.php:120 includes/admin-trait.php:28
+msgid "Tạo Google Document"
+msgstr "Tạo tài liệu Google"
+
+#: includes/admin-meta-boxes-trait.php:1040
+#: includes/admin-meta-boxes-trait.php:1081
+#: includes/admin-meta-boxes-trait.php:1116
+#: includes/admin-meta-boxes-trait.php:1154
+msgid "Tạo hình ảnh theo Prompt 100%"
+msgstr "Tạo hình ảnh hoàn toàn theo prompt"
+
+#: includes/admin-ui-trait.php:1146
+msgid "Tạo Meta Tags"
+msgstr "Tạo thẻ Meta"
+
+#: includes/admin-ui-trait.php:85
+msgid "Tạo video"
+msgstr "Tạo video"
+
+#: includes/admin-ui-trait.php:1150
+msgid "Tạo ảnh"
+msgstr "Tạo hình ảnh"
+
+#: includes/admin-ui-trait.php:80
+msgid "Tạo ảnh đại diện"
+msgstr "Tạo ảnh đại diện"
+
+#: includes/admin-ui-trait.php:520
+msgid "Tất cả đối tác"
+msgstr "Tất cả đối tác"
+
+#: includes/admin-meta-boxes-trait.php:1253
+msgid "Tỉ lệ Video"
+msgstr "Tỷ lệ khung hình video"
+
+#: includes/admin-meta-boxes-trait.php:1015
+msgid "Tự động"
+msgstr "Tự động"
+
+#: includes/admin-ui-trait.php:1152
+msgid "Tự động đẩy sang CMS"
+msgstr "Tự động đẩy lên CMS"
+
+#: includes/admin-meta-boxes-trait.php:1067
+#: includes/admin-meta-boxes-trait.php:1102
+msgid "Tỷ lệ hình ảnh trong bài viết"
+msgstr "Tỷ lệ khung hình trong bài viết"
+
+#: includes/admin-meta-boxes-trait.php:1140
+#: includes/admin-meta-boxes-trait.php:1174
+msgid "Tỷ lệ hình ảnh trong gallery"
+msgstr "Tỷ lệ khung hình trong thư viện ảnh"
+
+#: includes/admin-meta-boxes-trait.php:1196
+#: includes/admin-meta-boxes-trait.php:1219
+msgid "Tỷ lệ hình ảnh trong ảnh đại diện"
+msgstr "Tỷ lệ khung hình ảnh đại diện"
+
+#: includes/admin-meta-boxes-trait.php:766
+msgid "Value"
+msgstr "Giá trị"
+
+#: includes/admin-meta-boxes-trait.php:844
+#: includes/admin-meta-boxes-trait.php:1319
+msgid "Video"
+msgstr "Video"
+
+#: includes/admin-meta-boxes-trait.php:930
+msgid "Ví dụ: Tin tức, Công nghệ, Sản phẩm"
+msgstr "Ví dụ: Tin tức, Công nghệ, Sản phẩm"
+
+#: includes/admin-meta-boxes-trait.php:772
+msgid "Webhook Data Send"
+msgstr "Dữ liệu gửi qua Webhook"
+
+#: includes/admin-meta-boxes-trait.php:762
+msgid "Webhook Header Configs"
+msgstr "Cấu hình Header của Webhook"
+
+#: includes/admin-ui-trait.php:690
+msgid "Webhook URL not found"
+msgstr "Không tìm thấy URL Webhook."
+
+#: includes/admin-ui-trait.php:225
+#, php-format
+msgid "Xem %s"
+msgstr "Xem %s"
+
+#: includes/admin-ui-trait.php:89
+msgid "Xem dữ liệu đầu ra"
+msgstr "Xem dữ liệu đầu ra"
+
+#: includes/admin-trait.php:274
+msgid "Đang tiến hành push sang CMS"
+msgstr "Đang đẩy dữ liệu lên CMS"
+
+#: includes/admin-ui-trait.php:445 includes/admin-trait.php:283
+msgid "Đang tiến hành tạo Google Document"
+msgstr "Đang tạo tài liệu Google"
+
+#: includes/admin-trait.php:272
+#, php-format
+msgid "Đang tạo %s để push sang CMS"
+msgstr "Đang tạo %s để đẩy lên CMS"
+
+#: includes/admin-trait.php:249
+#, php-format
+msgid "Đang tạo bài viết bước: %s"
+msgstr "Đang tạo bài viết - Bước: %s"
+
+#. Description of the plugin
+msgid "Đây là plugin tạo bài viết theo từng đối tác tương ứng"
+msgstr "Plugin này dùng để tạo bài viết riêng cho từng đối tác."
+
+#: includes/admin-ui-trait.php:744
+msgid "Đã gửi yêu cầu lấy bài viết từ Sheet"
+msgstr "Đã gửi yêu cầu lấy bài viết từ trang tính."
+
+#: includes/admin-ui-trait.php:439
+msgid "Đã push CMS"
+msgstr "Đã đẩy lên CMS"
+
+#: includes/admin-ui-trait.php:451
+msgid "Đã tạo Google Document"
+msgstr "Đã tạo tài liệu Google"
+
+#: includes/admin-trait.php:194
+#, php-format
+msgid "Đã đưa %1$d item vào hàng đợi xử lý tạo %2$s."
+msgid_plural "Đã đưa %1$d items vào hàng đợi xử lý tạo %2$s."
+msgstr[0] "Đã đưa %1$d mục vào hàng đợi để tạo %2$s."
+
+#: includes/publishing-trait.php:1455
+msgid "Đạt"
+msgstr "Đạt"
+
+#: includes/admin-meta-boxes-trait.php:870
+#: includes/admin-meta-boxes-trait.php:943
+msgid "Định dạng Sapo"
+msgstr "Định dạng sapo"
+
+#: includes/admin-ui-trait.php:364 includes/user-trait.php:414
+msgid "Đối tác"
+msgstr "Đối tác"
+
+#: includes/admin-meta-boxes-trait.php:1004
+msgid "Đồng phục cho kỹ sư hoặc nhân viên bán hàng trong ảnh nếu có"
+msgstr ""
+"Đồng phục cho kỹ sư hoặc nhân viên bán hàng xuất hiện trong ảnh, nếu có"
+
+#: includes/admin-meta-boxes-trait.php:1008
+msgid "Ảnh chèn watermark"
+msgstr "Ảnh dùng làm watermark"
+
+#: includes/admin-meta-boxes-trait.php:1192
+#: includes/admin-meta-boxes-trait.php:1215
+msgid "Ảnh mẫu"
+msgstr "Ảnh mẫu"
+
+#: includes/publishing-trait.php:1491
+msgid "🔄 Re-check tiêu chí chưa đạt"
+msgstr "🔄 Kiểm tra lại các tiêu chí chưa đạt"

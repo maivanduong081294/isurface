@@ -314,6 +314,15 @@ Silver_Option::add_field( 'option', array(
 ) );
 
 Silver_Option::add_field( 'option', array(
+	'type'        => 'checkbox',
+	'settings'    => 'blog_author_link',
+	'label'       => __( 'Link tới trang tác giả', 'silver' ),
+	'description' => __( 'Tắt: tên tác giả ở meta không còn link, hộp tác giả ẩn nút xem tất cả bài viết. Trang tác giả vẫn truy cập được.', 'silver' ),
+	'section'     => 'blog-single',
+	'default'     => 1,
+) );
+
+Silver_Option::add_field( 'option', array(
 	'type'     => 'checkbox',
 	'settings' => 'blog_single_next_prev_nav',
 	'label'    => __( 'Next/Prev navigation', 'silver' ),

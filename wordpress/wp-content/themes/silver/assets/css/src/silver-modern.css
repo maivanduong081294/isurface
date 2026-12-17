@@ -2408,7 +2408,7 @@ footer.entry-meta a:hover {
 	margin-right: 4px;
 }
 
-.blog-single .entry-meta__author:hover {
+.blog-single a.entry-meta__author:hover {
 	color: var(--sv-primary);
 }
 

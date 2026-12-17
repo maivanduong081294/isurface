@@ -12,8 +12,9 @@ if ( in_array( $item_style, array( 'none', 'default', 'normal', 'overlay', 'shad
 	get_template_part( 'template-parts/posts/archive', 'items', array( 'layout' => 'inline', 'style' => $item_style ) );
 	return;
 }
-// Posts with a UX Block item (inc/post-types/content-item-template.php).
-if ( function_exists( 'silver_item_template_query_uses_block' ) && silver_item_template_query_uses_block() ) {
+// Posts with a UX Block item (inc/post-types/content-item-template.php), or
+// with options of the post card (Blog > Post card).
+if ( silver_blog_has_item_atts() || ( function_exists( 'silver_item_template_query_uses_block' ) && silver_item_template_query_uses_block() ) ) {
 	get_template_part( 'template-parts/posts/archive', 'items', array( 'layout' => 'inline', 'style' => 'normal' ) );
 	return;
 }

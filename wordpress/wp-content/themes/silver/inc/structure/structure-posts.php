@@ -551,6 +551,16 @@ function silver_comment( $comment, $args, $depth ) {
 }
 endif; // ends check for silver_comment()
 
+/**
+ * Whether the theme links the author of a post to the author page
+ * (Blog > Single post > Link to the author page).
+ *
+ * @return bool
+ */
+function silver_blog_author_link_enabled() {
+	return (bool) get_theme_mod( 'blog_author_link', 1 );
+}
+
 if ( ! function_exists( 'silver_posted_on' ) ) :
 
 	// Prints HTML with meta information for the current post-date/time and author.
@@ -567,11 +577,16 @@ if ( ! function_exists( 'silver_posted_on' ) ) :
 			esc_html( get_the_modified_date() )
 		);
 
+		$author = esc_html( get_the_author() );
+		$author = silver_blog_author_link_enabled()
+			? '<a class="url fn n" href="' . esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ) . '">' . $author . '</a>'
+			: '<span class="fn n">' . $author . '</span>';
+
 		echo sprintf(
 			/* translators: %1$s: post date, %2$s: post author */
 			wp_kses_post( _x( '<span class="posted-on">Posted on %1$s</span> <span class="byline">by %2$s</span>', 'post date by post author', 'silver' ) ),
 			'<a href="' . esc_url( get_permalink() ) . '" rel="bookmark">' . $time_string . '</a>', // phpcs:ignore WordPress.Security.EscapeOutput
-			'<span class="meta-author vcard"><a class="url fn n" href="' . esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ) . '">' . esc_html( get_the_author() ) . '</a></span>'
+			'<span class="meta-author vcard">' . $author . '</span>' // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above.
 		);
 	}
 endif;
@@ -599,8 +614,9 @@ function silver_blog_title_align() {
  * update date when later).
  */
 function silver_single_post_meta() {
-	$author_id = (int) get_the_author_meta( 'ID' );
-	$items     = array();
+	$author_id   = (int) get_the_author_meta( 'ID' );
+	$author_link = silver_blog_author_link_enabled();
+	$items       = array();
 
 	$published = '<time class="entry-date published" datetime="' . esc_attr( get_the_date( 'c' ) ) . '">' . esc_html( get_the_date() ) . '</time>';
 	$items[]   = '<span class="entry-meta__item posted-on">' . $published . '</span>';
@@ -615,10 +631,14 @@ function silver_single_post_meta() {
 	}
 	?>
 	<div class="entry-meta entry-meta--single">
+		<?php if ( $author_link ) : ?>
 		<a class="entry-meta__author byline vcard" href="<?php echo esc_url( get_author_posts_url( $author_id ) ); ?>">
+		<?php else : ?>
+		<span class="entry-meta__author byline vcard">
+		<?php endif; ?>
 			<?php echo get_avatar( $author_id, 64, '', '', array( 'class' => 'entry-meta__avatar' ) ); ?>
 			<span class="fn"><?php echo esc_html( get_the_author() ); ?></span>
-		</a>
+		<?php echo $author_link ? '</a>' : '</span>'; ?>
 		<?php echo implode( '', $items ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above. ?>
 	</div>
 	<?php
@@ -787,6 +807,59 @@ if ( ! function_exists( 'silver_blog_grid_columns' ) ) {
 			'columns__ml' => (int) get_theme_mod( 'blog_columns_tablet_landscape', 0 ) ?: '',
 			'columns__lg' => max( 1, (int) ( '' === $saved || null === $saved ? $desktop : $saved ) ),
 		);
+	}
+}
+
+if ( ! function_exists( 'silver_blog_item_atts' ) ) {
+	/**
+	 * Saved post card options (Blog > Post card) as blog_posts attributes.
+	 * Options left on "Use style default" are not in the result.
+	 *
+	 * @return array
+	 */
+	function silver_blog_item_atts() {
+		$atts = array();
+		foreach ( require get_template_directory() . '/inc/helpers/blog-post-item-options.php' as $attribute => $field ) {
+			$value = get_theme_mod( 'blog_item_' . $attribute, '' );
+			if ( '' === $value || null === $value ) {
+				continue;
+			}
+			if ( isset( $field['choices'] ) && 'select' === $field['type'] && ! array_key_exists( $value, $field['choices'] ) ) {
+				continue;
+			}
+			$atts[ $attribute ] = 'excerpt_length' === $attribute ? max( 5, min( 100, (int) $value ) ) : $value;
+		}
+		return $atts;
+	}
+}
+
+if ( ! function_exists( 'silver_blog_item_default_atts' ) ) {
+	/**
+	 * Defaults of the blog_posts element from the theme options: Post Item
+	 * Style and the post card options.
+	 *
+	 * @return array
+	 */
+	function silver_blog_item_default_atts() {
+		$atts  = silver_blog_item_atts();
+		$style = (string) get_theme_mod( 'blog_post_item_style', '' );
+		if ( in_array( $style, array( 'none', 'default', 'normal', 'overlay', 'shade', 'vertical', 'label', 'push', 'badge', 'bounce' ), true ) ) {
+			$atts['style'] = $style;
+		}
+		return $atts;
+	}
+}
+
+if ( ! function_exists( 'silver_blog_has_item_atts' ) ) {
+	/**
+	 * Whether a post card option is set: the Normal and Inline layouts, which
+	 * have their own markup, then show their posts as cards. The column spacing
+	 * alone does not count (one post per row).
+	 *
+	 * @return bool
+	 */
+	function silver_blog_has_item_atts() {
+		return (bool) array_diff_key( silver_blog_item_atts(), array( 'col_spacing' => '' ) );
 	}
 }
 

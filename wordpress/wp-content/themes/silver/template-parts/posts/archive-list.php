@@ -19,7 +19,7 @@ if (have_posts()) : ?>
 		<?php echo silver_blog_list_title_html(); // Blog Layout > Posts list title (H2). ?>
 		<?php
 		// The posts of the main query, shown without a second query.
-		echo silver_apply_shortcode('blog_posts', array(
+		echo silver_apply_shortcode('blog_posts', array_merge(array(
 			'type'        => 'row',
 			'image_width' => '40',
 			'depth'       => get_theme_mod('blog_posts_depth', 0),
@@ -29,7 +29,7 @@ if (have_posts()) : ?>
 			'columns'     => '1',
 			'show_date'   => get_theme_mod('blog_badge', 1) ? 'true' : 'false',
 			'query'       => $GLOBALS['wp_query'],
-		));
+		), silver_blog_item_atts()));
 		?>
 
 		<?php silver_posts_pagination(); ?>

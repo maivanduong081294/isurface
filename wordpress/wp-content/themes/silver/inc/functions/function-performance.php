@@ -144,9 +144,30 @@ function silver_perf_async_style( $html, $handle, $href, $media ) {
 		return $html;
 	}
 
-	return silver_perf_async_link( $html, $media );
+	$link = silver_perf_async_link( $html, $media );
+
+	return 'silver-fontawesome' === $handle && $link !== $html ? silver_perf_icon_box_style() . $link : $link;
 }
 add_filter( 'style_loader_tag', 'silver_perf_async_style', 20, 4 );
+
+/**
+ * The box of the Font Awesome icons (all.min.css), printed while that file
+ * loads without blocking: without it an icon is 0 wide until then, and the
+ * text next to it wraps differently afterwards (breadcrumb separators: one
+ * more line, the page moves down, CLS). Same selectors as the file, which
+ * follows and replaces the empty character with the icon.
+ *
+ * @return string
+ */
+function silver_perf_icon_box_style() {
+	$icons = ':is(.fas,.far,.fab,.fa-solid,.fa-regular,.fa-brands,.fa-classic,.fa)';
+
+	return '<style id="silver-fontawesome-box-css">'
+		. $icons . '{display:var(--fa-display,inline-block);line-height:1;text-align:center;width:var(--fa-width,1.25em)}'
+		. $icons . ':before{content:"\200b"}'
+		. '.fa-width-auto{--fa-width:auto}'
+		. "</style>\n";
+}
 
 /**
  * A stylesheet link that does not block the display: media="print" until

@@ -46,6 +46,7 @@ if ( $the_query->have_posts() ) : ?>
 		'image_size'       => get_theme_mod( 'blog_featured_image_size', 'medium' ),
 		'show_date'        => get_theme_mod( 'blog_badge', 1 ) ? 'true' : 'false',
 		'ids'              => $ids,
+		'_theme_defaults'  => false, // The slider has its own look, not the post card options.
 	) );
 	?>
 

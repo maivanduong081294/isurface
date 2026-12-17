@@ -19,15 +19,13 @@
         paginationNext = '#post-list .nav-pagination li a.next'
         append = $row.length ? '#post-list > .row > .post-item' : '#post-list > article'
         hideNav = '#post-list .page-numbers.nav-pagination'
-        viewMoreButton = jQuery('button.view-more-button.posts-archive')
-        // New articles go at the end of #post-list: keep the button below them.
-        $list.after(viewMoreButton.closest('.view-more-wrap'))
+        viewMoreButton = jQuery('.view-more-button.posts-archive')
       } else {
         $container = jQuery('.shop-container .products')
         paginationNext = '.woocommerce-pagination li a.next'
         append = '.shop-container .product'
         hideNav = '.archive .woocommerce-pagination'
-        viewMoreButton = jQuery('button.view-more-button.products-archive')
+        viewMoreButton = jQuery('.view-more-button.products-archive')
       }
 
       if ($container.length === 0 ||
@@ -58,7 +56,6 @@
       })
 
       if (byButton) {
-        viewMoreButton.removeClass('hidden')
         $infiScrollContainer.infiniteScroll('option', {
           scrollThreshold: false,
           loadOnScroll: false
@@ -73,14 +70,33 @@
         if (byButton) viewMoreButton.addClass('loading').attr('aria-busy', 'true')
       })
 
+      // Request failed: the library hides the button. Show it again, as a plain
+      // link to the next page.
+      $infiScrollContainer.on('error.infiniteScroll', function () {
+        if (!byButton) return
+        viewMoreButton.removeClass('loading').removeAttr('aria-busy').css('display', '')
+        var instance = $infiScrollContainer.data('infiniteScroll')
+        if (instance && instance.button) instance.button.destroy()
+      })
+
       // No next page left: no button.
       $infiScrollContainer.on('last.infiniteScroll', function () {
         if (byButton) viewMoreButton.closest('.view-more-wrap').remove()
       })
 
       $infiScrollContainer.on('append.infiniteScroll', function (event, response, path, items) {
+        // Articles right in #post-list are added at its end, after the button:
+        // put them above it. The button stays in #post-list, whose row gap
+        // spaces it like the pagination.
+        if (isBlog && $container.is('#post-list')) {
+          $container.children('.view-more-wrap').before(items)
+        }
+
         jQuery(document).trigger('silver-infiniteScroll-append', [response, path, items])
-        if (byButton) viewMoreButton.removeClass('loading').removeAttr('aria-busy')
+        if (byButton) {
+          viewMoreButton.removeClass('loading').removeAttr('aria-busy')
+          viewMoreButton.attr('href', $infiScrollContainer.data('infiniteScroll').getAbsolutePath())
+        }
 
         // Fix Safari bug
         jQuery(items).find('img').each(function (index, img) {

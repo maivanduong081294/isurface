@@ -21,7 +21,24 @@ function shortcode_latest_from_blog($atts, $content = null, $tag = '')
 		unset($atts['_relay_atts']);
 	}
 
+	// PHP callers only: false = without the defaults of the theme options.
+	$theme_defaults = true;
+	if (is_array($atts) && isset($atts['_theme_defaults'])) {
+		$theme_defaults = (bool) $atts['_theme_defaults'];
+		unset($atts['_theme_defaults']);
+	}
+
 	$defined_atts = null !== $relay_atts ? $relay_atts : $atts;
+
+	// Attributes not set on the element: the theme options (Blog > Post card and
+	// Post Item Style). Relay keeps the own attributes of the element above.
+	if ($theme_defaults) {
+		$atts = is_array($atts) ? $atts : array();
+		foreach (silver_blog_item_default_atts() as $name => $value) {
+			if (! isset($atts[$name]) || '' === $atts[$name]) $atts[$name] = $value;
+		}
+	}
+
 	$normal_layout = in_array(isset($atts['style']) ? $atts['style'] : '', array('', 'normal'), true)
 		&& (! isset($atts['type']) || 'grid' !== $atts['type']);
 

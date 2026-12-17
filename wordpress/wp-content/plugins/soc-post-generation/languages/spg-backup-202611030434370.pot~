@@ -1,0 +1,439 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: SEOoneclick - Post Generation\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-10-30 01:26+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: \n"
+"Language: \n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.9; wp-7.1.4; php-8.3.36\n"
+"X-Domain: spg"
+
+#: includes/admin-ui-trait.php:208 includes/admin-ui-trait.php:209
+msgid " mới"
+msgstr ""
+
+#: includes/admin-trait.php:128
+#, php-format
+msgid "%1$d item xử lý thất bại (%2$s) — vui lòng kiểm tra lại hoặc thử lại."
+msgid_plural ""
+"%1$d items xử lý thất bại (%2$s) — vui lòng kiểm tra lại hoặc thử lại."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/admin-trait.php:464
+msgid "Action"
+msgstr ""
+
+#: includes/admin-ui-trait.php:319
+msgid "Admin - Config"
+msgstr ""
+
+#: includes/admin-ui-trait.php:382 includes/meta-boxes/gemini_api-config.php:10
+msgid "API Key"
+msgstr ""
+
+#: includes/meta-boxes/post_generation-admin-config.php:22
+msgid "API Key - Generate Content"
+msgstr ""
+
+#: includes/meta-boxes/post_generation-admin-config.php:15
+msgid "API Key - Generate Image"
+msgstr ""
+
+#: includes/admin-trait.php:246
+msgid "API Key Content"
+msgstr ""
+
+#: includes/admin-trait.php:234
+msgid "API Key Image"
+msgstr ""
+
+#: includes/admin-ui-trait.php:224
+msgid "API Tạo bài"
+msgstr ""
+
+#: includes/admin-trait.php:467
+msgid "Args"
+msgstr ""
+
+#: includes/admin-trait.php:98
+msgid "Audio, Gallery và Push CMS"
+msgstr ""
+
+#: includes/admin-trait.php:26
+msgid "Audio, Gallery, Push"
+msgstr ""
+
+#: includes/admin-ui-trait.php:241
+msgid "Bài viết"
+msgstr ""
+
+#: includes/publishing-trait.php:1202
+msgid "Bài viết chưa có giá trị pg_partner."
+msgstr ""
+
+#: includes/admin-trait.php:272
+#: includes/meta-boxes/post_generation-admin-config.php:36
+msgid "Cho phép tạo Audio"
+msgstr ""
+
+#: includes/admin-trait.php:284
+#: includes/meta-boxes/post_generation-admin-config.php:43
+msgid "Cho phép tạo Gallery"
+msgstr ""
+
+#: includes/admin-trait.php:296
+#: includes/meta-boxes/post_generation-admin-config.php:50
+msgid "Cho phép tạo Video"
+msgstr ""
+
+#: includes/publishing-trait.php:1244
+msgid "Chưa có dữ liệu."
+msgstr ""
+
+#: includes/admin-ui-trait.php:1180
+msgid "Chỉnh sửa bài viết"
+msgstr ""
+
+#: includes/admin-ui-trait.php:329
+msgid "Config"
+msgstr ""
+
+#: includes/admin-ui-trait.php:323
+msgid "Config - Sheet"
+msgstr ""
+
+#: includes/admin-ui-trait.php:291
+msgid "Danh mục bài viết"
+msgstr ""
+
+#: includes/admin-ui-trait.php:225
+msgid "Danh sách api tạo bài"
+msgstr ""
+
+#: includes/admin-ui-trait.php:242
+msgid "Danh sách bài viết"
+msgstr ""
+
+#: includes/admin-ui-trait.php:263
+msgid "Danh sách Gemini API"
+msgstr ""
+
+#: includes/admin-ui-trait.php:746
+msgid "Domain không khớp với Webhook URL đã đăng ký"
+msgstr ""
+
+#: includes/admin-ui-trait.php:737
+msgid "Domain not found"
+msgstr ""
+
+#: includes/publishing-trait.php:1253
+msgid "Dữ liệu không hợp lệ."
+msgstr ""
+
+#: includes/admin-ui-trait.php:262
+msgid "Gemini API"
+msgstr ""
+
+#: includes/admin-trait.php:99
+msgid "Google Document"
+msgstr ""
+
+#: includes/admin-ui-trait.php:501
+msgid "Hoàn tất"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1185
+msgid "Hoàn tất tạo nội dung"
+msgstr ""
+
+#. URI of the plugin
+msgid "https://seooneclick.vn/"
+msgstr ""
+
+#. Author URI of the plugin
+msgid "https://www.facebook.com/duongsilver0812"
+msgstr ""
+
+#: includes/admin-trait.php:145
+msgid "Không tìm thấy bài viết"
+msgstr ""
+
+#: includes/publishing-trait.php:1220
+msgid "Không tìm thấy chuyên mục phù hợp."
+msgstr ""
+
+#: includes/admin-ui-trait.php:920
+msgid "Không tìm thấy cột từ khoá hoặc outline"
+msgstr ""
+
+#: includes/publishing-trait.php:1405 includes/admin-ui-trait.php:917
+msgid "Không tìm thấy đường dẫn"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1179
+msgid "Kiểm tra nội dung lần 1"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1183
+msgid "Kiểm tra nội dung lần 2"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1173
+msgid "Kiểm tra và chỉnh sửa"
+msgstr ""
+
+#: includes/admin-trait.php:196
+#, php-format
+msgid "Link CMS: %s"
+msgstr ""
+
+#: includes/admin-trait.php:204
+#, php-format
+msgid "Link Google Document: %s"
+msgstr ""
+
+#: includes/admin-ui-trait.php:51
+msgid "Làm mới bộ từ khoá chèn tự động"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1171
+msgid "Lên outline"
+msgstr ""
+
+#: includes/publishing-trait.php:1280
+msgid "Lý do"
+msgstr ""
+
+#: includes/admin-ui-trait.php:48
+msgid "Lấy bài viết từ Sheet"
+msgstr ""
+
+#: includes/publishing-trait.php:1452 includes/admin-ui-trait.php:932
+msgid "Lỗi đọc file"
+msgstr ""
+
+#: includes/publishing-trait.php:1274
+msgid "Mô tả"
+msgstr ""
+
+#: includes/publishing-trait.php:1264
+msgid "Nhóm"
+msgstr ""
+
+#: includes/admin-ui-trait.php:801 includes/admin-ui-trait.php:815
+msgid "Offset reset to 0 và xoá toàn bộ internal links hiện tại"
+msgstr ""
+
+#: includes/admin-ui-trait.php:727 includes/admin-ui-trait.php:781
+#: includes/admin-ui-trait.php:794 includes/admin-ui-trait.php:811
+msgid "Partner not found"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1170
+msgid "Phân tích bài mẫu"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1174
+msgid "Phân tích nội dung cần dẫn nguồn"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1169
+msgid "Phân tích từ khoá"
+msgstr ""
+
+#: includes/admin-ui-trait.php:625
+msgid "Post Generation - Every 10 Seconds"
+msgstr ""
+
+#: includes/admin-ui-trait.php:621
+msgid "Post Generation - Every Minute"
+msgstr ""
+
+#: includes/admin-ui-trait.php:630
+msgid "Post Generation - Schedule Google Sheet"
+msgstr ""
+
+#: includes/admin-ui-trait.php:722
+msgid "Post not found"
+msgstr ""
+
+#: includes/admin-ui-trait.php:760
+msgid "Pull link CMS không thành công"
+msgstr ""
+
+#: includes/admin-ui-trait.php:766
+msgid "Pull link CMS thành công"
+msgstr ""
+
+#: includes/admin-ui-trait.php:83
+msgid "Push CMS - Đối tác"
+msgstr ""
+
+#: includes/admin-ui-trait.php:476
+msgid "Push sang CMS"
+msgstr ""
+
+#: includes/admin-ui-trait.php:752
+msgid "Row not found"
+msgstr ""
+
+#: includes/admin-trait.php:470
+msgid "Schedule"
+msgstr ""
+
+#. Name of the plugin
+msgid "SEOoneclick - Post Generation"
+msgstr ""
+
+#. Author of the plugin
+msgid "Silver"
+msgstr ""
+
+#: includes/admin-trait.php:258
+#: includes/meta-boxes/post_generation-admin-config.php:29
+msgid "Số lượng bài tạo cùng lúc"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1177
+msgid "Thêm nguồn vào nội dung"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1175
+msgid "Thống kê tất cả nguồn được cho phép"
+msgstr ""
+
+#: includes/admin-trait.php:461
+msgid "Time"
+msgstr ""
+
+#: includes/publishing-trait.php:1271
+msgid "Tiêu chí"
+msgstr ""
+
+#: includes/admin-ui-trait.php:410
+msgid "Trạng thái"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1176
+msgid "Tìm nguồn đã phân tích"
+msgstr ""
+
+#: includes/admin-ui-trait.php:473
+#, php-format
+msgid "Tạo %s push sang CMS"
+msgstr ""
+
+#: includes/admin-ui-trait.php:100
+#, php-format
+msgid "Tạo %s và Push CMS"
+msgstr ""
+
+#: includes/admin-ui-trait.php:61
+msgid "Tạo audio tóm tắt"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1172
+msgid "Tạo bài viết"
+msgstr ""
+
+#: includes/admin-ui-trait.php:66
+msgid "Tạo gallery bài viết"
+msgstr ""
+
+#: includes/admin-trait.php:27 includes/admin-ui-trait.php:111
+msgid "Tạo Google Document"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1178
+msgid "Tạo Meta Tags"
+msgstr ""
+
+#: includes/admin-ui-trait.php:76
+msgid "Tạo video"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1182
+msgid "Tạo ảnh"
+msgstr ""
+
+#: includes/admin-ui-trait.php:71
+msgid "Tạo ảnh đại diện"
+msgstr ""
+
+#: includes/admin-ui-trait.php:564
+msgid "Tất cả đối tác"
+msgstr ""
+
+#: includes/admin-ui-trait.php:1184
+msgid "Tự động đẩy sang CMS"
+msgstr ""
+
+#: includes/admin-ui-trait.php:732
+msgid "Webhook URL not found"
+msgstr ""
+
+#: includes/admin-ui-trait.php:80
+msgid "Xem dữ liệu đầu ra"
+msgstr ""
+
+#: includes/admin-trait.php:192
+msgid "Đang tiến hành push sang CMS"
+msgstr ""
+
+#: includes/admin-trait.php:201 includes/admin-ui-trait.php:489
+msgid "Đang tiến hành tạo Google Document"
+msgstr ""
+
+#: includes/admin-trait.php:190
+#, php-format
+msgid "Đang tạo %s để push sang CMS"
+msgstr ""
+
+#: includes/admin-trait.php:167
+#, php-format
+msgid "Đang tạo bài viết bước: %s"
+msgstr ""
+
+#. Description of the plugin
+msgid "Đây là plugin tạo bài viết theo từng đối tác tương ứng"
+msgstr ""
+
+#: includes/admin-ui-trait.php:786
+msgid "Đã gửi yêu cầu lấy bài viết từ Sheet"
+msgstr ""
+
+#: includes/admin-ui-trait.php:483
+msgid "Đã push CMS"
+msgstr ""
+
+#: includes/admin-ui-trait.php:495
+msgid "Đã tạo Google Document"
+msgstr ""
+
+#: includes/admin-trait.php:112
+#, php-format
+msgid "Đã đưa %1$d item vào hàng đợi xử lý tạo %2$s."
+msgid_plural "Đã đưa %1$d items vào hàng đợi xử lý tạo %2$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/publishing-trait.php:1277
+msgid "Đạt"
+msgstr ""
+
+#: includes/admin-ui-trait.php:409
+msgid "Đối tác"
+msgstr ""
+
+#: includes/publishing-trait.php:1313
+msgid "🔄 Re-check tiêu chí chưa đạt"
+msgstr ""

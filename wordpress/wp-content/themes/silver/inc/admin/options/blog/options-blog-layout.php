@@ -348,7 +348,14 @@ foreach ( $blog_item_options as $attribute => $field ) {
 	$field['section'] = 'blog-layout';
 	$field['default'] = '';
 	$field['transport'] = 'refresh';
-	$field['active_callback'] = array( array( 'setting' => 'blog_post_item_style', 'operator' => '!=', 'value' => '' ) );
+	// Shown unless a UX Block is the item ('' or '0' = none; a nested array is an
+	// OR). The column spacing also applies to the UX Block items.
+	$field['active_callback'] = 'col_spacing' === $attribute ? array() : array(
+		array(
+			array( 'setting' => 'blog_item_block', 'operator' => '==', 'value' => '' ),
+			array( 'setting' => 'blog_item_block', 'operator' => '==', 'value' => '0' ),
+		),
+	);
 	if ( 'badge_style' === $attribute ) $field['active_callback'][] = array( 'setting' => 'blog_item_show_date', 'operator' => '==', 'value' => 'badge' );
 	if ( 'excerpt_length' === $attribute ) $field['active_callback'][] = array( 'setting' => 'blog_item_excerpt', 'operator' => '!=', 'value' => 'false' );
 	if ( strpos( $attribute, 'readmore_' ) === 0 ) $field['active_callback'][] = array( 'setting' => 'blog_item_readmore', 'operator' => '!=', 'value' => '' );

@@ -32,7 +32,7 @@ if (have_posts()) : ?>
 			'text_align'  => get_theme_mod('blog_posts_title_align', 'center'),
 			'show_date'   => get_theme_mod('blog_badge', 1) ? 'true' : 'false',
 			'query'       => $GLOBALS['wp_query'],
-		), $grid_columns));
+		), $grid_columns, silver_blog_item_atts()));
 		?>
 
 		<?php silver_posts_pagination(); ?>

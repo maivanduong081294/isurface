@@ -1,0 +1,169 @@
+#pg-guide {
+  width: min(960px, calc(100vw - 32px));
+  height: min(820px, calc(100dvh - 64px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: #1d2327;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+#pg-guide[open] {
+  display: flex;
+  flex-direction: column;
+}
+#pg-guide::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+#pg-guide [hidden] {
+  display: none;
+}
+.pg-guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 4px 24px;
+}
+#pg-guide .pg-guide-header h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1.4;
+}
+#pg-guide .pg-guide-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: #50575e;
+  text-decoration: none;
+}
+.pg-guide-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 0 24px;
+  border-bottom: 1px solid #c3c4c7;
+}
+.pg-guide-tabs [role="tab"] {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: #50575e;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pg-guide-tabs [role="tab"]:hover {
+  color: #135e96;
+}
+.pg-guide-tabs [role="tab"][aria-selected="true"] {
+  border-bottom-color: #2271b1;
+  color: #1d2327;
+  font-weight: 600;
+}
+.pg-guide-tabs [role="tab"]:focus-visible,
+#pg-guide .pg-guide-close:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: -2px;
+}
+#pg-guide .pg-guide-message {
+  margin: 0;
+  padding: 10px 24px;
+  background: #edfaef;
+  color: #00450c;
+  font-size: 14px;
+}
+#pg-guide .pg-guide-message.is-error {
+  background: #fcf0f1;
+  color: #8a2424;
+}
+.pg-guide-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 24px 32px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.pg-guide-body [role="tabpanel"]:focus {
+  outline: none;
+}
+#pg-guide .pg-guide-body p,
+#pg-guide .pg-guide-body li,
+#pg-guide .pg-guide-body dd,
+#pg-guide .pg-guide-body td,
+#pg-guide .pg-guide-body th {
+  font-size: 14px;
+  line-height: 1.6;
+}
+#pg-guide .pg-guide-body > div > p,
+#pg-guide .pg-guide-body > div > ol,
+#pg-guide .pg-guide-body > div > ul,
+.pg-guide-body dl {
+  max-width: 75ch;
+}
+.pg-guide-body ul {
+  list-style: disc;
+  margin-left: 2em;
+}
+#pg-guide .pg-guide-body h3 {
+  margin: 28px 0 8px;
+  font-size: 16px;
+}
+#pg-guide .pg-guide-body h3:first-child {
+  margin-top: 4px;
+}
+.pg-guide-body dt {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.pg-guide-body dd {
+  margin: 2px 0 0;
+}
+.pg-guide-prompt {
+  margin: 20px 0;
+}
+.pg-guide-prompt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pg-guide-prompt-head label {
+  font-weight: 600;
+}
+.pg-guide-actions {
+  display: flex;
+  gap: 6px;
+}
+#pg-guide .pg-guide-prompt .description {
+  margin: 4px 0 0;
+}
+#pg-guide .pg-guide-prompt textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #f6f7f7;
+  color: #1d2327;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+@media (max-width: 782px) {
+  .pg-guide-header {
+    padding-left: 16px;
+  }
+  .pg-guide-tabs,
+  .pg-guide-body {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}

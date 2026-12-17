@@ -28,6 +28,44 @@ $options = array_merge($options, $box_styles);
 
 $options['shadow_options'] = require __DIR__ . '/commons/box-shadow.php';
 
+/**
+ * Defaults of Blog posts, and of Posts without a template, from the theme
+ * options (silver_blog_item_default_atts()): the panel shows the value in use,
+ * and a value that differs from it is saved on the element.
+ */
+if ( ! function_exists( 'silver_builder_blog_item_defaults' ) ) {
+    function silver_builder_blog_item_defaults( $data, $tag ) {
+        if ( ! in_array( $tag, array( 'blog_posts', 'ux_posts' ), true ) || empty( $data['options'] ) ) {
+            return $data;
+        }
+        $defaults = silver_blog_item_default_atts();
+        // Posts has its own column spacing, shared with its templates.
+        if ( 'ux_posts' === $tag ) {
+            unset( $defaults['col_spacing'] );
+        }
+        // Same value under another name in the builder.
+        if ( isset( $defaults['comments'] ) && 'true' === $defaults['comments'] ) {
+            $defaults['comments'] = 'visible';
+        }
+        $apply = static function ( $options ) use ( &$apply, $defaults ) {
+            foreach ( $options as $name => $option ) {
+                if ( ! is_array( $option ) ) {
+                    continue;
+                }
+                if ( isset( $option['type'] ) && 'group' === $option['type'] && ! empty( $option['options'] ) ) {
+                    $options[ $name ]['options'] = $apply( $option['options'] );
+                } elseif ( isset( $defaults[ $name ] ) && ( empty( $option['options'] ) || isset( $option['options'][ $defaults[ $name ] ] ) ) ) {
+                    $options[ $name ]['default'] = $defaults[ $name ];
+                }
+            }
+            return $options;
+        };
+        $data['options'] = $apply( $data['options'] );
+        return $data;
+    }
+    add_filter( 'ux_builder_shortcode_data', 'silver_builder_blog_item_defaults', 4, 2 );
+}
+
 add_ux_builder_shortcode( 'blog_posts', array(
     'name' => __( 'Blog posts' ),
     'category' => __( 'Content' ),

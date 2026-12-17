@@ -2081,9 +2081,12 @@ li.hide-title > a {
 }
 /* Load more button (Shop / Blog pagination: Load more button), in place of
    the pagination: a primary pill like the current page, 44px tall to tap.
-   The spinner while loading is the theme's .button.loading. */
-.view-more-wrap {
-  margin: 0.5em 0 1.5em;
+   The spinner while loading is the theme's .button.loading.
+   No margin around it, like the pagination: the row gap of its container
+   (#post-list, .shop-container, silver-modern.css) spaces it. The [ux_product_archive]
+   element has no row gap: only there the button has its own space. */
+.ux-product-archive > .view-more-wrap {
+  margin-top: var(--fs-row-gap);
 }
 .view-more-wrap .view-more-button.button {
   border-radius: 999px;
