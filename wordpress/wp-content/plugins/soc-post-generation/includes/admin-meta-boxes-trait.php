@@ -784,7 +784,7 @@ trait SOCPostGenerationMetaBoxesTrait
             ],
             'pg_api_key_content' => [
                 'type'     => 'password',
-                'title'    => __('Key Gemini free - viết nội dung (để trống sẽ dùng danh sách Gemini API)', 'spg'),
+                'title'    => __('Key Gemini free - viết nội dung (để trống sẽ dùng các key Gemini trong Danh sách API)', 'spg'),
                 'sanitize' => 'sanitize_text_field',
             ],
             'pg_api_key_image' => [
@@ -794,7 +794,7 @@ trait SOCPostGenerationMetaBoxesTrait
             ],
             'pg_api_key_agnes' => [
                 'type'     => 'password',
-                'title'    => __('Key Agnes free - viết nội dung và tạo ảnh', 'spg'),
+                'title'    => __('Key Agnes free - viết nội dung và tạo ảnh (không bắt buộc: luôn dùng thêm các key Agnes trong Danh sách API, key này được thử trước)', 'spg'),
                 'sanitize' => 'sanitize_text_field',
             ],
             'pg_api_key_gemini_paid' => [
@@ -1271,6 +1271,12 @@ trait SOCPostGenerationMetaBoxesTrait
                 'title'    => __('Tỷ lệ hình ảnh trong bài viết', 'spg'),
                 'options'  => $this->image_ratio_options(),
             ],
+            'pg_image_resolution_post' => [
+                'type'    => 'select',
+                'title'   => __('Độ phân giải ảnh trong bài viết', 'spg'),
+                'default' => '1K',
+                'options' => $this->image_resolution_options(),
+            ],
             'pg_image_category_configs_post' => [
                 'type'  => 'repeater',
                 'title' => __('Cấu hình tạo hình ảnh bài viết theo danh mục', 'spg'),
@@ -1350,6 +1356,12 @@ trait SOCPostGenerationMetaBoxesTrait
                 'title'    => __('Tỷ lệ hình ảnh trong gallery', 'spg'),
                 'options'  => $this->image_ratio_options(),
             ],
+            'pg_image_resolution_gallery' => [
+                'type'    => 'select',
+                'title'   => __('Độ phân giải ảnh trong gallery', 'spg'),
+                'default' => '1K',
+                'options' => $this->image_resolution_options(),
+            ],
             'pg_image_category_configs_gallery' => [
                 'type'  => 'repeater',
                 'title' => __('Cấu hình tạo gallery theo danh mục', 'spg'),
@@ -1406,6 +1418,12 @@ trait SOCPostGenerationMetaBoxesTrait
                 'title'   => __('Tỷ lệ hình ảnh trong ảnh đại diện', 'spg'),
                 'default' => '1:1',
                 'options' => $this->image_ratio_options(),
+            ],
+            'pg_image_resolution_thumbnail' => [
+                'type'    => 'select',
+                'title'   => __('Độ phân giải ảnh đại diện', 'spg'),
+                'default' => '1K',
+                'options' => $this->image_resolution_options(),
             ],
             'pg_thumbnail_category_configs' => [
                 'type'  => 'repeater',
@@ -1549,11 +1567,41 @@ trait SOCPostGenerationMetaBoxesTrait
     public function gemini_api_config_meta_fields(): array
     {
         return [
+            'pg_api_provider' => [
+                'type'    => 'select',
+                'title'   => __('Loại API', 'spg'),
+                'default' => 'gemini',
+                'options' => self::api_provider_options(),
+            ],
             'pg_gemini_api_key' => [
                 'type'  => 'password',
-                'title' => __('Khóa API Gemini', 'spg'),
+                'title' => __('API Key', 'spg'),
             ],
         ];
+    }
+
+    /** @return array<string, string> Loại key trong danh sách API. */
+    public static function api_provider_options(): array
+    {
+        return [
+            'gemini' => 'Gemini',
+            'agnes'  => 'Agnes',
+        ];
+    }
+
+    /** 2K nét hơn khi phóng to nhưng tạo chậm hơn, file nặng hơn và tốn lượt hơn. */
+    private function image_resolution_options(): array
+    {
+        return [
+            '1K' => __('1K - nhanh, nhẹ (nên dùng)', 'spg'),
+            '2K' => __('2K - nét hơn khi phóng to, chậm và nặng hơn', 'spg'),
+        ];
+    }
+
+    /** Độ phân giải AI tạo ảnh cho một loại ảnh: post, gallery hoặc thumbnail. */
+    private function image_resolution(int $partner_id, string $scope): string
+    {
+        return get_post_meta($partner_id, 'pg_image_resolution_' . $scope, true) === '2K' ? '2K' : '1K';
     }
 
     private function image_ratio_options(): array

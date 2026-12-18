@@ -110,6 +110,9 @@ trait SOCPostGenerationSitePublishTrait
         } elseif ($this->specs_enabled($post_id) && $this->get_saved_specs($post_id)) {
             $config['system_intro'] = trim(($config['system_intro'] ?? '') . "\n\nTrang sản phẩm đã có bảng thông số kỹ thuật riêng, không lập lại bảng hoặc danh sách toàn bộ thông số trong bài.");
         }
+        if ($this->is_product_article($post_id)) {
+            $config['system_intro'] = trim(($config['system_intro'] ?? '') . $this->product_writing_rules($post_id));
+        }
 
         return $config;
     }

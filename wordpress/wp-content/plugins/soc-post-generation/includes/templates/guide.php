@@ -14,7 +14,8 @@ $nav = [
         'post' => ['admin-post', __('Bộ bài viết', 'spg')],
         'product' => ['cart', __('Bộ sản phẩm', 'spg')],
         'image' => ['format-image', __('Hình ảnh', 'spg')],
-        'groups' => ['laptop', __('Theo nhóm laptop', 'spg')],
+        'audio' => ['format-audio', __('Audio', 'spg')],
+        'groups' => ['category', __('Theo nhóm ngành', 'spg')],
     ],
     __('Sử dụng', 'spg') => [
         'rewrite' => ['update', __('Viết lại bài có sẵn', 'spg')],
@@ -25,20 +26,20 @@ $sets = [
     'post' => [
         'label' => __('Bài viết', 'spg'),
         'title' => __('Bộ prompt cho bài viết', 'spg'),
-        'intro' => __('Dành cho blog: tư vấn chọn máy, so sánh, kiến thức, hướng dẫn.', 'spg'),
+        'intro' => __('Dành cho blog mọi lĩnh vực: tư vấn chọn mua, so sánh, kiến thức, hướng dẫn, tin tức.', 'spg'),
         'facts' => [
             __('Mục tiêu', 'spg') => __('Trả lời câu hỏi của người đọc', 'spg'),
             __('Độ dài', 'spg') => __('1.200 đến 1.800 từ', 'spg'),
-            __('Thông số', 'spg') => __('Dùng kiến thức chung, không gán cho máy cụ thể', 'spg'),
+            __('Thông số', 'spg') => __('Dùng kiến thức chung, không gán cho sản phẩm cụ thể', 'spg'),
             __('Bố cục', 'spg') => __('Bảng so sánh và câu hỏi thường gặp', 'spg'),
         ],
     ],
     'product' => [
         'label' => __('Sản phẩm', 'spg'),
         'title' => __('Bộ prompt cho sản phẩm', 'spg'),
-        'intro' => __('Dành cho phần mô tả trên trang sản phẩm, viết riêng cho từng máy.', 'spg'),
+        'intro' => __('Dành cho phần mô tả trên trang sản phẩm mọi ngành hàng, viết riêng cho từng sản phẩm.', 'spg'),
         'facts' => [
-            __('Mục tiêu', 'spg') => __('Giúp khách quyết định mua đúng máy', 'spg'),
+            __('Mục tiêu', 'spg') => __('Giúp khách quyết định mua đúng sản phẩm', 'spg'),
             __('Độ dài', 'spg') => __('600 đến 900 từ', 'spg'),
             __('Thông số', 'spg') => __('Chỉ lấy từ dữ liệu sản phẩm, từ khóa và outline', 'spg'),
             __('Bố cục', 'spg') => __('Điểm mạnh, ai nên mua, ai nên cân nhắc', 'spg'),
@@ -55,7 +56,7 @@ $panel = static function (string $id): void {
 ?>
 <dialog id="pg-guide" aria-labelledby="pg-guide-title">
     <div class="pg-guide-header">
-        <h2 id="pg-guide-title"><?php esc_html_e('Hướng dẫn viết bài laptop', 'spg'); ?></h2>
+        <h2 id="pg-guide-title"><?php esc_html_e('Hướng dẫn viết bài bằng AI', 'spg'); ?></h2>
         <button type="button" class="button-link pg-guide-close" aria-label="<?php esc_attr_e('Đóng hướng dẫn', 'spg'); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
     </div>
     <div class="pg-guide-tabs" role="tablist" aria-label="<?php esc_attr_e('Nội dung hướng dẫn', 'spg'); ?>">
@@ -72,7 +73,7 @@ $panel = static function (string $id): void {
     <div class="pg-guide-body">
         <?php $panel('intro'); ?>
             <div class="pg-guide-hero">
-                <h3>Viết nội dung bán laptop bằng AI, ngay trong WordPress</h3>
+                <h3>Viết nội dung bán hàng và blog bằng AI, ngay trong WordPress</h3>
                 <p>Nhập từ khóa hoặc chọn sản phẩm có sẵn. Plugin viết bài, tự kiểm tra, viết thẻ SEO, tạo ảnh rồi lưu bản nháp <mark>chờ bạn duyệt</mark>.</p>
                 <p class="pg-guide-hero-actions">
                     <button type="button" class="button button-hero" data-guide-tab="start">Xem cách cài đặt</button>
@@ -83,7 +84,7 @@ $panel = static function (string $id): void {
             <div class="pg-guide-points">
                 <section>
                     <h4>Viết theo <mark>thông số thật</mark></h4>
-                    <p>Plugin đọc thông số WooCommerce của từng máy để AI viết theo. Prompt cấm tự thêm giá, cấu hình, bảo hành, và có bước soát lại sau khi viết.</p>
+                    <p>Plugin đọc thông số WooCommerce của từng sản phẩm để AI viết theo. Prompt cấm tự thêm giá, thông số, bảo hành, và có bước soát lại sau khi viết.</p>
                 </section>
                 <section>
                     <h4>Viết lại mà <mark>không mất bản cũ</mark></h4>
@@ -91,7 +92,7 @@ $panel = static function (string $id): void {
                 </section>
                 <section>
                     <h4>Chữ Việt trên ảnh <mark>đúng dấu</mark></h4>
-                    <p>AI vẽ ảnh, plugin in chữ bằng font thật. Có 8 bối cảnh và 7 kiểu trình bày thay đổi theo từng ảnh.</p>
+                    <p>AI vẽ ảnh, plugin in chữ bằng font thật. Có 200 mẫu chữ ghép từ 6 bố cục tổng thể (chia đôi, chữ rộng, chữ hẹp, dải chữ trên, dải chữ dưới, poster căn giữa), 14 cách xếp thông tin và 7 kiểu nền. Phần hình có 57 bố cục ảnh chọn theo chủ đề từng ảnh (chính diện, góc nghiêng, nhìn từ trên, kèm phụ kiện, tách lớp…). Bối cảnh không lặp theo danh sách cố định: AI đọc sản phẩm và ngành hàng của từng bài, chọn một tông màu, chất liệu, ánh sáng chung cho cả bài và đạo cụ minh hoạ riêng cho từng ảnh, nên các ảnh trong bài trông cùng một bộ. Plugin đọc nội dung trước rồi mới chọn mẫu hợp nhất.</p>
                 </section>
             </div>
 
@@ -107,7 +108,7 @@ $panel = static function (string $id): void {
             </ol>
             <p>Viết xong, bài được lưu theo trạng thái bạn chọn. Mặc định là <strong>bản nháp</strong> để bạn đọc lại trước khi hiển thị.</p>
 
-            <h3>Hai bộ prompt viết sẵn cho ngành laptop</h3>
+            <h3>Hai bộ prompt viết sẵn, dùng cho mọi ngành hàng</h3>
             <div class="pg-guide-scroll">
                 <table class="pg-guide-table is-compare">
                     <thead>
@@ -139,7 +140,7 @@ $panel = static function (string $id): void {
                 <li><strong>Kết hợp Rank Math:</strong> lấy từ khóa, điền tiêu đề và mô tả SEO</li>
                 <li><strong>Dùng key AI miễn phí trước,</strong> key trả phí sau, có giới hạn lượt gọi mỗi ngày</li>
                 <li><strong>Gemini và Agnes:</strong> một AI hết lượt thì chuyển sang AI còn lại nếu đã nhập key</li>
-                <li><strong>Prompt riêng theo danh mục:</strong> văn phòng, gaming, đồ họa, mỏng nhẹ, laptop cũ</li>
+                <li><strong>Prompt riêng theo danh mục:</strong> điện tử, gia dụng, thời trang, mỹ phẩm, thực phẩm, hàng cũ, tin tức</li>
                 <li><strong>Đăng vào nhiều loại nội dung:</strong> bài viết, sản phẩm, CPT khác, hoặc gửi sang CMS khác qua webhook</li>
                 <li><strong>Tùy chọn thêm:</strong> ảnh đại diện, gallery, audio và video</li>
             </ul>
@@ -194,9 +195,9 @@ $panel = static function (string $id): void {
 
             <h3>Ba điều quyết định chất lượng bài</h3>
             <dl class="pg-guide-rows">
-                <div><dt>Thông số sản phẩm</dt><dd>AI chỉ được dùng thông số có trong sản phẩm hoặc ô Outline. Máy nhập đủ CPU, RAM, ổ cứng, màn hình, trọng lượng, pin, cổng kết nối thì bài mới riêng và cụ thể.</dd></div>
-                <div><dt>Outline</dt><dd>Ghi thêm điểm khác biệt của máy vào đây, nhất là khi nhiều máy gần giống nhau.</dd></div>
-                <div><dt>Ảnh thật</dt><dd>AI chỉ vẽ đúng máy khi có ảnh thật để làm theo. Sản phẩm có sẵn thì plugin tự lấy ảnh của sản phẩm. Bài tạo từ từ khóa thì dán link ảnh thật vào ô "Hình ảnh" thay cho <code>auto</code>.</dd></div>
+                <div><dt>Thông số sản phẩm</dt><dd>AI chỉ được dùng thông số có trong sản phẩm hoặc ô Outline. Sản phẩm nhập đủ thông số, chất liệu, kích thước, màu sắc, tính năng thì bài mới riêng và cụ thể.</dd></div>
+                <div><dt>Outline</dt><dd>Ghi thêm điểm khác biệt của sản phẩm vào đây, nhất là khi nhiều sản phẩm gần giống nhau.</dd></div>
+                <div><dt>Ảnh thật</dt><dd>AI chỉ vẽ đúng sản phẩm khi có ảnh thật để làm theo. Sản phẩm có sẵn thì plugin tự lấy ảnh của sản phẩm. Bài tạo từ từ khóa thì dán link ảnh thật vào ô "Hình ảnh" thay cho <code>auto</code>.</dd></div>
             </dl>
 
             <h3>Plugin chọn cấu hình nào?</h3>
@@ -252,17 +253,17 @@ $panel = static function (string $id): void {
                 <table class="pg-guide-table">
                     <thead><tr><th scope="col">Kiểu ảnh</th><th scope="col">Khi nào dùng</th></tr></thead>
                     <tbody>
-                        <tr class="is-best"><th scope="row">Ảnh sản phẩm, plugin in chữ lên ảnh <span class="pg-guide-badge is-best">Nên dùng</span></th><td>Chữ đúng dấu vì được in bằng font thật, có 7 kiểu trình bày thay đổi theo từng ảnh.</td></tr>
+                        <tr class="is-best"><th scope="row">Ảnh sản phẩm, plugin in chữ lên ảnh <span class="pg-guide-badge is-best">Nên dùng</span></th><td>Chữ đúng dấu vì được in bằng font thật, có hơn 60 kiểu trình bày thay đổi theo từng ảnh.</td></tr>
                         <tr><th scope="row">Ảnh sản phẩm, không có chữ</th><td>Khi muốn ảnh sạch, thông tin để ở bài viết và chú thích.</td></tr>
                         <tr><th scope="row">Infographic do AI vẽ</th><td>Khi cần sơ đồ hoặc nhiều ý. Chữ nhỏ dễ sai dấu, cần xem lại từng ảnh.</td></tr>
                     </tbody>
                 </table>
             </div>
             <p>Ô <strong>"Prompt bối cảnh hình ảnh"</strong> để trống, vì ô này không dùng cho ảnh <code>auto</code>.</p>
-            <h3>Làm sao để ảnh ra đúng máy?</h3>
+            <h3>Làm sao để ảnh ra đúng sản phẩm?</h3>
             <dl class="pg-guide-rows">
-                <div><dt>Sản phẩm có sẵn</dt><dd>Để <code>auto</code>. Plugin gửi tên máy, ảnh đại diện và tối đa 2 ảnh trong thư viện của sản phẩm cho AI vẽ theo. <strong>Nên dùng ảnh chụp máy, không dùng banner có chữ.</strong></dd></div>
-                <div><dt>Chỉ có từ khóa</dt><dd>Dán link ảnh thật vào ô "Hình ảnh", mỗi dòng một link. Nếu để <code>auto</code>, AI chỉ biết tên máy nên ảnh chỉ gần giống.</dd></div>
+                <div><dt>Sản phẩm có sẵn</dt><dd>Để <code>auto</code>. Plugin gửi tên sản phẩm, thông số ngoại hình, ảnh đại diện và tối đa 2 ảnh trong thư viện của sản phẩm cho AI vẽ theo. Bài blog nhắc tên sản phẩm có trong shop cũng được tự ghép. <strong>Nên dùng ảnh chụp sản phẩm, không dùng banner có chữ.</strong></dd></div>
+                <div><dt>Chỉ có từ khóa</dt><dd>Dán link ảnh thật vào ô "Hình ảnh", mỗi dòng một link. Nếu để <code>auto</code>, AI chỉ biết tên sản phẩm nên ảnh chỉ gần giống.</dd></div>
             </dl>
             <h3>Ảnh trong bài</h3>
             <p>Mẫu cho ảnh trong bài nằm ở cuối <button type="button" class="button-link" data-guide-tab="post">Bộ bài viết</button> và <button type="button" class="button-link" data-guide-tab="product">Bộ sản phẩm</button>.</p>
@@ -274,16 +275,27 @@ $panel = static function (string $id): void {
             </div>
         </div>
 
+        <?php $panel('audio'); ?>
+            <h3>Giọng đọc audio</h3>
+            <p>Bật <strong>"Cho phép tạo Audio"</strong>, rồi dán một mẫu vào ô <strong>"Prompt - Bối cảnh audio"</strong>. Ô này chỉ chỉnh giọng, nhịp và cách đọc; nội dung đọc là chính bài viết đã bỏ HTML. Mẫu mặc định dùng được cho mọi ngành, các biến thể hợp với từng kiểu bài.</p>
+            <p>Chọn giọng nam hoặc nữ ở ô <strong>"Giọng đọc"</strong>. Để "Ngẫu nhiên" thì mỗi bài có thể ra một giọng khác.</p>
+            <div class="pg-guide-prompts">
+                <?php foreach ($prompts['audio'] as $prompt) {
+                    $this->render_guide_prompt($prompt, $can_fill);
+                } ?>
+            </div>
+        </div>
+
         <?php $panel('groups'); ?>
-            <h3>Prompt riêng cho từng nhóm laptop</h3>
-            <p>Mỗi cấu hình dùng được cho mọi hãng. Chỉ thêm dòng ở "Cấu hình tạo bài theo danh mục" khi một nhóm máy <mark>cần trọng tâm riêng</mark>. Đoạn bên dưới thêm được vào cả bộ bài viết lẫn bộ sản phẩm.</p>
+            <h3>Prompt riêng cho từng nhóm ngành</h3>
+            <p>Hai bộ prompt mặc định đã dùng được cho mọi ngành. Chỉ thêm dòng ở "Cấu hình tạo bài theo danh mục" khi một nhóm sản phẩm hoặc chuyên mục <mark>cần trọng tâm riêng</mark>. Đoạn bên dưới thêm được vào cả bộ bài viết lẫn bộ sản phẩm.</p>
             <ol class="pg-guide-steps">
                 <li><h4>Nhập đúng tên danh mục</h4><p>Tên phải trùng với danh mục trên website: danh mục sản phẩm ở cấu hình sản phẩm, chuyên mục ở cấu hình blog.</p></li>
                 <li><h4>Ghép Prompt - Bối cảnh</h4><p>Dán lại toàn bộ Prompt bối cảnh mặc định của chính cấu hình đó, rồi dán thêm đoạn của nhóm bên dưới vào cuối.</p></li>
                 <li><h4>Dán lại hai ô bắt buộc</h4><p>Phân tích từ khoá và Viết bài. Ô khác để trống sẽ dùng mặc định.</p></li>
                 <li><h4>Chọn lại thẻ heading</h4><p>Đặt "Thẻ Heading bắt đầu" là H3 cho từng dòng nếu cấu hình đang dùng H3.</p></li>
             </ol>
-            <p><strong>Màu nền ảnh</strong> dán vào "Quy định bối cảnh, vật phẩm, nhân vật" ở "Cấu hình tạo hình ảnh bài viết theo danh mục", cùng với mẫu ảnh trong bài. Khi ghi màu nền, các ảnh của nhóm sẽ cùng tông và ít đa dạng hơn.</p>
+            <p><strong>Màu nền ảnh</strong> dán vào "Quy định bối cảnh, vật phẩm, nhân vật" ở "Cấu hình tạo hình ảnh bài viết theo danh mục", cùng với mẫu ảnh trong bài. Không ghi thì AI tự chọn tông theo ngành hàng của từng bài. Khi ghi màu nền, mọi bài của nhóm sẽ theo đúng màu đó.</p>
             <?php foreach ($prompts['groups'] as $group) : ?>
                 <h3><?php echo esc_html($group['title']); ?></h3>
                 <div class="pg-guide-prompts">
@@ -330,16 +342,16 @@ $panel = static function (string $id): void {
             <h3>Lỗi thường gặp và cách xử lý</h3>
             <dl class="pg-guide-rows">
                 <div><dt>Mô tả sản phẩm giống bài blog, hoặc bài blog giống trang bán hàng</dt><dd>Cấu hình đang dùng sai bộ prompt, hoặc một cấu hình dùng chung cho cả hai loại. <strong>Tách thành 2 cấu hình</strong> như ở mục "Bắt đầu".</dd></div>
-                <div><dt>Bài và ảnh không ra đúng sản phẩm</dt><dd>Bài được tạo chỉ từ từ khóa nên AI không có thông số và ảnh thật. <strong>Chọn máy ở "Sản phẩm có sẵn"</strong>, hoặc ghi thông số vào Outline và dán link ảnh thật vào "Hình ảnh".</dd></div>
+                <div><dt>Bài và ảnh không ra đúng sản phẩm</dt><dd>Bài được tạo chỉ từ từ khóa nên AI không có thông số và ảnh thật. <strong>Chọn sản phẩm ở "Sản phẩm có sẵn"</strong>, hoặc ghi thông số vào Outline và dán link ảnh thật vào "Hình ảnh".</dd></div>
                 <div><dt>Bài có câu "thông tin chưa được cung cấp"</dt><dd>Sản phẩm thiếu thông số. <strong>Nhập thêm thuộc tính cho sản phẩm</strong> và dùng mẫu Prompt bối cảnh của bộ sản phẩm, trong đó có phần "Khi thiếu dữ liệu".</dd></div>
                 <div><dt>Bài có thông số sai hoặc tự đoán</dt><dd><strong>Kiểm tra lại dữ liệu sản phẩm</strong>, rồi dùng đủ ba mẫu: Bối cảnh, Kiểm tra đánh giá và Checklist Q/C. Vẫn cần đọc lại trước khi đăng.</dd></div>
                 <div><dt>Bảng thông số trống hoặc chưa chia nhóm</dt><dd>Plugin chỉ ghi thông số có trong Outline hoặc sản phẩm. <strong>Ghi thông số vào Outline</strong> rồi viết lại phần Bảng thông số. Bảng chỉ chia nhóm khi sản phẩm có danh mục.</dd></div>
                 <div><dt>Bài viết xong nhưng không có checklist</dt><dd>AI trả kết quả sai định dạng, hoặc ô Checklist Q/C của cấu hình đang trống. <strong>Mở bài, bấm "Chấm checklist"</strong> ở khung Check List Result.</dd></div>
                 <div><dt>Meta dài hoặc ngắn hơn yêu cầu</dt><dd>Plugin đọc giới hạn ngay trong prompt. <strong>Ghi rõ dạng "50 đến 60 ký tự"</strong> dưới tên phần tương ứng. Khung Đăng của bài cho biết độ dài từng phần; phần nào lệch thì viết lại riêng phần đó.</dd></div>
-                <div><dt>Ảnh nào cũng cùng một màu</dt><dd><strong>Xóa màu nền hoặc bối cảnh</strong> trong ô "Quy định bối cảnh, vật phẩm, nhân vật khi tạo ảnh".</dd></div>
+                <div><dt>Ảnh nào cũng cùng một màu</dt><dd>Các ảnh trong <em>cùng một bài</em> cố ý dùng chung một tông cho đồng bộ; bài khác sẽ có tông khác. Nếu mọi bài đều cùng màu thì ô "Quy định bối cảnh, vật phẩm, nhân vật khi tạo ảnh" đang ghi màu nền: <strong>xóa màu nền hoặc bối cảnh</strong> trong ô đó.</dd></div>
                 <div><dt>Chữ trên ảnh sai dấu hoặc vỡ</dt><dd>Kiểu ảnh đang là Infographic. <strong>Đổi sang "Ảnh sản phẩm, plugin in chữ lên ảnh"</strong>.</dd></div>
                 <div><dt>Ảnh không có chữ dù đã chọn kiểu in chữ</dt><dd>Nội dung đoạn đó quá ngắn, hoặc hosting thiếu thư viện GD có FreeType. <strong>Khung "Test tạo ảnh"</strong> sẽ báo lý do.</dd></div>
-                <div><dt>Chữ chạm vào máy, máy bị vẽ sai</dt><dd><strong>Tạo lại ảnh đó</strong>, hoặc dùng ảnh sản phẩm thật.</dd></div>
+                <div><dt>Chữ chạm vào sản phẩm, sản phẩm bị vẽ sai</dt><dd><strong>Tạo lại ảnh đó</strong>, hoặc dùng ảnh sản phẩm thật.</dd></div>
                 <div><dt>Bài đứng lâu ở một bước</dt><dd>Key free thường bị giới hạn lượt gọi, <strong>plugin sẽ tự thử lại sau ít phút</strong>. Trên localhost, hàng đợi chỉ chạy khi có người mở website. Quá 15 phút không đổi thì kiểm tra key và nhật ký lỗi PHP.</dd></div>
                 <div><dt>Không bấm được "Điền vào ô"</dt><dd>Ô đó đang ẩn. <strong>Bật nút cho phép của tính năng tương ứng</strong>, rồi mở lại hướng dẫn. Mẫu của CPT cần có dòng CPT đó trong "Nơi đăng bài".</dd></div>
             </dl>

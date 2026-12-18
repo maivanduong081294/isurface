@@ -115,6 +115,22 @@ trait SOCPostGenerationArticleTrait
         return $content;
     }
 
+    /**
+     * Bước biên tập đôi khi làm mất đoạn mở đầu (sapo) hoặc để lại thẻ rỗng như <li></li>.
+     * Xoá thẻ rỗng; bản mới không còn đoạn mở đầu thì đưa đoạn mở đầu của bản trước lên đầu bài.
+     */
+    private function keep_article_opening(string $before, string $after): string
+    {
+        $after = preg_replace('~<(li|p)\b[^>]*>(?:\s|&nbsp;|<br\s*/?>)*</\1>~iu', '', $after);
+        $after = preg_replace('~<(ul|ol)\b[^>]*>\s*</\1>~i', '', $after);
+        $opening = '~^\s*(?:<!--.*?-->\s*)*(<p\b[^>]*>.*?</p>)~is';
+        if (preg_match($opening, $before, $match) && !preg_match($opening, $after)) {
+            $after = $match[1] . "\n" . ltrim($after);
+        }
+
+        return $after;
+    }
+
     private function call_gemini(int $partner_id, array $prompts): ?string
     {
         $system = $this->get_legacy_article_prompt_configs($partner_id)['system_intro'] ?? '';
@@ -677,7 +693,7 @@ trait SOCPostGenerationArticleTrait
             }
             $prompts[] = $prompt_article;
             if (!empty(((array) get_post_meta($post_id, 'pg_bad_output', true))['content'])) {
-                $prompts[] = 'Lần trước bạn chỉ trả về dàn ý hoặc bài quá ngắn. Lần này viết bài hoàn chỉnh, đủ các đoạn văn cho từng mục trong outline, ít nhất 400 từ.';
+                $prompts[] = 'Lần trước bạn chỉ trả về dàn ý hoặc bài quá ngắn. Lần này viết bài hoàn chỉnh, đủ các đoạn văn cho từng mục trong outline, ít nhất 300 từ.';
             }
             $prompts[] = "
             ========================
@@ -832,6 +848,7 @@ trait SOCPostGenerationArticleTrait
             ========================
 
             * Nội dung bài viết hoàn chỉnh đã chỉnh sửa dưới dạng HTML sạch.
+            * Giữ đoạn mở đầu (thẻ p đầu bài) và danh sách điểm nổi bật ngay sau nó nếu có, không đổi ul thành ol.
             * KHÔNG viết bất kỳ nội dung nào ngoài bài viết:
             × Không giải thích, không nhận xét
             × Không \"Đây là bài viết của bạn:\", không lời dẫn
@@ -860,6 +877,7 @@ trait SOCPostGenerationArticleTrait
                 $content = preg_replace('/<h1\b[^>]*>.*?<\/h1>/is', '', $content, 1);
                 // $title = trim(strip_tags($m[1]));
             }
+            $content = $this->keep_article_opening((string) get_post_field('post_content', $post_id, 'raw'), $content);
 
             // 🐛 Fix: thay foreach bằng preg_replace
             $content = preg_replace('/\*\*(.*?)\*\*/s', '$1', $content);

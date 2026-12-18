@@ -49,3 +49,18 @@ Không commit file cấu hình, mật khẩu, private key hoặc secrets.
 - Kiểm tra cú pháp hoặc test phù hợp với thay đổi.
 - Tóm tắt file đã sửa.
 - Nêu rõ các lệnh người dùng cần chạy tiếp theo.
+
+## Ngoại lệ: cài extension PHP cho môi trường local
+
+Được phép cài hoặc bật extension PHP (ví dụ imagick) cho PHP của Laragon trên máy local, giới hạn trong:
+
+- `C:\laragon\bin\php\<phiên bản PHP>\ext\`: thêm file `.dll` của extension.
+- `C:\laragon\bin\php\<phiên bản PHP>\`: thêm các file DLL thư viện đi kèm (ví dụ `CORE_RL_*.dll`, `IM_MOD_RL_*.dll` của ImageMagick).
+- `C:\laragon\bin\php\<phiên bản PHP>\php.ini`: chỉ thêm dòng `extension=...`, phải sao lưu php.ini trước khi sửa.
+
+Điều kiện:
+
+- Chỉ tải file từ nguồn chính thức (windows.php.net/downloads/pecl, imagemagick.org) và báo trước tên file, nguồn tải.
+- Không xóa hoặc sửa file có sẵn khác của Laragon, không đổi phiên bản PHP.
+- Chỉ áp dụng cho máy local, không áp dụng cho hosting/production.
+- Sau khi cài, báo người dùng khởi động lại Laragon (Apache) và kiểm tra bằng `php -m`.

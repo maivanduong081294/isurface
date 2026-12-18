@@ -21,7 +21,7 @@
         </ul>
     </details>
 <?php elseif ($specs !== null) : ?>
-    <p><?php esc_html_e('Sản phẩm chưa có thông số. Hãy nhập thuộc tính cho sản phẩm, hoặc ghi thông số vào ô Outline.', 'spg'); ?></p>
+    <p><?php esc_html_e('Sản phẩm chưa có thông số nên AI chỉ dựa vào tên, danh mục và mô tả hiện có, không tự đưa số liệu. Muốn bài có số liệu cụ thể thì nhập thuộc tính cho sản phẩm, hoặc ghi thông số vào ô Outline.', 'spg'); ?></p>
 <?php endif; ?>
 <?php if ($is_filled) : ?>
     <p><?php esc_html_e('Nội dung mới đã được ghi vào bài có sẵn. Xoá bài này sẽ xoá luôn bản nội dung cũ dùng để khôi phục.', 'spg'); ?></p>

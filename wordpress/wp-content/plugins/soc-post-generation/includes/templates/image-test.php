@@ -9,11 +9,26 @@
  * @var array<string, string> $looks
  * @var string                $look
  * @var bool                  $has_watermark
+ * @var array<string, array{label: string, prompt: string}> $samples
  */
 // Các ô không có thuộc tính name để không bị gửi kèm khi lưu cấu hình.
 ?>
 <div id="pg-image-test" data-partner-id="<?php echo esc_attr((string) $post->ID); ?>">
     <p class="description"><?php esc_html_e('Dùng key và prompt đã lưu trong cấu hình. Nếu vừa sửa, hãy lưu trước khi test. Ảnh không được lưu vào Media.', 'spg'); ?></p>
+    <div class="pg-test-quick" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;margin:12px 0;background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px;">
+        <strong><?php esc_html_e('Test nhanh ảnh sản phẩm có chữ:', 'spg'); ?></strong>
+        <select id="pg-test-sample" aria-label="<?php esc_attr_e('Prompt mẫu', 'spg'); ?>">
+            <option value="next"><?php esc_html_e('Lần lượt từng ngành', 'spg'); ?></option>
+            <option value="product"><?php esc_html_e('Theo sản phẩm đã nhập bên dưới', 'spg'); ?></option>
+            <?php foreach ($samples as $key => $sample) : ?>
+                <option value="<?php echo esc_attr($key); ?>"><?php echo esc_html($sample['label']); ?></option>
+            <?php endforeach; ?>
+        </select>
+        <label><?php esc_html_e('Số ảnh', 'spg'); ?> <input type="number" id="pg-test-count" value="6" min="1" max="12" step="1" style="width:64px;"></label>
+        <button type="button" class="button button-secondary" id="pg-test-quick"><?php esc_html_e('Test nhanh', 'spg'); ?></button>
+        <span class="description" style="flex-basis:100%;"><?php esc_html_e('Tự điền prompt mẫu, chọn kiểu "Ảnh sản phẩm, plugin in chữ lên ảnh", bật prompt hệ thống rồi tạo số ảnh đã chọn, chạy 3 ảnh cùng lúc. Các ảnh luôn khác mẫu chữ và bố cục.', 'spg'); ?></span>
+    </div>
+    <script type="application/json" id="pg-test-samples"><?php echo wp_json_encode(array_map(static fn(array $sample): string => $sample['prompt'], $samples), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG); ?></script>
     <table class="form-table" role="presentation">
         <tr>
             <th><label for="pg-test-prompt"><?php esc_html_e('Prompt', 'spg'); ?></label></th>
@@ -48,6 +63,13 @@
                     <?php endforeach; ?>
                 </select>
                 <p class="description"><?php esc_html_e('Khi plugin in chữ, AI chọn tiêu đề và tối đa 3 ý từ nội dung trong ô Prompt.', 'spg'); ?></p>
+            </td>
+        </tr>
+        <tr>
+            <th><label for="pg-test-product-ref"><?php esc_html_e('Sản phẩm trên site', 'spg'); ?></label></th>
+            <td>
+                <input type="text" id="pg-test-product-ref" class="regular-text" placeholder="<?php esc_attr_e('ID hoặc SKU sản phẩm', 'spg'); ?>">
+                <p class="description"><?php esc_html_e('Không bắt buộc. Có nhập thì dùng tên, danh mục, thông số, mô tả ngoại hình và ảnh thật của sản phẩm như khi viết bài thật (bỏ qua ô Ảnh sản phẩm).', 'spg'); ?></p>
             </td>
         </tr>
         <tr>

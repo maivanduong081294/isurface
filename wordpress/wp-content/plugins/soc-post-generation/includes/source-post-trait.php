@@ -94,7 +94,7 @@ trait SOCPostGenerationSourcePostTrait
             return '';
         }
         if ($source->post_type === 'product') {
-            return $this->product_context(wc_get_product($source->ID));
+            return $this->product_context(wc_get_product($source->ID), $post_id);
         }
 
         // Sau khi đăng, bài trên website đã là bản mới; bản cũ nằm trong bản sao lưu.
@@ -127,10 +127,9 @@ trait SOCPostGenerationSourcePostTrait
             return new WP_Error('pg_source_missing', sprintf(__('Không tìm thấy bài hoặc sản phẩm #%d.', 'spg'), $source_id));
         }
         $title = $this->source_title($source);
+        // Sản phẩm thiếu thông số vẫn viết được: product_context() dặn AI không tự đưa số liệu.
         if ($source->post_type === 'product') {
-            return trim($outline) === '' && !$this->get_product_specs(wc_get_product($source->ID))
-                ? new WP_Error('pg_product_no_specs', sprintf(__('Sản phẩm "%s" chưa có thông số. Hãy nhập thuộc tính cho sản phẩm, hoặc ghi thông số vào ô Outline.', 'spg'), $title))
-                : null;
+            return null;
         }
         if ($title === '') {
             return new WP_Error('pg_source_untitled', sprintf(__('Bài #%d chưa có tiêu đề.', 'spg'), $source->ID));

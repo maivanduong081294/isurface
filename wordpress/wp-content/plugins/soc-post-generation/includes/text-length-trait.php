@@ -150,7 +150,10 @@ trait SOCPostGenerationTextLengthTrait
 
         return array_filter($this->parse_meta_lengths((string) ($prompts['meta_prompt'] ?? '')) + [
             'short_description' => $this->merge_length_rules($this->find_length_rules($this->get_excerpt_prompt($post_id))),
-            'article' => $this->parse_article_length((string) ($prompts['article_prompt'] ?? '')),
+            // Bài sản phẩm: độ dài do code đặt theo lượng dữ liệu, xem product_length_limit().
+            'article' => $this->is_product_article($post_id)
+                ? $this->product_length_limit($post_id)
+                : $this->parse_article_length((string) ($prompts['article_prompt'] ?? '')),
         ]);
     }
 

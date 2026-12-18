@@ -5,6 +5,8 @@ trait SOCGeminiTrait
     public $getAPI;
     public $apiKeyID = 0;
     public $default_model = '';
+    /** Độ phân giải ảnh AI tạo: 1K hoặc 2K. */
+    public $imageSize = '1K';
     private $apiURL = 'https://generativelanguage.googleapis.com/v1beta';
     private $geminiQuotaPostId = 0;
     private $geminiQuotaKeyHash = '';
@@ -27,16 +29,25 @@ trait SOCGeminiTrait
             ],
             'order' => null,
             'meta_query' => [
-                'relation' => 'OR',
+                'relation' => 'AND',
+                // Danh sách API có cả key Agnes: Gemini chỉ lấy key loại Gemini.
                 [
-                    'key' => 'gemini_limit',
-                    'compare' => 'NOT EXISTS',
+                    'relation' => 'OR',
+                    ['key' => 'pg_api_provider', 'compare' => 'NOT EXISTS'],
+                    ['key' => 'pg_api_provider', 'value' => 'gemini'],
                 ],
-                'gemini_limit_clause' => [
-                    'key' => 'gemini_limit',
-                    'value' => date('Y-m-d H:i:s'),
-                    'compare' => '<',
-                    'type' => 'DATETIME',
+                [
+                    'relation' => 'OR',
+                    [
+                        'key' => 'gemini_limit',
+                        'compare' => 'NOT EXISTS',
+                    ],
+                    'gemini_limit_clause' => [
+                        'key' => 'gemini_limit',
+                        'value' => date('Y-m-d H:i:s'),
+                        'compare' => '<',
+                        'type' => 'DATETIME',
+                    ],
                 ],
             ],
         ];
@@ -72,6 +83,11 @@ trait SOCGeminiTrait
 
         $this->apiKey = $apiKey;
         $this->apiKeyID = $post ? $post->ID : 0;
+    }
+
+    public function setImageSize(string $size): void
+    {
+        $this->imageSize = $size === '2K' ? '2K' : '1K';
     }
 
     public function setDefaultModel($model)
@@ -804,6 +820,11 @@ trait SOCGeminiTrait
             'fields' => 'ids',
             'suppress_filters' => true,
             'no_found_rows' => true,
+            'meta_query' => [
+                'relation' => 'OR',
+                ['key' => 'pg_api_provider', 'compare' => 'NOT EXISTS'],
+                ['key' => 'pg_api_provider', 'value' => 'gemini'],
+            ],
         ]);
         foreach ((array) $postIds as $postId) {
             $key = trim((string) get_post_meta((int) $postId, 'pg_gemini_api_key', true));
@@ -1858,7 +1879,7 @@ trait SOCGeminiTrait
             'generationConfig' => [
                 'responseModalities' => ['TEXT', 'IMAGE'],
                 'thinkingConfig' => ['thinkingLevel' => 'HIGH'],
-                'imageConfig' => ['image_size' => '1K'],
+                'imageConfig' => ['image_size' => $this->imageSize],
             ],
         ];
 
@@ -1922,7 +1943,7 @@ trait SOCGeminiTrait
             'generationConfig' => [
                 'responseModalities' => ['TEXT', 'IMAGE'],
                 'thinkingConfig' => ['thinkingLevel' => 'HIGH'],
-                'imageConfig' => ['image_size' => '1K'],
+                'imageConfig' => ['image_size' => $this->imageSize],
             ],
         ];
 
@@ -1979,7 +2000,7 @@ trait SOCGeminiTrait
             'temperature' => 1,
             'thinking_level' => 'high',
             'image_config' => [
-                'image_size' => '1K',
+                'image_size' => $this->imageSize,
             ],
         ];
 

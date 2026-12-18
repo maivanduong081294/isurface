@@ -351,6 +351,8 @@ trait SOCPostGenerationImageTrait
                 $item = $positions_ai[$idx] ?? [];
 
                 $addon_condition = $this->get_scoped_image_setting('pg_prompt_image', $partner_id, 'post', $post_id);
+                // Prompt bối cảnh của cấu hình cũng dùng ở chế độ auto: ghép vào yêu cầu riêng, đứng trước phần quy định.
+                $scene_prompt = trim((string) $this->get_scoped_image_setting('pg_prompt_system_image', $partner_id, 'post', $post_id));
 
                 $item['caption'] = isset($item['caption']) && is_string($item['caption']) && trim($item['caption'])
                     ? trim($item['caption'])
@@ -377,7 +379,14 @@ trait SOCPostGenerationImageTrait
                 $look = $this->get_image_look($partner_id, $post_id);
                 $ratio = $this->get_scoped_image_setting('pg_image_post_ratio', (int) $partner_id, 'post', $post_id);
                 $variant = $this->image_variant((int) $post_id + (int) $idx + 5 * (int) get_post_meta($post_id, 'pg_image_round', true), $caption . ' ' . ($item['heading'] ?? ''));
-                $system_prompt = $look !== 'infographic' ? $this->photo_system_prompt($look, (string) $ratio, trim((string) $addon_condition), $variant) : $this->build_image_system_prompt(
+                if ($look !== 'infographic') {
+                    $variant = $this->apply_art_direction($variant, $this->image_art_direction((int) $post_id, (int) $partner_id), (int) $idx);
+                }
+                if ($look === 'photo_text') {
+                    $variant = $this->plan_image_text((int) $partner_id, $caption, $section_summary, is_array($item['overlay'] ?? null) ? $item['overlay'] : [], $variant);
+                }
+                $addon_condition = implode("\n\n", array_filter([str_replace('[TITLE]', $caption, $scene_prompt), trim((string) $addon_condition)]));
+                $system_prompt = $look !== 'infographic' ? $this->photo_system_prompt($look, (string) $ratio, $addon_condition, $variant) : $this->build_image_system_prompt(
                     is_string($item['image_type'] ?? null) && trim($item['image_type']) !== ''
                         ? $item['image_type']
                         : 'INFOGRAPHIC',
@@ -396,13 +405,26 @@ trait SOCPostGenerationImageTrait
                 if ($partnerApiKey) {
                     $gemini->setDefaultAPIKey($partnerApiKey);
                 }
-                $new_images = $gemini->generator_image_AI_raw_v3($prompts, $ratio, $system_prompt);
-                if (!$this->is_valid_response_v3($new_images)) {
-                    update_post_meta($post_id, $meta_key . '_progress', 0);
-                    return false;
+                $gemini->setImageSize($this->image_resolution((int) $partner_id, 'post'));
+                // Ảnh đầu bài: dựng ảnh bìa từ ảnh sản phẩm đã tách nền (nhãn đúng như thật, không tốn lượt AI vẽ).
+                $poster = (int) $idx === 0 && $look === 'photo_text' ? $this->product_poster_image((int) $post_id, (int) $partner_id, (string) $ratio, $variant) : [];
+                for ($try = $poster ? 2 : 0; $try < 2; $try++) {
+                    $new_images = $gemini->generator_image_AI_raw_v3($prompts, $ratio, $system_prompt);
+                    if (!$this->is_valid_response_v3($new_images)) {
+                        update_post_meta($post_id, $meta_key . '_progress', 0);
+                        return false;
+                    }
+                    $review = $look !== 'infographic' && !empty($new_images[0]) ? $this->photo_review((int) $partner_id, $new_images[0]) : ['defect' => '', 'box' => []];
+                    $variant['subject_box'] = $review['box'];
+                    $defect = $review['defect'];
+                    if ($defect === '') {
+                        break;
+                    }
+                    error_log("Ảnh lỗi - Post ID: {$post_id} - {$idx} - lần " . ($try + 1) . ": {$defect}");
+                    $system_prompt .= $this->photo_retry_rule($defect);
                 }
-                if (!empty($new_images)) {
-                    $_image = $this->apply_image_look($new_images[0], $look, $partner_id, $caption, $section_summary, $variant, is_array($item['overlay'] ?? null) ? $item['overlay'] : []);
+                if ($poster || !empty($new_images)) {
+                    $_image = $poster ?: $this->apply_image_look($new_images[0], $look, $partner_id, $caption, $section_summary, $variant, is_array($item['overlay'] ?? null) ? $item['overlay'] : []);
                     echo '<img src="data:' . $_image['mimeType'] . ';base64,' . $_image['data'] . '" alt="' . esc_attr($item['caption']) . '"/><br>';
                     echo esc_html($item['caption']) . '<br>';
 
@@ -1277,16 +1299,19 @@ trait SOCPostGenerationImageTrait
             'type' => 'text',
             'text' => $prompt,
         ];
+        // "Prompt 100%" chỉ dùng prompt của người dùng nên không áp dụng kiểu ảnh.
+        $look = $only_system_prompt ? 'infographic' : $this->get_image_look((int) $partner_id, $post_id);
         $prompts[] = [
             'type' => 'text',
-            'text' => 'ẢNH SẢN PHẨM GỐC: dùng làm căn cứ để tạo ảnh mới theo nội dung yêu cầu ở trên.',
+            'text' => $this->reference_photo_label(),
         ];
         $prompts[] = [
             'type' => 'image',
             'mime_type' => $image['data']['mimeType'],
             'data' => $image['data']['data'],
         ];
-        if ($addon_condition) {
+        // Ảnh sản phẩm: yêu cầu riêng đi vào system prompt, gửi như đoạn chữ thì AI hay vẽ nó lên ảnh.
+        if ($addon_condition && $look === 'infographic') {
             $prompts[] = [
                 'text' => <<<REQUIRE
                             Một số yêu cầu khi tạo ảnh: 
@@ -1324,11 +1349,12 @@ trait SOCPostGenerationImageTrait
             ];
         }
 
-        // "Prompt 100%" chỉ dùng prompt của người dùng nên không áp dụng kiểu ảnh.
-        $look = $only_system_prompt ? 'infographic' : $this->get_image_look((int) $partner_id, $post_id);
         $ratio = $this->get_scoped_image_setting('pg_image_post_ratio', (int) $partner_id, 'post', $post_id);
         $variant = $this->image_variant((int) ($options['index'] ?? $post_id), (string) ($options['title'] ?? ''));
-        $system = $look !== 'infographic' ? $this->photo_system_prompt($look, (string) $ratio, '', $variant) : '';
+        if ($look === 'photo_text') {
+            $variant = $this->plan_image_text((int) $partner_id, (string) ($options['title'] ?? ''), (string) ($options['content'] ?? ''), [], $variant);
+        }
+        $system = $look !== 'infographic' ? $this->photo_system_prompt($look, (string) $ratio, trim((string) $addon_condition), $variant) : '';
         if ($hasWatermark) {
             $system .= <<<RULE
 
@@ -1359,12 +1385,20 @@ trait SOCPostGenerationImageTrait
         if ($partnerApiKey) {
             $gemini->setDefaultAPIKey($partnerApiKey);
         }
-        $new_images = $gemini->generator_image_AI_raw_v3($prompts, $ratio, $system, '', true);
-
-        // error_log('Image: ' . json_encode($new_images));
-
-        if (!$this->is_valid_response_v3($new_images)) {
-            return [];
+        $gemini->setImageSize($this->image_resolution((int) $partner_id, 'post'));
+        for ($try = 0; $try < 2; $try++) {
+            $new_images = $gemini->generator_image_AI_raw_v3($prompts, $ratio, $system, '', true);
+            if (!$this->is_valid_response_v3($new_images)) {
+                return [];
+            }
+            $review = $look !== 'infographic' && !empty($new_images[0]) ? $this->photo_review((int) $partner_id, $new_images[0]) : ['defect' => '', 'box' => []];
+            $variant['subject_box'] = $review['box'];
+            $defect = $review['defect'];
+            if ($defect === '') {
+                break;
+            }
+            error_log('Ảnh lỗi - lần ' . ($try + 1) . ": {$defect}");
+            $system .= $this->photo_retry_rule($defect);
         }
         if (!empty($new_images[0])) {
             $new_images[0] = $this->apply_image_look($new_images[0], $look, (int) $partner_id, (string) ($options['title'] ?? ''), (string) ($options['content'] ?? ''), $variant);
@@ -1417,6 +1451,7 @@ trait SOCPostGenerationImageTrait
             $gemini->setDefaultAPIKey($partnerApiKey);
         }
         $ratio = $this->get_scoped_image_setting('pg_image_post_ratio', (int) $partner_id, 'post', $post_id);
+        $gemini->setImageSize($this->image_resolution((int) $partner_id, 'post'));
         $new_images = $gemini->generator_image_AI_raw_v3($prompts, $ratio, '', '', true);
 
         // error_log('Image: ' . json_encode($new_images));

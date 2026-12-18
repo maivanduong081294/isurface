@@ -271,8 +271,8 @@ trait SOCPostGenerationAdminUiTrait
         );
 
         $post_types['gemini_api'] = array(
-            'labels' => $this->register_post_type_label(__('Gemini API', 'spg')),
-            'description' =>  __('Danh sách Gemini API', 'spg'),
+            'labels' => array_merge($this->register_post_type_label(__('API key', 'spg')), ['menu_name' => __('Danh sách API', 'spg')]),
+            'description' =>  __('Danh sách API key Gemini và Agnes', 'spg'),
             'public' => false,
             'hierarchical' => false,
             'publicly_queryable' => false,
@@ -332,6 +332,8 @@ trait SOCPostGenerationAdminUiTrait
 
             if ($key === 'title') {
                 $new_columns['key'] = __('API Key', 'spg');
+                $new_columns['provider'] = __('Loại', 'spg');
+                $new_columns['limit'] = __('Trạng thái', 'spg');
             } else {
                 $new_columns[$key] = $label;
             }
@@ -346,7 +348,22 @@ trait SOCPostGenerationAdminUiTrait
                 $api_key = get_post_meta($post_id, 'pg_gemini_api_key', true);
                 echo esc_html($this->mask_secret((string) $api_key));
                 break;
-            case 'type':
+            case 'provider':
+                echo esc_html(get_post_meta($post_id, 'pg_api_provider', true) === 'agnes' ? 'Agnes' : 'Gemini');
+                break;
+            case 'limit':
+                $until = (string) get_post_meta($post_id, 'gemini_limit', true);
+                $time = $until !== '' ? strtotime($until . ' UTC') : 0;
+                $errors = get_post_meta($post_id, 'error_log', true);
+                $errors = is_array($errors) ? count($errors) : 0;
+                $text = $time > time()
+                    ? sprintf(__('Tạm nghỉ đến %s', 'spg'), wp_date('H:i d/m', $time))
+                    : __('Sẵn sàng', 'spg');
+                if ($errors) {
+                    $text .= ' · ' . sprintf(__('%d lỗi', 'spg'), $errors);
+                }
+                echo esc_html($text);
+                break;
         }
     }
 

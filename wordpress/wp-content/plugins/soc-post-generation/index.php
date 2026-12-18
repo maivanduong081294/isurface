@@ -37,11 +37,12 @@ require_once __DIR__ . '/includes/text-length-trait.php';
 require_once __DIR__ . '/includes/source-post-trait.php';
 require_once __DIR__ . '/includes/guide-trait.php';
 require_once __DIR__ . '/includes/image-look-trait.php';
+require_once __DIR__ . '/includes/image-design-trait.php';
 
 class SOCPostGeneration
 {
     private static $instance;
-    private const VERSION = '1.9.0';
+    private const VERSION = '1.9.1';
     private const ADMIN_PATH = __DIR__ . '/';
     private const META_BOXES_PATH = __DIR__ . '/includes/meta-boxes/';
     private const TEMPLATES_PATH = __DIR__ . '/includes/templates/';
@@ -110,6 +111,7 @@ class SOCPostGeneration
     use SOCPostGenerationSourcePostTrait;
     use SOCPostGenerationGuideTrait;
     use SOCPostGenerationImageLookTrait;
+    use SOCPostGenerationImageDesignTrait;
 
     private static function css_uri(): string
     {

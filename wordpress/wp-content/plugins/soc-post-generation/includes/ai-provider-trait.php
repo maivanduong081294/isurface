@@ -2,6 +2,8 @@
 
 /**
  * Chọn AI cho từng lần gọi: Gemini và Agnes, key free trước, key trả phí sau.
+ * Key Agnes free gồm key riêng của cấu hình rồi tới các key Agnes trong Danh sách API: key hết credit
+ * hoặc bị từ chối thì tạm nghỉ và chuyển sang key kế tiếp, giống vòng lặp key Gemini.
  *
  * Cấu hình chỉ truyền một token dạng "spg-ai:{id cấu hình}:{content|image}". Key thật được đọc
  * từ meta ngay lúc gọi nên không bao giờ bị lưu vào bài viết hay ghi log.
@@ -11,6 +13,8 @@ trait SOCAiProviderTrait
     private static string $aiTokenPrefix = 'spg-ai:';
     private int $aiPartnerId = 0;
     private string $aiRole = '';
+    /** Bài trong Danh sách API của key Agnes đang gọi, 0 nếu là key riêng của cấu hình. */
+    private int $agnesKeyId = 0;
 
     /** Token của cấu hình, hoặc chuỗi rỗng nếu cấu hình chỉ dùng key Gemini như trước. */
     public static function providerToken(int $partner_id, string $role): string
@@ -32,12 +36,15 @@ trait SOCAiProviderTrait
 
         $gemini = ['type' => 'gemini', 'key' => $meta($role === 'image' ? 'pg_api_key_image' : 'pg_api_key_content'), 'paid' => false];
         $gemini_paid = ['type' => 'gemini', 'key' => $meta('pg_api_key_gemini_paid'), 'paid' => true];
-        $agnes = ['type' => 'agnes', 'key' => $meta('pg_api_key_agnes'), 'paid' => false];
+        $agnes = array_map(
+            static fn(array $item): array => ['type' => 'agnes', 'key' => $item['key'], 'paid' => false, 'id' => $item['id']],
+            self::agnesKeys($meta('pg_api_key_agnes'))
+        );
         $agnes_paid = ['type' => 'agnes', 'key' => $meta('pg_api_key_agnes_paid'), 'paid' => true];
 
         // Gemini không tạo ảnh miễn phí: đã có key trả phí thì không gọi thử key free trong danh sách chung.
         $use_gemini = $role !== 'image' || $gemini['key'] !== '' || $gemini_paid['key'] === '';
-        $free = $role === 'image' ? [$agnes, $gemini] : [$gemini, $agnes];
+        $free = $role === 'image' ? [...$agnes, $gemini] : [$gemini, ...$agnes];
 
         $chain = array_values(array_filter(
             [...$free, $gemini_paid, $agnes_paid],
@@ -102,9 +109,11 @@ trait SOCAiProviderTrait
                     continue;
                 }
 
+                $this->agnesKeyId = (int) ($provider['id'] ?? 0);
                 $attempt = $provider['type'] === 'agnes'
                     ? $this->callAgnes($method, $args, $provider['key'])
                     : $this->callGeminiProvider($method, $args, $provider, $saved_model, $is_image || $needs_gemini);
+                $this->agnesKeyId = 0;
                 if ($this->isProviderSuccess($attempt)) {
                     if (is_array($attempt) && isset($attempt['text'])) {
                         $attempt['key'] = '';
@@ -119,6 +128,7 @@ trait SOCAiProviderTrait
         } finally {
             $this->aiPartnerId = $partner_id;
             $this->aiRole = $role;
+            $this->agnesKeyId = 0;
             $this->default_model = $saved_model;
             $this->apiKey = '';
             $this->apiKeyID = 0;
@@ -132,13 +142,15 @@ trait SOCAiProviderTrait
     {
         $meta = static fn(string $key): string => trim((string) get_post_meta($partner_id, $key, true));
         $keys = [
-            'agnes' => [__('Agnes free', 'spg'), ['type' => 'agnes', 'key' => $meta('pg_api_key_agnes'), 'paid' => false]],
+            'agnes' => [__('Agnes free (key cấu hình và Danh sách API)', 'spg'), ['type' => 'agnes', 'key' => $meta('pg_api_key_agnes'), 'paid' => false, 'pool' => true]],
             'gemini' => [__('Gemini (key tạo ảnh hoặc danh sách Gemini API)', 'spg'), ['type' => 'gemini', 'key' => $meta('pg_api_key_image'), 'paid' => false]],
             'gemini_paid' => [__('Gemini trả phí', 'spg'), ['type' => 'gemini', 'key' => $meta('pg_api_key_gemini_paid'), 'paid' => true]],
             'agnes_paid' => [__('Agnes trả phí', 'spg'), ['type' => 'agnes', 'key' => $meta('pg_api_key_agnes_paid'), 'paid' => true]],
         ];
 
-        return array_filter($keys, static fn(array $item, string $id): bool => $id === 'gemini' || $item[1]['key'] !== '', ARRAY_FILTER_USE_BOTH);
+        $has_pool = (bool) self::agnesKeys('');
+
+        return array_filter($keys, static fn(array $item, string $id): bool => $id === 'gemini' || $item[1]['key'] !== '' || ($id === 'agnes' && $has_pool), ARRAY_FILTER_USE_BOTH);
     }
 
     /** @return array<string, string> */
@@ -159,9 +171,23 @@ trait SOCAiProviderTrait
         }
 
         $args = [$prompts, $ratio, $system];
-        $result = $provider['type'] === 'agnes'
-            ? $this->callAgnes('generator_image_AI_raw_v3', $args, $provider['key'])
-            : $this->callGeminiProvider('generator_image_AI_raw_v3', $args, $provider, '', true);
+        if (!empty($provider['pool'])) {
+            // Agnes free: thử lần lượt key cấu hình rồi các key trong Danh sách API.
+            $result = ['error' => ['code' => 'agnes_cooldown', 'message' => '']];
+            foreach (self::agnesKeys($provider['key']) as $item) {
+                $this->agnesKeyId = $item['id'];
+                $result = $this->callAgnes('generator_image_AI_raw_v3', $args, $item['key']);
+                $this->agnesKeyId = 0;
+                if ($this->isProviderSuccess($result)) {
+                    return $result[0];
+                }
+                $result['error']['message'] = str_replace($item['key'], '***', (string) ($result['error']['message'] ?? ''));
+            }
+        } else {
+            $result = $provider['type'] === 'agnes'
+                ? $this->callAgnes('generator_image_AI_raw_v3', $args, $provider['key'])
+                : $this->callGeminiProvider('generator_image_AI_raw_v3', $args, $provider, '', true);
+        }
         if ($this->isProviderSuccess($result)) {
             return $result[0];
         }
@@ -235,6 +261,65 @@ trait SOCAiProviderTrait
     }
 
     // ─── Agnes AI ──────────────────────────────────────────────────────────────
+
+    /**
+     * Key Agnes free theo thứ tự thử: key riêng của cấu hình, rồi các key Agnes đang sẵn sàng trong
+     * Danh sách API, key dùng lâu nhất chưa tới lượt được thử trước để chia đều lượt gọi.
+     *
+     * @return array<int, array{key: string, id: int}>
+     */
+    private static function agnesKeys(string $own): array
+    {
+        $keys = $own !== '' ? [['key' => $own, 'id' => 0]] : [];
+        $ids = get_posts([
+            'post_type' => 'gemini_api',
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'suppress_filters' => true,
+            'no_found_rows' => true,
+            'meta_query' => [['key' => 'pg_api_provider', 'value' => 'agnes']],
+        ]);
+
+        $now = gmdate('Y-m-d H:i:s');
+        $ready = [];
+        foreach ((array) $ids as $id) {
+            $key = trim((string) get_post_meta((int) $id, 'pg_gemini_api_key', true));
+            if ($key === '' || $key === $own || (string) get_post_meta((int) $id, 'gemini_limit', true) > $now) {
+                continue;
+            }
+            $ready[] = ['key' => $key, 'id' => (int) $id, 'used' => (int) get_post_meta((int) $id, 'pg_api_last_used', true)];
+        }
+        usort($ready, static fn(array $a, array $b): int => [$a['used'], $a['id']] <=> [$b['used'], $b['id']]);
+        foreach ($ready as $item) {
+            $keys[] = ['key' => $item['key'], 'id' => $item['id']];
+        }
+
+        return $keys;
+    }
+
+    /** Ghi trạng thái của key trong Danh sách API: thành công, tạm nghỉ, hoặc lỗi xác thực (đủ 6 lần thì tự tắt). */
+    private function markAgnesKey(int $status, int $wait, string $message): void
+    {
+        $id = $this->agnesKeyId;
+        if ($id <= 0) {
+            return;
+        }
+        if ($status === 200) {
+            update_post_meta($id, 'pg_api_last_used', time());
+            delete_post_meta($id, 'error_log');
+            return;
+        }
+        if ($wait > 0) {
+            update_post_meta($id, 'gemini_limit', gmdate('Y-m-d H:i:s', time() + $wait));
+        }
+        if (in_array($status, [401, 403], true)) {
+            $logs = get_post_meta($id, 'error_log', true);
+            $logs = is_array($logs) ? $logs : [];
+            $logs[] = ['time' => current_time('mysql'), 'status' => $status, 'message' => mb_substr($message, 0, 200)];
+            update_post_meta($id, 'error_log', array_slice($logs, -10));
+        }
+    }
 
     private function callAgnes(string $method, array $args, string $key)
     {
@@ -324,7 +409,7 @@ trait SOCAiProviderTrait
         $response = $this->agnesRequest($key, 'images/generations', $model, [
             'model' => $model,
             'prompt' => implode("\n\n", $texts),
-            'size' => '1K',
+            'size' => $this->imageSize,
             'ratio' => in_array($ratio, ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'], true) ? $ratio : '16:9',
             'extra_body' => $extra,
         ]);
@@ -380,6 +465,7 @@ trait SOCAiProviderTrait
         $data = json_decode(wp_remote_retrieve_body($response), true);
         if ($status === 200 && is_array($data) && empty($data['error'])) {
             error_log("API Agnes - model={$model} status=200");
+            $this->markAgnesKey(200, 0, '');
             return $data;
         }
 
@@ -387,12 +473,13 @@ trait SOCAiProviderTrait
         $message = str_replace($key, '***', (string) (is_array($error) ? ($error['message'] ?? '') : $error)) ?: "HTTP {$status}";
         error_log("API Agnes error - model={$model} status={$status} message=" . mb_substr($message, 0, 300));
 
-        // 429 = quá nhanh; 401/402/403 = key sai hoặc hết hạn mức, gọi lại ngay cũng vô ích.
+        // 429 = quá nhanh; 402 = hết credit; 401/403 = key sai hoặc bị khoá. Gọi lại ngay cũng vô ích.
         $retry_after = (int) wp_remote_retrieve_header($response, 'retry-after');
-        $wait = [429 => max(60, min($retry_after, HOUR_IN_SECONDS)), 401 => 600, 402 => 600, 403 => 600][$status] ?? 0;
+        $wait = [429 => max(60, min($retry_after, HOUR_IN_SECONDS)), 401 => 600, 402 => HOUR_IN_SECONDS, 403 => 600][$status] ?? 0;
         if ($wait) {
             set_transient($cooldown, 1, $wait);
         }
+        $this->markAgnesKey($status, $wait, $message);
 
         return ['error' => ['code' => "agnes_{$status}", 'message' => $message]];
     }

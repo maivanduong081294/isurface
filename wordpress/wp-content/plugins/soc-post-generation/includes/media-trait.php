@@ -171,6 +171,7 @@ trait SOCPostGenerationMediaTrait
             $gemini->setDefaultAPIKey($partnerApiKey);
         }
         $ratio = $this->get_scoped_image_setting('pg_image_thumbnail_ratio', (int) $partner_id, 'thumbnail', (int) $post_id);
+        $gemini->setImageSize($this->image_resolution((int) $partner_id, 'thumbnail'));
         $new_images = $gemini->generator_image_AI_raw_v3($_prompts, $ratio, $prompt_system_image);
         if ($this->is_valid_response_v3($new_images)) {
             if (!empty($new_images)) {
@@ -960,6 +961,7 @@ trait SOCPostGenerationMediaTrait
                     $prompt_system_image .= "\n\nYÊU CẦU BỔ SUNG:\n" . $custom_system_prompt;
                 }
                 $ratio = $this->get_scoped_image_setting('pg_image_gallery_ratio', (int) $partner_id, 'gallery', (int) $post_id);
+                $gemini->setImageSize($this->image_resolution((int) $partner_id, 'gallery'));
                 $new_images = $gemini->generator_image_AI_raw($_prompts, $ratio, $prompt_system_image);
                 // var_dump('<pre>', $new_images, '</pre>');
                 if ($this->is_valid_response_v3($new_images)) {
@@ -1231,6 +1233,7 @@ trait SOCPostGenerationMediaTrait
                             $prompt_system_image .= "\n\nYÊU CẦU BỔ SUNG:\n" . $custom_system_prompt;
                         }
                         $ratio = $this->get_scoped_image_setting('pg_image_gallery_ratio', (int) $partner_id, 'gallery', (int) $post_id);
+                        $gemini->setImageSize($this->image_resolution((int) $partner_id, 'gallery'));
                         $new_images = $gemini->generator_image_AI_raw($_prompts, $ratio, $prompt_system_image);
                         // var_dump('<pre>', $new_images, '</pre>');
                         if ($this->is_valid_response_v3($new_images)) {

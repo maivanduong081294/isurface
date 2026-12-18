@@ -77,20 +77,116 @@ trait SOCPostGenerationProductSourceTrait
     }
 
     /** Phần dữ liệu sản phẩm thêm vào prompt bối cảnh. */
-    private function product_context(WC_Product $product): string
+    private function product_context(WC_Product $product, int $post_id = 0): string
     {
         $name = html_entity_decode($product->get_name(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $category = $this->get_source_category_names(get_post($product->get_id()));
         $specs = $this->get_product_specs($product);
+        $plain = static fn(string $html, int $limit): string => mb_substr(trim(preg_replace('/\s+/u', ' ', html_entity_decode(
+            wp_strip_all_tags(strip_shortcodes($html)), ENT_QUOTES | ENT_HTML5, 'UTF-8'
+        ))), 0, $limit);
+        [$short, $description] = $this->product_original_text($product, $post_id);
+        $short = $plain($short, 600);
+        $description = $plain($description, 2000);
 
         return "\n\n## DỮ LIỆU SẢN PHẨM\n"
             . "Tên sản phẩm: {$name}\n"
             . ($category !== '' ? "Danh mục: {$category}\n" : '')
             . ($specs ? "Thông số kỹ thuật:\n- " . implode("\n- ", $specs) . "\n" : '')
+            . ($short !== '' ? "Mô tả ngắn hiện có:\n{$short}\n" : '')
+            . ($description !== '' ? "Mô tả hiện có:\n{$description}\n" : '')
             . "\nQuy tắc dùng dữ liệu sản phẩm:\n"
             . "- Đây là dữ liệu chính xác. Thông số của sản phẩm chỉ lấy từ đây và từ sườn outline (nếu có); không thêm hoặc đoán thông số khác.\n"
+            . ($short !== '' || $description !== ''
+                ? "- Mô tả hiện có là dữ liệu về sản phẩm, dùng để hiểu đúng sản phẩm; viết lại bằng lời mới, không chép nguyên câu.\n"
+                : '')
+            . (!$specs && $short === '' && $description === ''
+                ? "- Sản phẩm chưa có thông số và mô tả: chỉ viết kiến thức chung, đúng với loại sản phẩm này. Không đưa con số, kích thước, trọng lượng, xuất xứ, thành phần, giá hay cam kết cụ thể nào không có trong sườn outline.\n"
+                : '')
             . "- Tiêu đề h1 của bài là tên sản phẩm.\n"
             . '- Trang sản phẩm đã có bảng thông số kỹ thuật riêng, không lập lại bảng hoặc danh sách toàn bộ thông số trong bài.';
+    }
+
+    /**
+     * Mô tả ngắn và mô tả của sản phẩm trước khi plugin ghi đè. Sau khi đăng, sản phẩm đã mang nội dung do AI viết,
+     * nên lấy bản sao lưu để AI không coi bài cũ của chính nó là dữ liệu.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function product_original_text(WC_Product $product, int $post_id = 0): array
+    {
+        $backup = $post_id ? get_post_meta($post_id, 'pg_product_backup', true) : null;
+        if (is_array($backup) && isset($backup['post_content'])) {
+            return [(string) ($backup['post_excerpt'] ?? ""), (string) $backup['post_content']];
+        }
+
+        return [$product->get_short_description(), $product->get_description()];
+    }
+
+    /**
+     * Số từ của bài sản phẩm. Mức chuẩn lấy từ prompt viết bài của cấu hình (không ghi thì 600 đến 900 từ),
+     * rồi co giãn theo lượng dữ liệu: từ 15 thông số được dài thêm khoảng một phần ba, không có dữ liệu
+     * thì ngắn lại còn khoảng nửa đến hai phần ba, không dưới 300 từ. Dùng chung cho prompt và bảng kiểm tra độ dài.
+     *
+     * @return array{min: int, max: int, unit: string, data: string} data: many, few hoặc chuỗi rỗng.
+     */
+    private function product_length_limit(int $post_id): array
+    {
+        // Đọc cấu hình gốc: get_article_prompt_config_for_post() gọi lại hàm này qua apply_site_target_context().
+        $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
+        $config = $partner_id > 0 ? $this->get_article_prompt_config($partner_id, $this->get_article_category_for_post($post_id)) : [];
+        $prompt = (string) ($config['article_prompt'] ?? '');
+        $base = $this->parse_article_length($prompt);
+        [$min, $max] = [(int) ($base['min'] ?? 0), (int) ($base['max'] ?? 0)];
+        if (!$min && !$max) {
+            [$min, $max] = [600, 900];
+        }
+        $max = $max ?: (int) ($min * 1.5);
+        $min = $min ?: (int) ($max * 2 / 3);
+
+        $source = $this->get_available_source($this->get_source_id($post_id));
+        $product = $source && $source->post_type === 'product' ? wc_get_product($source->ID) : null;
+        $spec_count = $product ? count($this->get_product_specs($product)) : count($this->get_saved_specs($post_id));
+        $has_data = $spec_count > 0
+            || trim((string) get_post_meta($post_id, 'pg_input_outline', true)) !== ''
+            || ($product && trim(wp_strip_all_tags(implode(' ', $this->product_original_text($product, $post_id)))) !== '');
+
+        $round = static fn(float $words): int => (int) (round($words / 50) * 50);
+        $data = $spec_count >= 15 ? 'many' : ($has_data ? '' : 'few');
+        if ($data === 'many') {
+            [$min, $max] = [$round($min * 4 / 3), $round($max * 4 / 3)];
+        } elseif ($data === 'few') {
+            $min = max(300, $round($min / 2));
+            $max = max($min + 100, $round($max * 2 / 3));
+        }
+
+        return ['min' => $min, 'max' => $max, 'unit' => 'word', 'data' => $data];
+    }
+    /**
+     * Quy tắc trình bày và độ dài cho mọi bài sản phẩm, thêm vào prompt bối cảnh bằng code
+     * để có hiệu lực cả với prompt đã lưu trong cấu hình.
+     */
+    private function product_writing_rules(int $post_id): string
+    {
+        $limit = $this->product_length_limit($post_id);
+        $length = sprintf('%s đến %s từ', number_format_i18n($limit['min']), number_format_i18n($limit['max']))
+            . match ($limit['data']) {
+                'many' => ', dài hơn mức chung vì sản phẩm có nhiều thông số đáng nói',
+                'few' => ', ngắn hơn mức chung vì sản phẩm có ít dữ liệu. Không kéo dài bằng câu chung chung',
+                default => '',
+            };
+
+        return "\n\n## QUY TẮC CHO BÀI SẢN PHẨM (ưu tiên hơn yêu cầu về độ dài và trình bày ở nơi khác)\n"
+            . "- Độ dài: {$length}.\n"
+            . "- Ngay sau sapo là danh sách ul gồm 3 đến 5 điểm nổi bật nhất. Mỗi li bắt đầu bằng strong nêu điểm nổi bật, sau đó là căn cứ ngắn, tối đa 20 từ. Đây là danh sách lợi ích, không phải danh sách liệt kê thông số; khi biên tập lại phải giữ danh sách này.\n"
+            . "- Mỗi đoạn văn tối đa 4 câu, khoảng 80 từ. Ý dài thì tách đoạn.\n"
+            . "- Phải có đặc điểm nhận biết sản phẩm khi dữ liệu có: hình dạng, màu sắc, mùi, chất liệu, quy cách đóng gói hoặc khối lượng.\n"
+            . "- Sản phẩm sức khỏe (dược liệu, thảo dược, thực phẩm, thực phẩm chức năng, mỹ phẩm, thiết bị y tế):\n"
+            . "  - Trọng tâm là công dụng phổ biến và được ghi nhận rộng rãi nhất của chính loại sản phẩm này, nói rõ nguồn như \"theo Đông y\", \"theo kinh nghiệm dân gian\". Không đưa công dụng phụ hoặc ít được nhắc tới lên làm điểm chính, tiêu đề hay nhóm khách chính.\n"
+            . "  - Công dụng truyền thống được ghi nhận rộng rãi trong tài liệu phổ thông về loại sản phẩm này, có ghi nguồn, được coi là có căn cứ dù dữ liệu sản phẩm không nhắc; khi biên tập không xoá các ý này.\n"
+            . "  - Dùng \"hỗ trợ\", không hứa chữa khỏi, không nói hiệu quả tuyệt đối.\n"
+            . "  - Bắt buộc có mục cách dùng cụ thể: sơ chế, pha, sắc, thoa hoặc kết hợp thế nào. Không nêu liều cố định nếu dữ liệu không có, khi đó khuyên hỏi thầy thuốc. Phần bảo quản không thay cho cách dùng.\n"
+            . '  - Bắt buộc nêu ai không nên dùng hoặc cần hỏi bác sĩ trước: phụ nữ mang thai, cho con bú, người có bệnh nền, và nhóm cơ địa không hợp theo tài liệu phổ biến về loại sản phẩm này.';
     }
 
     // ─── Vẽ ảnh đúng sản phẩm ──────────────────────────────────────────────────
@@ -103,10 +199,10 @@ trait SOCPostGenerationProductSourceTrait
         return ($source ? $source->post_type : ($this->get_item_site_target($post_id)['post_type'] ?? '')) === 'product';
     }
 
-    /** @return int[] Ảnh đại diện rồi tới thư viện ảnh của sản phẩm có sẵn, bỏ ảnh do plugin tạo. */
-    private function get_product_photo_ids(int $post_id): array
+    /** @return int[] Ảnh đại diện rồi tới thư viện ảnh của sản phẩm (mặc định là sản phẩm của bài), bỏ ảnh do plugin tạo. */
+    private function get_product_photo_ids(int $post_id, ?WC_Product $product = null): array
     {
-        $product = $this->get_available_product($this->get_source_id($post_id));
+        $product ??= $this->get_available_product($this->get_source_id($post_id));
         if (!$product) {
             return [];
         }
@@ -120,43 +216,238 @@ trait SOCPostGenerationProductSourceTrait
     }
 
     /**
-     * Phần prompt cho AI biết phải vẽ máy nào, kèm ảnh thật của sản phẩm nếu có.
-     * Ảnh thật phải đứng trước mọi ảnh khác trong prompt. Trả về mảng rỗng nếu không phải bài sản phẩm.
+     * Sản phẩm dùng để vẽ ảnh: sản phẩm của bài sản phẩm, hoặc với bài blog là sản phẩm WooCommerce
+     * có tên được nhắc trong tiêu đề hay từ khoá. Kết quả tìm được lưu lại để các ảnh sau không tìm lại.
+     */
+    private function get_image_product(int $post_id): ?WC_Product
+    {
+        $product = $this->get_available_product($this->get_source_id($post_id));
+        if ($product || $this->is_product_article($post_id)) {
+            return $product;
+        }
+
+        $saved = get_post_meta($post_id, 'pg_image_product', true);
+        if ($saved === '') {
+            $keywords = array_slice(array_values(array_filter((array) get_post_meta($post_id, 'pg_crawl_all_kw', true), 'is_string')), 0, 3);
+            $saved = $this->match_product_by_name((string) get_post_field('post_title', $post_id, 'raw') . "\n" . implode("\n", $keywords));
+            update_post_meta($post_id, 'pg_image_product', $saved);
+        }
+
+        return $this->get_available_product((int) $saved);
+    }
+
+    /**
+     * Tìm sản phẩm đang bán có tên được nhắc trong đoạn chữ. Một đoạn liền nhau của tên (tính từ chữ đầu,
+     * hoặc từ chữ thứ hai để bỏ tên hãng) phải có trong đoạn chữ, và đoạn đó phải có số hiệu model
+     * (một chữ có chữ số) hoặc là cả tên. Nhờ vậy "tủ lạnh Panasonic" không khớp nhầm một mẫu tủ lạnh bất kỳ.
+     *
+     * @return int ID sản phẩm khớp dài nhất, 0 nếu không có.
+     */
+    private function match_product_by_name(string $text): int
+    {
+        $words = fn(string $value): array => preg_split('/[^\p{L}\p{N}\-]+/u', mb_strtolower($this->convertString(wp_strip_all_tags($value)), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $haystack = ' ' . implode(' ', $words($text)) . ' ';
+        if (trim($haystack) === '' || !post_type_exists('product')) {
+            return 0;
+        }
+
+        global $wpdb;
+        $products = wp_cache_get('pg_product_titles', 'spg');
+        if (!is_array($products)) {
+            $products = $wpdb->get_results("SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'");
+            wp_cache_set('pg_product_titles', $products, 'spg', 5 * MINUTE_IN_SECONDS);
+        }
+
+        $mentioned = array_flip($words($text));
+        $best = 0;
+        $best_length = 1;
+        foreach ($products as $product) {
+            $name = $words((string) $product->post_title);
+            // Mã model riêng như "nr-bv280qsvn", "hd9252" đủ để nhận ra sản phẩm; dung lượng như "256gb" thì không.
+            foreach ($name as $word) {
+                if (
+                    $best_length < 2.5 && isset($mentioned[$word]) && mb_strlen($word) >= 4
+                    && preg_match('/\p{L}/u', $word) && preg_match('/\d/u', $word)
+                    && !preg_match('/^\d+(?:[.,]\d+)?(?:gb|tb|mb|kg|g|kw|w|l|ml|mm|cm|hz|mah|inch|nits)$/u', $word)
+                ) {
+                    $best = (int) $product->ID;
+                    $best_length = 2.5;
+                }
+            }
+            foreach ([0, 1] as $start) {
+                for ($end = count($name); $end - $start > $best_length; $end--) {
+                    $part = array_slice($name, $start, $end - $start);
+                    if (!str_contains($haystack, ' ' . implode(' ', $part) . ' ')) {
+                        continue;
+                    }
+                    if (preg_grep('/\d/u', $part) || ($start === 0 && $end === count($name))) {
+                        $best = (int) $product->ID;
+                        $best_length = count($part);
+                    }
+                    break;
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * Thông số dùng để vẽ: của sản phẩm có sẵn, hoặc bảng thông số plugin đã lấy ra khi viết bài.
+     *
+     * @return array{0: string[], 1: string[]} Mọi thông số, và những thông số về ngoại hình.
+     */
+    private function product_image_specs(int $post_id, ?WC_Product $product): array
+    {
+        $specs = $product ? $this->get_product_specs($product) : [];
+        foreach ($this->get_saved_specs($post_id) as $row) {
+            $specs[] = $row['attribute'] . ': ' . implode(', ', (array) $row['values']);
+        }
+        $specs = array_values(array_unique(array_slice($specs, 0, 60)));
+        $looks = preg_grep('/^[^:]*(màu|chất liệu|vật liệu|kích thước|kích cỡ|trọng lượng|khối lượng|kiểu dáng|thiết kế|dung tích|màn hình|cổng|kết nối|chiều|độ dày|số cánh|số cửa|kiểu|size|form|hoàn thiện|vỏ|khung|đế|chân|hình dáng|bề mặt)/iu', $specs) ?: [];
+
+        return [$specs, array_values($looks)];
+    }
+
+    /**
+     * Mô tả ngoại hình sản phẩm cho cả bài, để các ảnh vẽ cùng một sản phẩm và đúng sản phẩm khi thiếu ảnh thật.
+     * Gọi AI viết chữ một lần cho mỗi bài; dữ liệu sản phẩm đổi thì viết lại. Lỗi thì trả về chuỗi rỗng và không thử lại.
+     */
+    private function product_visual_brief(int $post_id, int $partner_id, string $name, string $category, array $specs, string $context = ''): string
+    {
+        // Ngữ cảnh không vào khoá: bài viết xong dần trong lúc vẽ, đổi khoá sẽ làm các ảnh sau vẽ khác sản phẩm.
+        $key = md5('v2|' . $name . '|' . $category . '|' . implode('|', $specs));
+        // Khung test không có bài nên lưu tạm một ngày.
+        $saved = $post_id ? get_post_meta($post_id, 'pg_image_product_brief', true) : get_transient('pg_image_product_brief_' . $key);
+        if (is_array($saved) && ($saved['key'] ?? '') === $key) {
+            return (string) ($saved['text'] ?? '');
+        }
+
+        $system = <<<'SYSTEM'
+        Bạn mô tả ngoại hình một sản phẩm để hoạ sĩ vẽ đúng sản phẩm đó khi không có ảnh.
+        Viết 4 đến 6 gạch đầu dòng, mỗi dòng một câu ngắn, theo thứ tự:
+        - Loại sản phẩm và kiểu dáng tổng thể.
+        - Hình khối, tỷ lệ và kích thước tương đối.
+        - Chất liệu, màu sắc, độ hoàn thiện bề mặt.
+        - Các chi tiết đặc trưng và vị trí của chúng, ví dụ nút, cổng, nắp, tay cầm, đường may, đèn.
+        - Điểm dễ vẽ nhầm với sản phẩm cùng loại và cách vẽ cho đúng.
+
+        Quy tắc:
+        - Xác định loại sản phẩm theo danh mục và ngữ cảnh bài viết, không theo nghĩa đen của từng chữ trong tên. Tên dược liệu, món ăn, giống cây hay tên riêng có thể trùng với tên đồ vật khác.
+        - Ưu tiên dữ liệu được cung cấp. Ngoài dữ liệu, chỉ ghi điều chắc chắn đúng với đúng mẫu sản phẩm này; không chắc thì mô tả chung theo loại sản phẩm, không đoán.
+        - Không ghi giá, khuyến mãi, thông số không liên quan đến ngoại hình. Không yêu cầu vẽ chữ hay logo.
+        - Chỉ trả về các gạch đầu dòng, không tiêu đề, không định dạng markdown khác.
+        SYSTEM;
+        $input = "Tên sản phẩm: {$name}\n"
+            . ($category !== '' ? "Danh mục: {$category}\n" : '')
+            . ($specs ? "Thông số:\n- " . implode("\n- ", $specs) . "\n" : '')
+            . ($context !== '' ? "Ngữ cảnh bài viết về sản phẩm:\n{$context}" : '');
+
+        $gemini = new SOCGemini();
+        $api_key = $this->getApiKeyContent($partner_id);
+        if ($api_key) {
+            $gemini->setDefaultAPIKey($api_key);
+        }
+        $response = $gemini->generate_content_AI([$input], [], [], $system);
+
+        $lines = [];
+        if (is_string($response) && $this->is_valid_response($response)) {
+            foreach (preg_split('/\R/u', $response) ?: [] as $line) {
+                $line = trim(preg_replace('/^[\s\-*•\d.]+|[*_#`]/u', '', $line));
+                if ($line !== '' && count($lines) < 6) {
+                    $lines[] = '- ' . mb_substr($line, 0, 220);
+                }
+            }
+        }
+        $text = count($lines) >= 2 ? implode("\n", $lines) : '';
+        $post_id
+            ? update_post_meta($post_id, 'pg_image_product_brief', ['key' => $key, 'text' => $text])
+            : set_transient('pg_image_product_brief_' . $key, ['key' => $key, 'text' => $text], DAY_IN_SECONDS);
+
+        return $text;
+    }
+
+    /**
+     * Đoạn văn giúp AI hiểu sản phẩm là gì khi chỉ có tên: mô tả của sản phẩm WooCommerce, hoặc ý định tìm kiếm
+     * và phần đầu bài đang viết. Rỗng nếu không có gì.
+     */
+    private function product_visual_context(int $post_id, ?WC_Product $product): string
+    {
+        $parts = $product ? $this->product_original_text($product, $post_id) : [];
+        if ($post_id) {
+            $parts[] = (string) get_post_meta($post_id, 'pg_crawl_handle_intent', true);
+            $parts[] = (string) get_post_field('post_content', $post_id, 'raw');
+        }
+        $text = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags(implode("\n", array_map('strval', $parts)))));
+
+        return mb_substr(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 0, 1500);
+    }
+
+    /**
+     * Phần prompt cho AI biết phải vẽ sản phẩm nào: tên, danh mục, thông số ngoại hình, mô tả ngoại hình
+     * và ảnh thật nếu có. Lời dặn dùng chung cho mọi ngành hàng. Ảnh thật phải đứng trước mọi ảnh khác trong prompt.
+     * Trả về mảng rỗng nếu bài không gắn với sản phẩm nào.
      */
     private function product_image_prompts(int $post_id): array
     {
-        if (!$this->is_product_article($post_id)) {
+        $is_product = $this->is_product_article($post_id);
+        $product = $this->get_image_product($post_id);
+        if (!$is_product && !$product) {
             return [];
         }
 
-        $source = $this->get_available_source($this->get_source_id($post_id));
-        $keywords = array_values(array_filter((array) get_post_meta($post_id, 'pg_crawl_all_kw', true)));
-        $title = wp_strip_all_tags((string) get_post_field('post_title', $post_id, 'raw'));
-        $name = $source ? $this->source_title($source) : $this->convertString($title ?: (string) ($keywords[0] ?? ''));
-        $category = $source ? $this->get_source_category_names($source) : (string) get_post_meta($post_id, 'pg_crawl_category', true);
+        if ($is_product) {
+            $source = $this->get_available_source($this->get_source_id($post_id));
+            $keywords = array_values(array_filter((array) get_post_meta($post_id, 'pg_crawl_all_kw', true)));
+            $title = wp_strip_all_tags((string) get_post_field('post_title', $post_id, 'raw'));
+            $name = $source ? $this->source_title($source) : $this->convertString($title ?: (string) ($keywords[0] ?? ''));
+            $category = $source ? $this->get_source_category_names($source) : (string) get_post_meta($post_id, 'pg_crawl_category', true);
+        } else {
+            $name = html_entity_decode($product->get_name(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $category = $this->get_source_category_names(get_post($product->get_id()));
+        }
 
+        return $this->product_image_parts($name, $category, $product, $post_id, (int) get_post_meta($post_id, 'pg_partner', true), $is_product);
+    }
+
+    /**
+     * Dựng phần prompt sản phẩm. Dùng chung cho bài thật và khung test (khi đó $post_id là 0).
+     *
+     * @param bool $is_product Bài viết cho chính sản phẩm này; sai khi bài blog chỉ nhắc đến sản phẩm.
+     */
+    private function product_image_parts(string $name, string $category, ?WC_Product $product, int $post_id, int $partner_id, bool $is_product = true): array
+    {
         $photos = [];
-        foreach (array_slice($this->get_product_photo_ids($post_id), 0, 3) as $id) {
-            $photo = $this->read_product_photo($id);
+        foreach (array_slice($this->get_product_photo_ids($post_id, $product), 0, 3) as $id) {
+            $photo = $this->product_cutout($id, $partner_id) ?: $this->read_product_photo($id);
             if ($photo) {
                 $photos[] = ['type' => 'image', 'mime_type' => $photo['mimeType'], 'data' => $photo['data']];
             }
         }
+        [$specs, $looks] = $this->product_image_specs($post_id, $product);
+        $brief = $this->product_visual_brief($post_id, $partner_id, $name, $category, $specs, $this->product_visual_context($post_id, $product));
 
         $rules = $photos
-            ? sprintf('- %d ảnh đính kèm đầu tiên là ẢNH SẢN PHẨM GỐC, chụp cùng một máy. Vẽ lại đúng máy này: giữ nguyên kiểu dáng, tỷ lệ, màu sắc, logo và vị trí các chi tiết.', count($photos)) . "\n"
-                . '- Chỉ lấy hình dáng máy từ ảnh gốc. Không chép nền, chữ, khung hoặc nhãn quảng cáo, không ghép nhiều ảnh lại.'
-            : "- Vẽ đúng kiểu dáng thật của model này: loại máy, bản lề hoặc chân chống, kiểu bàn phím, tỷ lệ màn hình, màu vỏ.\n"
-                . "- Không thay bằng laptop thông thường hoặc máy của hãng khác.\n"
+            ? sprintf('- %d ảnh đính kèm đầu tiên là ẢNH SẢN PHẨM GỐC, chụp cùng một sản phẩm. Vẽ lại đúng sản phẩm này: giữ nguyên kiểu dáng, tỷ lệ, chất liệu, màu sắc, nhãn và logo in trên chính thân hoặc bao bì, vị trí các chi tiết.', count($photos)) . "\n"
+                . "- Chỉ lấy chính sản phẩm từ ảnh gốc. Ảnh gốc có thể là banner: bỏ hết logo và tên shop, tiêu đề, khẩu hiệu, icon, danh sách tính năng, khung, nền, đạo cụ và bố cục nằm ngoài thân sản phẩm; không chép chữ nằm ngoài sản phẩm, không ghép nhiều ảnh lại.\n"
+                . '- Ảnh gốc là căn cứ chính; thông số và mô tả ngoại hình chỉ để vẽ đúng những mặt mà ảnh gốc không chụp tới.'
+            : "- Vẽ đúng loại và kiểu dáng thật của sản phẩm này theo tên, danh mục, thông số và mô tả ngoại hình: hình khối, tỷ lệ, chất liệu, màu sắc, vị trí các chi tiết đặc trưng.\n"
+                . "- Mọi ảnh trong bài vẽ cùng một sản phẩm đúng như mô tả này, chỉ đổi góc chụp và bối cảnh.\n"
+                . "- Không thay bằng một sản phẩm cùng loại có kiểu dáng phổ thông hoặc sản phẩm của hãng khác.\n"
                 . '- Không vẽ logo hoặc tên hãng.';
 
         return [[
             'type' => 'text',
-            'text' => "## Sản phẩm trong ảnh:\nTên máy: {$name}\n"
+            'text' => "## Sản phẩm trong ảnh:\nTên sản phẩm: {$name}\n"
                 . ($category !== '' ? "Danh mục: {$category}\n" : '')
+                . ($looks ? "Thông số ngoại hình:\n- " . implode("\n- ", $looks) . "\n" : '')
+                . ($brief !== '' ? "Mô tả ngoại hình:\n{$brief}\n" : '')
                 . $rules . "\n"
-                . "- Áp dụng cả khi chủ đề không nhắc tên máy, và ưu tiên hơn các quy định chung về loại máy.\n"
-                . '- Tên máy và danh mục chỉ để vẽ đúng máy, không phải chữ cần in lên ảnh.',
+                . ($is_product
+                    ? "- Áp dụng cả khi chủ đề không nhắc tên sản phẩm, và ưu tiên hơn các quy định chung về loại sản phẩm.\n"
+                    : "- Bài viết nhắc đến sản phẩm này. Khi ảnh có sản phẩm thì vẽ đúng sản phẩm này; chủ đề của ảnh không cần sản phẩm thì không bắt buộc đưa vào.\n")
+                . ($brief !== '' ? "- Loại sản phẩm lấy theo mô tả ngoại hình, không theo nghĩa đen của từng chữ trong tên.\n" : '')
+                . '- Tên sản phẩm, danh mục, thông số và mô tả ngoại hình chỉ để vẽ đúng sản phẩm, không phải chữ cần in lên ảnh.',
         ], ...$photos];
     }
 
@@ -179,6 +470,166 @@ trait SOCPostGenerationProductSourceTrait
         return $data !== '' ? ['mimeType' => $mime, 'data' => base64_encode($data)] : [];
     }
 
+    /**
+     * Ảnh chỉ có sản phẩm trên nền trong suốt, tách từ ảnh thật trước khi đưa vào luồng vẽ ảnh của bài.
+     * Ảnh thật thường là banner có chữ, logo shop, icon; gửi thẳng thì AI hay chép cả banner vào ảnh mới.
+     *
+     * Tách một lần cho mỗi ảnh, lưu ở uploads/spg-cutouts và dùng lại cho mọi bài; ảnh gốc đổi thì tách lại.
+     * Không tách được thì trả về mảng rỗng để dùng ảnh gốc, và một ngày sau mới thử lại.
+     *
+     * @return array ['mimeType', 'data'], hoặc mảng rỗng.
+     */
+    private function product_cutout(int $attachment_id, int $partner_id): array
+    {
+        $file = (string) get_attached_file($attachment_id);
+        $version = is_file($file) ? md5($file . '|' . filesize($file) . '|' . filemtime($file)) : md5((string) wp_get_attachment_url($attachment_id));
+        $upload = wp_upload_dir();
+        $lock = 'pg_cutout_lock_' . $attachment_id;
+        // Ảnh đã tách dùng chung cho mọi hình và mọi bài. Đang có lượt khác tách thì chờ lượt đó xong (tối đa ~2 phút),
+        // để mọi hình của bài đều vẽ từ cùng một ảnh tách nền.
+        for ($wait = 0; ; $wait++) {
+            wp_cache_delete($attachment_id, 'post_meta');
+            $saved = get_post_meta($attachment_id, '_pg_cutout', true);
+            if (is_array($saved) && ($saved['version'] ?? '') === $version) {
+                $path = path_join($upload['basedir'], (string) ($saved['file'] ?? ''));
+                if (!empty($saved['file']) && is_file($path)) {
+                    return ['mimeType' => 'image/png', 'data' => base64_encode((string) file_get_contents($path))];
+                }
+                if (!empty($saved['failed']) && time() - (int) $saved['failed'] < DAY_IN_SECONDS) {
+                    return [];
+                }
+            }
+            if (!get_transient($lock) || $wait >= 40) {
+                break;
+            }
+            sleep(3);
+        }
+        if (get_transient($lock) || !function_exists('imagecreatefromstring')) {
+            return [];
+        }
+        set_transient($lock, 1, 3 * MINUTE_IN_SECONDS);
+
+        $png = '';
+        $photo = $this->read_product_photo($attachment_id);
+        if ($photo) {
+            $system = <<<'SYSTEM'
+            Tách sản phẩm trong ảnh đính kèm ra khỏi mọi thứ xung quanh.
+            - Ảnh kết quả chỉ có đúng một sản phẩm chính, nguyên vẹn, không bị cắt mép. Ảnh gốc có nhiều góc chụp hoặc nhiều sản phẩm giống nhau thì chỉ lấy một sản phẩm rõ nhất, chụp chính diện.
+            - Giữ đúng hình dáng, tỷ lệ, màu sắc, chất liệu, nhãn và logo in trên chính thân hoặc bao bì sản phẩm. Không vẽ lại kiểu khác, không thêm chi tiết.
+            - Bỏ hết những gì nằm ngoài thân sản phẩm: chữ, tiêu đề, khẩu hiệu, logo shop, icon, khung, bảng, nền, đạo cụ, tay người, bóng đổ, phản chiếu.
+            - Nền trắng tinh #FFFFFF đồng nhất khắp ảnh, không vân, không đổ bóng.
+            - Sản phẩm nằm giữa ảnh, chiếm khoảng 80% chiều cao hoặc chiều rộng.
+            SYSTEM;
+            $gemini = new SOCGemini();
+            $key = $this->getImageProviderKey($partner_id);
+            if ($key) {
+                $gemini->setDefaultAPIKey($key);
+            }
+            $gemini->setImageSize('1K');
+            $result = $gemini->generator_image_AI_raw_v3([
+                ['type' => 'image', 'mime_type' => $photo['mimeType'], 'data' => $photo['data']],
+                ['type' => 'text', 'text' => 'Tách sản phẩm trong ảnh này ra nền trắng.'],
+            ], '1:1', $system);
+            if ($this->is_valid_response_v3($result) && !empty($result[0]['data'])) {
+                $png = $this->white_to_transparent((string) base64_decode((string) $result[0]['data'], true));
+            }
+        }
+
+        $relative = 'spg-cutouts/' . $attachment_id . '.png';
+        $path = path_join($upload['basedir'], $relative);
+        if ($png !== '' && wp_mkdir_p(dirname($path)) && file_put_contents($path, $png) !== false) {
+            update_post_meta($attachment_id, '_pg_cutout', ['version' => $version, 'file' => $relative]);
+        } else {
+            update_post_meta($attachment_id, '_pg_cutout', ['version' => $version, 'failed' => time()]);
+            $png = '';
+        }
+        delete_transient($lock);
+
+        return $png !== '' ? ['mimeType' => 'image/png', 'data' => base64_encode($png)] : [];
+    }
+
+    /**
+     * Đổi nền trắng nối liền với mép ảnh thành trong suốt (loang từ mép nên phần trắng bên trong sản phẩm vẫn giữ),
+     * rồi cắt sát sản phẩm. Trả về PNG, hoặc chuỗi rỗng nếu ảnh không giống ảnh tách nền
+     * (sản phẩm quá nhỏ, hoặc gần như không có nền trắng).
+     */
+    private function white_to_transparent(string $binary): string
+    {
+        $source = $binary !== '' ? @imagecreatefromstring($binary) : false;
+        if (!$source) {
+            return '';
+        }
+        $scale = min(1, 1024 / max(imagesx($source), imagesy($source)));
+        [$w, $h] = [max(1, (int) round(imagesx($source) * $scale)), max(1, (int) round(imagesy($source) * $scale))];
+        $image = imagecreatetruecolor($w, $h);
+        imagecopyresampled($image, $source, 0, 0, 0, 0, $w, $h, imagesx($source), imagesy($source));
+        imagedestroy($source);
+
+        $is_white = static function (int $rgb): bool {
+            return (($rgb >> 16) & 255) >= 238 && (($rgb >> 8) & 255) >= 238 && ($rgb & 255) >= 238;
+        };
+        $clear = array_fill(0, $w * $h, false);
+        $queue = [];
+        for ($x = 0; $x < $w; $x++) {
+            $queue[] = $x;
+            $queue[] = ($h - 1) * $w + $x;
+        }
+        for ($y = 0; $y < $h; $y++) {
+            $queue[] = $y * $w;
+            $queue[] = $y * $w + $w - 1;
+        }
+        $count = 0;
+        while ($queue) {
+            $i = array_pop($queue);
+            if ($clear[$i]) {
+                continue;
+            }
+            [$x, $y] = [$i % $w, intdiv($i, $w)];
+            if (!$is_white(imagecolorat($image, $x, $y))) {
+                continue;
+            }
+            $clear[$i] = true;
+            $count++;
+            if ($x > 0) $queue[] = $i - 1;
+            if ($x < $w - 1) $queue[] = $i + 1;
+            if ($y > 0) $queue[] = $i - $w;
+            if ($y < $h - 1) $queue[] = $i + $w;
+        }
+        $share = $count / ($w * $h);
+        if ($share < 0.05 || $share > 0.97) {
+            imagedestroy($image);
+            return '';
+        }
+
+        // Cắt sát phần sản phẩm, chừa lề 4%.
+        [$left, $top, $right, $bottom] = [$w, $h, 0, 0];
+        for ($i = 0, $n = $w * $h; $i < $n; $i++) {
+            if (!$clear[$i]) {
+                [$x, $y] = [$i % $w, intdiv($i, $w)];
+                [$left, $top, $right, $bottom] = [min($left, $x), min($top, $y), max($right, $x), max($bottom, $y)];
+            }
+        }
+        $pad = (int) round(max($right - $left, $bottom - $top) * 0.04);
+        [$left, $top] = [max(0, $left - $pad), max(0, $top - $pad)];
+        [$right, $bottom] = [min($w - 1, $right + $pad), min($h - 1, $bottom + $pad)];
+
+        $out = imagecreatetruecolor($right - $left + 1, $bottom - $top + 1);
+        imagealphablending($out, false);
+        imagesavealpha($out, true);
+        $transparent = imagecolorallocatealpha($out, 255, 255, 255, 127);
+        for ($y = $top; $y <= $bottom; $y++) {
+            for ($x = $left; $x <= $right; $x++) {
+                imagesetpixel($out, $x - $left, $y - $top, $clear[$y * $w + $x] ? $transparent : imagecolorat($image, $x, $y));
+            }
+        }
+        imagedestroy($image);
+        ob_start();
+        imagepng($out);
+        imagedestroy($out);
+
+        return (string) ob_get_clean();
+    }
+
     /** Cảnh báo khi bài sản phẩm thiếu thông số hoặc ảnh thật; chuỗi rỗng nếu đã đủ. */
     private function product_data_warning(int $post_id): string
     {
@@ -189,7 +640,7 @@ trait SOCPostGenerationProductSourceTrait
         $missing = [];
         $product = $this->get_available_product($this->get_source_id($post_id));
         if (trim((string) get_post_meta($post_id, 'pg_input_outline', true)) === '' && (!$product || !$this->get_product_specs($product))) {
-            $missing[] = __('Chưa có thông số nên nội dung sẽ chung chung: hãy ghi CPU, RAM, ổ cứng, màn hình, trọng lượng vào ô Outline.', 'spg');
+            $missing[] = __('Chưa có thông số nên nội dung sẽ chung chung: hãy ghi các thông số chính của sản phẩm (kích thước, chất liệu, màu sắc, tính năng…) vào ô Outline.', 'spg');
         }
         $images = array_values(array_filter((array) get_post_meta($post_id, 'pg_input_images', true)));
         if (
@@ -198,7 +649,7 @@ trait SOCPostGenerationProductSourceTrait
             && get_post_meta((int) get_post_meta($post_id, 'pg_partner', true), 'pg_article_image_allow', true)
             && !$this->get_product_photo_ids($post_id)
         ) {
-            $missing[] = __('Chưa có ảnh thật nên ảnh AI sẽ không giống hẳn máy: hãy thay auto ở ô Hình ảnh bằng link ảnh chụp máy.', 'spg');
+            $missing[] = __('Chưa có ảnh thật nên ảnh AI sẽ không giống hẳn sản phẩm: hãy thay auto ở ô Hình ảnh bằng link ảnh chụp sản phẩm.', 'spg');
         }
 
         return implode(' ', $missing);
