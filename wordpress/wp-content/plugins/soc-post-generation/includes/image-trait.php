@@ -133,7 +133,7 @@ trait SOCPostGenerationImageTrait
         $prompts = [
             "{$ctx['primary_kw']}",
             "**NỘI DUNG** (mỗi đoạn có số thứ tự dạng [Đoạn N] ở đầu):\n" . $this->number_content_blocks($content, $blocks),
-            $this->auto_position_output_format($this->get_image_look($partner_id, $post_id) === 'photo_text'),
+            $this->auto_position_output_format($this->get_image_look($partner_id, $post_id)),
         ];
 
         $position_prompt = $this->get_scoped_image_setting('pg_image_positions_prompt', $partner_id, 'post', $post_id);
@@ -155,8 +155,12 @@ trait SOCPostGenerationImageTrait
             $data = $this->handle_gemini_json($response);
             if (is_array($data) && $this->positions_have_section_summaries($data)) {
                 $data = $this->place_image_flags($post_id, $ctx['content'], $content, $blocks, array_values($data));
+                if ($this->get_image_look($partner_id, $post_id) === 'blog') {
+                    $data = $this->blog_proofread_positions($data, $post_id, $partner_id);
+                }
                 update_post_meta($post_id, 'pg_postitions_ai', wp_slash($data));
             } else {
+                error_log('Vị trí ảnh không dùng được - Post ID: ' . $post_id . ': ' . mb_substr(preg_replace('/\s+/u', ' ', (string) $response), 0, 300));
                 $this->reject_image_positions($post_id);
             }
         }
@@ -385,6 +389,15 @@ trait SOCPostGenerationImageTrait
                 if ($look === 'photo_text') {
                     $variant = $this->plan_image_text((int) $partner_id, $caption, $section_summary, is_array($item['overlay'] ?? null) ? $item['overlay'] : [], $variant);
                 }
+                // Ảnh blog: mẫu dựng theo khung 1600 × 900. Ảnh minh hoạ ngang 16:9 với dạng có sẵn chỗ ảnh,
+                // dọc 9:16 với dạng chữ (ảnh nằm ở ô dọc bên phải). Ảnh luôn bám tiêu đề bài và từ khoá chính.
+                $blog = $look === 'blog' ? $this->blog_clean_data($item['blog'] ?? null, $caption) : null;
+                if ($look === 'blog') {
+                    $ratio = $blog ? $this->blog_photo_ratio($blog['form'], $this->blog_catalog_for((int) $post_id, (int) $partner_id)) : '16:9';
+                    $variant['blog'] = $blog;
+                    $variant['blog_idx'] = (int) $idx;
+                    $prompts[] = ['type' => 'text', 'text' => $this->blog_photo_topic($post_id)];
+                }
                 $addon_condition = implode("\n\n", array_filter([str_replace('[TITLE]', $caption, $scene_prompt), trim((string) $addon_condition)]));
                 $system_prompt = $look !== 'infographic' ? $this->photo_system_prompt($look, (string) $ratio, $addon_condition, $variant) : $this->build_image_system_prompt(
                     is_string($item['image_type'] ?? null) && trim($item['image_type']) !== ''
@@ -424,7 +437,7 @@ trait SOCPostGenerationImageTrait
                     $system_prompt .= $this->photo_retry_rule($defect);
                 }
                 if ($poster || !empty($new_images)) {
-                    $_image = $poster ?: $this->apply_image_look($new_images[0], $look, $partner_id, $caption, $section_summary, $variant, is_array($item['overlay'] ?? null) ? $item['overlay'] : []);
+                    $_image = $poster ?: $this->apply_image_look($new_images[0], $look, $partner_id, $caption, $section_summary, $variant, is_array($item['overlay'] ?? null) ? $item['overlay'] : [], (int) $post_id);
                     echo '<img src="data:' . $_image['mimeType'] . ';base64,' . $_image['data'] . '" alt="' . esc_attr($item['caption']) . '"/><br>';
                     echo esc_html($item['caption']) . '<br>';
 
@@ -916,6 +929,7 @@ trait SOCPostGenerationImageTrait
             if (!empty($data) && $this->positions_have_section_summaries($data)) {
                 update_post_meta($post_id, 'pg_postitions_ai', $data);
             } else {
+                error_log('Vị trí ảnh không dùng được - Post ID: ' . $post_id . ': ' . mb_substr(preg_replace('/\s+/u', ' ', (string) $response), 0, 300));
                 $this->reject_image_positions($post_id);
             }
         }
@@ -1881,12 +1895,14 @@ trait SOCPostGenerationImageTrait
     }
 
     /** $with_overlay: lấy luôn chữ in trên ảnh, đỡ một lượt gọi AI cho mỗi ảnh. */
-    private function auto_position_output_format(bool $with_overlay = false): string
+    private function auto_position_output_format(string $look = ''): string
     {
+        $with_overlay = $look === 'photo_text';
+        $blog_field = $look === 'blog' ? ",\n            \"blog\": {\"form\": \"...\", \"title\": \"...\", \"items\": [{\"label\": \"...\", \"detail\": \"...\", \"value\": \"...\", \"icon\": \"...\"}]}" : '';
         $overlay_field = $with_overlay ? ",\n            \"overlay\": {\"title\": \"...\", \"points\": [{\"label\": \"...\", \"detail\": \"...\"}]}" : '';
         $overlay_rules = $with_overlay
             ? "\n\n    **TRƯỜNG overlay** (chữ in trên ảnh, viết sau cùng):\n    Với mỗi ảnh, \"chủ đề\" là caption và \"nội dung\" là section_summary của chính ảnh đó.\n" . $this->image_overlay_rules()
-            : '';
+            : ($look === 'blog' ? "\n\n" . $this->blog_position_rules() : '');
 
         return <<<FORMAT
     **ĐỊNH DẠNG ĐẦU RA**:
@@ -1903,7 +1919,7 @@ trait SOCPostGenerationImageTrait
             "section_summary": "...",
             "image_type": "...",
             "image_style": "...",
-            "caption": "..."{$overlay_field}
+            "caption": "..."{$overlay_field}{$blog_field}
         }
     ]{$overlay_rules}
     FORMAT;

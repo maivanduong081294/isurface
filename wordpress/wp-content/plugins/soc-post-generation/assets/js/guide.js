@@ -32,6 +32,36 @@
     messageTimer = setTimeout(() => (message.hidden = true), 6000);
   }
 
+  const resting = new WeakMap();
+
+  /** Hiện kết quả ngay trên nút vừa bấm rồi trả nút về như cũ. state: "busy", "done", "info", "error"; rỗng = trả về ngay. */
+  function mark(button, state, text) {
+    const saved = resting.get(button) || {
+      html: button.innerHTML,
+      minWidth: button.style.minWidth,
+    };
+    clearTimeout(saved.timer);
+    button.classList.remove("is-busy", "is-done", "is-info", "is-error");
+    if (!state) {
+      button.innerHTML = saved.html;
+      button.style.minWidth = saved.minWidth;
+      resting.delete(button);
+      return;
+    }
+    if (!resting.has(button)) button.style.minWidth = `${button.offsetWidth}px`;
+    resting.set(button, saved);
+    void button.offsetWidth; // Bấm lại liên tiếp thì hiệu ứng chạy lại từ đầu.
+    button.classList.add(`is-${state}`);
+    if (text) {
+      const icon = document.createElement("span");
+      const icons = { done: "yes", info: "info-outline", error: "warning" };
+      icon.className = `dashicons dashicons-${icons[state]}`;
+      icon.setAttribute("aria-hidden", "true");
+      button.replaceChildren(icon, text);
+    }
+    if (state !== "busy") saved.timer = setTimeout(() => mark(button, ""), 2500);
+  }
+
   function selectTab(tab, focus) {
     tabs.forEach((item) => {
       const selected = item === tab;
@@ -111,23 +141,36 @@
       : `"Nơi đăng bài" của cấu hình này không có dòng ${set.dataset.label}, nên đây có thể là nhầm bộ. Vẫn điền?`;
   }
 
+  function isFilled(field, value) {
+    const plain = (text) => text.replace(/\r\n?/g, "\n").trim();
+    return plain(field.value) === plain(value);
+  }
+
   function setField(field, value) {
     field.value = value;
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  async function copy(source) {
+  async function copy(button) {
+    const source = document.getElementById(button.dataset.guideCopy);
+    mark(button, "busy");
     try {
       await navigator.clipboard.writeText(source.value);
     } catch (error) {
-      source.closest("details").open = true;
+      const details = source.closest("details");
+      const wasOpen = details.open;
+      details.open = true;
       source.select();
       if (!document.execCommand("copy")) {
+        mark(button, "error", "Chưa sao chép");
         notify("Không sao chép được. Hãy bấm Ctrl+C.", true);
         return;
       }
+      details.open = wasOpen;
+      button.focus({ preventScroll: true });
     }
+    mark(button, "done", "Đã sao chép");
     notify("Đã sao chép.");
   }
 
@@ -135,6 +178,7 @@
     const source = sourceOf(button);
     const field = findField(button.dataset.field);
     if (!field) {
+      mark(button, "error", "Không thấy ô");
       notify(
         "Không thấy ô này trên trang. Hãy bật nút cho phép của tính năng hoặc thêm CPT tương ứng rồi thử lại.",
         true
@@ -155,6 +199,13 @@
       return;
     }
     setField(field, source.value);
+    // Đọc lại ô: chỉ báo xong khi mẫu đã thật sự nằm trong ô.
+    if (!isFilled(field, source.value)) {
+      mark(button, "error", "Chưa điền được");
+      notify("Ô không nhận nội dung mẫu. Hãy sao chép rồi dán vào ô.", true);
+      return;
+    }
+    mark(button, "done", "Đã điền");
     notify(
       field.id === "pg-test-prompt"
         ? 'Đã điền vào khung "Test tạo ảnh".'
@@ -163,13 +214,15 @@
   }
 
   /** Điền cả bộ prompt; replace = true thì thay luôn những ô đã có nội dung. */
-  function fillAll(panel, replace) {
+  function fillAll(button, replace) {
+    const panel = button.closest('[role="tabpanel"]');
     const question = setMismatch(panel);
     if (question && !window.confirm(question)) return;
     const items = [...panel.querySelectorAll("[data-guide-fill]")].map(
-      (button) => ({
-        field: findField(button.dataset.field),
-        value: sourceOf(button).value,
+      (item) => ({
+        button: item,
+        field: findField(item.dataset.field),
+        value: sourceOf(item).value,
       })
     );
     const found = items.filter((item) => item.field);
@@ -191,7 +244,19 @@
       (item) =>
         !item.field.value.trim() || (replace && used.includes(item))
     );
-    targets.forEach(({ field, value }) => setField(field, value));
+    targets.forEach((item) => {
+      setField(item.field, item.value);
+      if (isFilled(item.field, item.value)) mark(item.button, "done", "Đã điền");
+    });
+    if (targets.length) {
+      mark(button, "done", `Đã điền ${targets.length} ô`);
+    } else {
+      mark(
+        button,
+        found.length ? "info" : "error",
+        found.length ? "Không có ô cần điền" : "Không thấy ô"
+      );
+    }
 
     const missing = items.length - found.length;
     notify(
@@ -214,14 +279,11 @@
         true
       );
     } else if (button.dataset.guideCopy) {
-      copy(document.getElementById(button.dataset.guideCopy));
+      copy(button);
     } else if (button.dataset.guideFill) {
       fill(button);
     } else if (button.dataset.guideFillAll) {
-      fillAll(
-        button.closest('[role="tabpanel"]'),
-        button.dataset.guideFillAll === "replace"
-      );
+      fillAll(button, button.dataset.guideFillAll === "replace");
     }
   });
 })();

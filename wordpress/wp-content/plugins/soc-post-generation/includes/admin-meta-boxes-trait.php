@@ -768,6 +768,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 'default' => 'auto',
                 'options' => [
                     'auto'   => __('Cả hai: Gemini trước, lỗi hoặc hết lượt thì Agnes', 'spg'),
+                    'split'  => __('Gemini viết và sửa bài, Agnes phân tích và soát lỗi (tiết kiệm lượt Gemini)', 'spg'),
                     'gemini' => __('Chỉ Gemini', 'spg'),
                     'agnes'  => __('Chỉ Agnes', 'spg'),
                 ],
@@ -805,6 +806,16 @@ trait SOCPostGenerationMetaBoxesTrait
             'pg_api_key_agnes_paid' => [
                 'type'     => 'password',
                 'title'    => __('Key Agnes trả phí (chỉ dùng khi các key trên lỗi hoặc hết lượt)', 'spg'),
+                'sanitize' => 'sanitize_text_field',
+            ],
+            'pg_render_api_url' => [
+                'type'     => 'text',
+                'title'    => __('Địa chỉ API render HTML thành ảnh (để trống: dùng https://img.seooneclick.vn/render khi đã nhập key; không có key thì vẽ chữ bằng Imagick)', 'spg'),
+                'sanitize' => 'esc_url_raw',
+            ],
+            'pg_render_api_key' => [
+                'type'     => 'password',
+                'title'    => __('Key API render HTML (gửi qua header x-api-key)', 'spg'),
                 'sanitize' => 'sanitize_text_field',
             ],
             'pg_paid_daily_limit' => [
@@ -1239,6 +1250,20 @@ trait SOCPostGenerationMetaBoxesTrait
                 'default' => 'infographic',
                 'options' => $this->image_look_options(),
             ],
+            'pg_image_catalog_post' => [
+                'type'    => 'select',
+                'title'   => __('Phong cách mẫu ảnh có chữ (cần API render HTML)', 'spg'),
+                'default' => 'auto',
+                'options' => ['auto' => __('Tự chọn theo ngành hàng', 'spg')] + array_map(static fn(array $catalog): string => $catalog['name'], $this->image_template_catalogs()),
+                'condition' => ['field' => 'pg_image_look_post', 'operator' => '==', 'value' => 'photo_text'],
+            ],
+            'pg_blog_catalog_post' => [
+                'type'    => 'select',
+                'title'   => __('Phong cách mẫu ảnh blog (cần API render HTML)', 'spg'),
+                'default' => 'auto',
+                'options' => ['auto' => __('Tự chọn theo chủ đề bài', 'spg')] + array_map(static fn(array $catalog): string => $catalog['name'] . ' - ' . $catalog['fits'], $this->blog_template_catalogs()),
+                'condition' => ['field' => 'pg_image_look_post', 'operator' => '==', 'value' => 'blog'],
+            ],
             'pg_image_only_prompt_post' => [
                 'type'  => 'true/false',
                 'title' => __('Tạo hình ảnh theo Prompt 100%', 'spg'),
@@ -1291,6 +1316,17 @@ trait SOCPostGenerationMetaBoxesTrait
                         'title' => __('Kiểu ảnh', 'spg'),
                         'null' => __('Dùng cấu hình mặc định', 'spg'),
                         'options' => $this->image_look_options(),
+                    ],
+                    'pg_blog_catalog' => [
+                        'type' => 'select',
+                        'title' => __('Phong cách mẫu ảnh blog', 'spg'),
+                        'null' => __('Dùng cấu hình mặc định', 'spg'),
+                        'options' => array_map(static fn(array $catalog): string => $catalog['name'] . ' - ' . $catalog['fits'], $this->blog_template_catalogs()),
+                        // Hiện khi dòng này chọn ảnh blog, hoặc để "Dùng cấu hình mặc định" (cấu hình mặc định có thể là ảnh blog).
+                        'condition' => ['any' => [
+                            ['field' => 'pg_image_look', 'operator' => '==', 'value' => 'blog'],
+                            ['field' => 'pg_image_look', 'operator' => 'empty'],
+                        ]],
                     ],
                     'pg_image_only_prompt' => [
                         'type' => 'true/false',

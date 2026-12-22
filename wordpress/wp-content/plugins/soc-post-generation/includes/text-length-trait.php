@@ -317,6 +317,8 @@ trait SOCPostGenerationTextLengthTrait
         $best_score = [abs($this->length_gap($current, $limit)), PHP_INT_MAX];
         foreach ($variants as $variant) {
             $variant = is_string($variant) ? $this->plain_length_text($variant) : '';
+            // AI đôi khi ghi số đã đếm vào cuối câu, ví dụ "... cho mọi loại da. (146)".
+            $variant = (string) preg_replace('/\s*\(\d{2,3}(?:\s*(?:ký tự|từ))?\)\s*$/u', '', $variant);
             if ($variant === '' || ($has_keyword($current) && !$has_keyword($variant)) || ($foreign($variant) && !$foreign($current))) {
                 continue;
             }

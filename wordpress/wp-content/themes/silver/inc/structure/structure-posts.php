@@ -322,10 +322,18 @@ function silver_blog_breadcrumb_fallback() {
 		return '';
 	}
 
+	// Breadcrumbs > Ẩn mục cuối ở trang chi tiết: the trail ends at the
+	// parent, which stays a link (at least two crumbs are kept).
+	$link_last = false;
+	if ( count( $crumbs ) > 2 && function_exists( 'silver_breadcrumb_hide_last' ) && silver_breadcrumb_hide_last() ) {
+		array_pop( $crumbs );
+		$link_last = true;
+	}
+
 	$items = array();
 	$last  = count( $crumbs ) - 1;
-	foreach ( $crumbs as $i => $crumb ) {
-		if ( $i < $last && ! empty( $crumb[1] ) ) {
+	foreach ( array_values( $crumbs ) as $i => $crumb ) {
+		if ( ( $i < $last || $link_last ) && ! empty( $crumb[1] ) ) {
 			$items[] = '<a href="' . esc_url( $crumb[1] ) . '">' . esc_html( $crumb[0] ) . '</a>';
 		} elseif ( $i === $last ) {
 			$items[] = '<span class="breadcrumb-current" aria-current="page">' . esc_html( $crumb[0] ) . '</span>';

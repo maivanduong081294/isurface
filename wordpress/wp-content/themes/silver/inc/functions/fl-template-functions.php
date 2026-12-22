@@ -29,6 +29,27 @@ function silver_breadcrumb( $class = '', $display = true ) {
 }
 
 /**
+ * Whether the trail of the page being shown ends at its parent:
+ * - CPTs of Công cụ > Loại nội dung: Trang chi tiết > Breadcrumb: ẩn mục cuối;
+ * - posts and pages: Customizer > Breadcrumbs > Ẩn mục cuối ở trang chi tiết.
+ * Products are not concerned (their own rule in woocommerce/global/breadcrumb.php).
+ *
+ * @return bool
+ */
+function silver_breadcrumb_hide_last() {
+	$hide = false;
+	if ( is_singular() && ! is_front_page() && ! ( function_exists( 'is_product' ) && is_product() ) ) {
+		$post_type = get_post_type( get_queried_object_id() );
+		$types     = function_exists( 'silver_content_types_config' ) ? silver_content_types_config()['post_types'] : array();
+		$hide      = isset( $types[ $post_type ] )
+			? ! empty( $types[ $post_type ]['breadcrumb_hide_last'] )
+			: in_array( $post_type, (array) get_theme_mod( 'breadcrumb_hide_last', array() ), true );
+	}
+
+	return (bool) apply_filters( 'silver_breadcrumb_hide_last', $hide );
+}
+
+/**
  * The divider between breadcrumb links, as HTML.
  *
  * Customizer > Breadcrumbs > Divider icon: the chosen Font Awesome icon, or a

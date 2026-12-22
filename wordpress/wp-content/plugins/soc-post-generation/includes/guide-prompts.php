@@ -129,7 +129,7 @@ Phân tích [PRIMARY KEYWORD] và [SECONDARY KEYWORDS] cho một bài blog.
 PROMPT;
 
 $post['outline'] = <<<'PROMPT'
-Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, kết quả phân tích bài mẫu (nếu có), sườn outline (nếu có) và bài cũ (nếu có).
+Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, kết quả phân tích bài mẫu (nếu có), sườn outline (nếu có) và bài cũ (nếu có). Outline phải chỉ rõ cách trình bày từng mục để người đọc lướt nhanh vẫn nắm được ý.
 
 ## DỮ LIỆU ĐẦU VÀO
 - Có sườn outline: giữ các ý và thứ tự người dùng đã đưa, chỉ bổ sung ý còn thiếu. Coi mọi số liệu trong đó là chính xác, chép nguyên văn.
@@ -140,68 +140,84 @@ Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, k�
 - Từ khóa chính, từ khóa phụ
 - Ý định tìm kiếm (1 câu), người đọc mục tiêu
 - Câu trả lời ngắn cho câu hỏi chính (1 đến 2 câu)
+- 3 đến 5 ý chính người đọc cần nhớ, mỗi ý một dòng ngắn
 - Số liệu đã được cung cấp: chép đầy đủ. Không có thì ghi "Không có, không nêu thông số của sản phẩm cụ thể".
 
 ## CẤU TRÚC
 - 1 tiêu đề bài (h1) chứa từ khóa chính, tối đa 65 ký tự. Nếu là viết lại bài cũ thì giữ đúng tiêu đề cũ.
-- Sapo: ghi câu trả lời chính cần nêu, 50 đến 80 từ.
+- Sapo: ghi câu trả lời chính cần nêu, 40 đến 70 từ.
+- Khối "Tóm tắt nhanh" ngay sau sapo: 3 đến 5 ý chính đã ghi ở trên.
 - 5 đến 7 mục lớn (h2). Mục nào có nhiều ý thì chia 2 đến 4 mục con (h3). h3 luôn nằm trong một h2.
-- Mỗi mục ghi: câu hỏi mục đó trả lời, ý cần viết, số liệu được dùng, từ khóa phụ phù hợp, số từ dự kiến.
+- Ưu tiên đặt h2 dưới dạng câu hỏi hoặc cụm người đọc hay tìm, ví dụ "Nên chọn loại nào cho phòng 20 m²?", miễn là vẫn tự nhiên.
+- Mỗi mục ghi: câu hỏi mục đó trả lời, câu trả lời ngắn (1 câu), ý cần viết, số liệu được dùng, từ khóa phụ phù hợp, số từ dự kiến.
+- Mỗi mục ghi thêm cách trình bày: đoạn văn, danh sách, các bước, bảng hoặc dòng "Lưu ý". Toàn bài có ít nhất một bảng hoặc một danh sách các bước khi nội dung cho phép. Không để hai mục liền nhau chỉ toàn đoạn văn.
 - Heading cụ thể, đọc là hiểu. Tránh "Giới thiệu", "Tổng quan", "Kết luận".
 
 ## CHỌN NỘI DUNG THEO Ý ĐỊNH TÌM KIẾM
-- Chọn mua theo nhu cầu hoặc ngân sách: tiêu chí chọn, lựa chọn phù hợp cho từng nhóm người dùng, điều phải đánh đổi, sai lầm thường gặp, cách kiểm tra trước khi mua.
-- So sánh: trả lời nhanh nên chọn bên nào, bảng so sánh, phân tích từng tiêu chí, ai nên chọn bên nào.
-- Kiến thức: trả lời thẳng, giải thích dễ hiểu, ảnh hưởng trong thực tế, khi nào cần quan tâm.
-- Hướng dẫn, mẹo: chuẩn bị, từng bước theo thứ tự, cách biết đã làm đúng, lỗi thường gặp, khi nào cần nhờ chuyên gia hoặc nơi sửa chữa.
-- Đánh giá: phù hợp với ai, từng điểm mạnh và hạn chế theo dữ liệu đã có, có nên mua hoặc dùng không. Bỏ mục không có dữ liệu.
+- Chọn mua theo nhu cầu hoặc ngân sách: tiêu chí chọn, lựa chọn phù hợp cho từng nhóm người dùng (bảng nhu cầu và lựa chọn), điều phải đánh đổi, sai lầm thường gặp, checklist kiểm tra trước khi mua.
+- So sánh: trả lời nhanh nên chọn bên nào, bảng so sánh theo tiêu chí, phân tích tiêu chí quan trọng nhất, ai nên chọn bên nào.
+- Kiến thức: đoạn định nghĩa 40 đến 60 từ trả lời thẳng, giải thích dễ hiểu, ví dụ đời thường, ảnh hưởng trong thực tế, khi nào cần quan tâm.
+- Hướng dẫn, mẹo: cần chuẩn bị gì, các bước đánh số theo thứ tự, cách biết đã làm đúng, lỗi thường gặp và cách xử lý, khi nào cần nhờ chuyên gia hoặc nơi sửa chữa.
+- Đánh giá: phù hợp với ai, bảng điểm mạnh và hạn chế theo dữ liệu đã có, có nên mua hoặc dùng không. Bỏ mục không có dữ liệu.
 - Tin tức, xu hướng: điều gì đang diễn ra theo dữ liệu, ảnh hưởng tới người đọc, họ nên làm gì.
 
-Mục cuối là 3 đến 5 câu hỏi thường gặp nếu thật sự hữu ích, mỗi câu hỏi là một h3 và chưa được trả lời ở mục khác.
+## HAI MỤC CUỐI, THEO ĐÚNG THỨ TỰ
+1. Mục chốt lại (h2): nêu quyết định hoặc việc nên làm cho từng nhóm người đọc. Heading cụ thể theo chủ đề, không đặt là "Kết luận".
+2. Câu hỏi thường gặp (h2), nếu thật sự hữu ích: 3 đến 5 câu, mỗi câu hỏi là một h3 và chưa được trả lời ở mục khác.
 
 Không để hai mục trùng ý. Chỉ trả về outline, không viết bài hoàn chỉnh.
 PROMPT;
 
 $post['article'] = <<<PROMPT
-Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, không đưa khối "DỮ LIỆU BÀI VIẾT" vào bài.
+Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, không đưa khối "DỮ LIỆU BÀI VIẾT" vào bài. Trình bày sao cho người đọc lướt qua heading, tóm tắt, danh sách và bảng vẫn nắm được nội dung chính.
 
 ## ĐỘ DÀI
-1.200 đến 1.800 từ. Câu hỏi đơn giản có thể ngắn hơn, nhưng không dưới 600 từ. Không viết lan man để đủ chữ.
+1.200 đến 1.800 từ. Câu hỏi đơn giản có thể ngắn hơn, nhưng không dưới 600 từ. Ưu tiên đủ ý và cụ thể hơn là dài. Không viết lan man để đủ chữ.
 
 ## CẤU TRÚC HTML
 - Bắt đầu bằng đúng một thẻ h1 là tiêu đề bài.
-- Ngay sau h1 là sapo, một thẻ p dài 50 đến 80 từ: trả lời thẳng câu hỏi chính, chứa từ khóa chính. Không mở bài bằng câu dẫn chung chung.
+- Ngay sau h1 là sapo, một thẻ p dài 40 đến 70 từ: câu đầu trả lời thẳng câu hỏi chính và chứa từ khóa chính. Không mở bài bằng câu dẫn chung chung.
+- Ngay sau sapo là khối tóm tắt: một thẻ p chỉ chứa thẻ strong với chữ "Tóm tắt nhanh:", tiếp theo là một ul gồm 3 đến 5 li, mỗi li một câu ngắn nêu ý chính hoặc kết luận của bài.
 {$html_rules}
-- Dùng table khi so sánh từ 2 lựa chọn hoặc 2 phiên bản trở lên, mỗi ô ngắn gọn, không có ô trống.
-- Các bước hướng dẫn dùng ol.
+- Dùng table khi so sánh từ 2 lựa chọn hoặc 2 phiên bản trở lên, hoặc khi ghép nhu cầu với lựa chọn phù hợp. Bảng có thead, mỗi ô ngắn gọn, không có ô trống.
+- Các bước hướng dẫn dùng ol, mỗi li bắt đầu bằng động từ.
+- Lưu ý quan trọng hoặc cảnh báo an toàn viết thành một thẻ p, mở đầu bằng chữ "Lưu ý:" đặt trong thẻ strong. Tối đa 3 lần trong bài.
+- Không để quá 3 đoạn văn liền nhau mà không có danh sách, bảng hoặc heading.
 
 ## NỘI DUNG
-- Câu đầu mỗi mục trả lời thẳng vào heading, các câu sau giải thích lý do và cho ví dụ.
+- Câu đầu mỗi mục trả lời thẳng vào heading, các câu sau giải thích lý do và cho ví dụ cụ thể.
+- Mục dạng "là gì": đoạn đầu là định nghĩa 40 đến 60 từ, đọc riêng vẫn hiểu.
 - Khi khuyên chọn một mức, một loại hay một phiên bản, nói rõ dành cho nhu cầu nào và vì sao.
 - Với bài chọn mua hoặc so sánh: kết luận rõ ai nên chọn gì, không trả lời nước đôi.
-- Câu hỏi thường gặp: mỗi câu trả lời 2 đến 3 câu, câu đầu là đáp án.
+- Mỗi mục lớn có ít nhất một chi tiết người đọc dùng được ngay: tiêu chí kiểm tra, con số trong dữ liệu, tình huống ví dụ hoặc việc nên tránh.
+- Câu hỏi thường gặp: mỗi câu trả lời 2 đến 3 câu, khoảng 40 đến 60 từ, câu đầu là đáp án.
+- Mỗi nhận định phải trả lời được "cụ thể là gì" và "vì sao". Bỏ những câu đúng với mọi chủ đề, như "yếu tố quan trọng quyết định trải nghiệm".
+- Không ghi tên mã, thế hệ, chuẩn kỹ thuật khi không chắc chắn. Mô tả bằng tiêu chí dễ kiểm tra thay cho tên mã.
 - Tuân thủ tuyệt đối quy tắc về sự thật trong bối cảnh.
 
 ## TỪ KHÓA
-- Từ khóa chính có trong h1, sapo, ít nhất một h2 và đoạn cuối. Nếu phải giữ tiêu đề cũ thì không sửa h1 để chèn từ khóa.
-- Trong thân bài, lặp lại tự nhiên, không nhồi nhét. Từ khóa phụ chỉ dùng khi hợp ngữ cảnh.
+- Từ khóa chính có trong h1, sapo, ít nhất một h2 và mục chốt lại. Nếu phải giữ tiêu đề cũ thì không sửa h1 để chèn từ khóa.
+- Trong thân bài, lặp lại tự nhiên, không nhồi nhét. Từ khóa phụ chỉ dùng khi hợp ngữ cảnh, ưu tiên đặt trong h2, h3 hoặc câu hỏi thường gặp.
 
-## ĐOẠN CUỐI
-Tóm lại lựa chọn hoặc việc nên làm, rồi gợi ý nhẹ bước tiếp theo, như liên hệ [TÊN SHOP] để được tư vấn theo nhu cầu. Không hứa hẹn giá, quà tặng, bảo hành hay giao hàng.
+## MỤC CHỐT LẠI
+Đặt ngay trước phần câu hỏi thường gặp, luôn phải có. Nêu lựa chọn hoặc việc nên làm cho từng nhóm người đọc, rồi gợi ý nhẹ bước tiếp theo, như liên hệ [TÊN SHOP] để được tư vấn theo nhu cầu. Không hứa hẹn giá, quà tặng, bảo hành hay giao hàng.
 PROMPT;
 
 $post['main'] = <<<PROMPT
-Kiểm tra bài blog vừa tạo như một tổng biên tập, sửa trực tiếp rồi trả về toàn bộ bài hoàn chỉnh.
+Kiểm tra bài blog vừa tạo như một tổng biên tập, sửa trực tiếp rồi trả về toàn bộ bài hoàn chỉnh. Ngoài nội dung, kiểm tra cả việc bài có dễ đọc lướt hay không.
 
 ## KIỂM TRA VÀ SỬA
-1. Trả lời đúng câu hỏi: người đọc phải có câu trả lời chính ngay trong sapo. Chưa có thì viết lại sapo.
-2. Sự thật: xóa hoặc viết lại mọi giá, kết quả đo kiểm, số liệu thống kê, khảo sát, trích dẫn, thông số của sản phẩm cụ thể không có trong dữ liệu được cung cấp. Không thay bằng số liệu khác.
-3. Chuyên môn: sửa kiến thức sai, nhầm lẫn khái niệm, nói quá hoặc quan hệ nhân quả không có căn cứ. Chủ đề sức khỏe, tài chính, pháp lý: bỏ mọi khẳng định chắc chắn về kết quả.
-4. Nhất quán: lời khuyên và con số phải giống nhau ở sapo, thân bài, bảng và phần hỏi đáp.
-5. Tính hữu ích: lời khuyên chung chung thì sửa thành cụ thể cho từng nhu cầu. Bổ sung ngắn gọn ý quan trọng còn thiếu.
-6. Khách quan: bỏ đoạn viết như quảng cáo hoặc tự giới thiệu sản phẩm không có trong từ khóa, outline, bài cũ.
-7. Diễn đạt: bỏ câu sáo rỗng, ý lặp, câu quá dài và từ khóa bị nhồi nhét.
-8. Dữ liệu thiếu: xóa mọi câu nói với người đọc rằng thông tin chưa có hoặc chưa được cung cấp.
+1. Trả lời đúng câu hỏi: người đọc phải có câu trả lời chính ngay câu đầu của sapo. Chưa có thì viết lại sapo.
+2. Tóm tắt nhanh: phải có ngay sau sapo, 3 đến 5 ý, khớp với kết luận trong thân bài. Thiếu thì thêm, lệch thì sửa cho khớp.
+3. Sự thật: xóa hoặc viết lại mọi giá, kết quả đo kiểm, số liệu thống kê, khảo sát, trích dẫn, thông số của sản phẩm cụ thể không có trong dữ liệu được cung cấp. Không thay bằng số liệu khác.
+4. Chuyên môn: sửa kiến thức sai, nhầm lẫn khái niệm, nói quá hoặc quan hệ nhân quả không có căn cứ. Chủ đề sức khỏe, tài chính, pháp lý: bỏ mọi khẳng định chắc chắn về kết quả.
+5. Nhất quán: lời khuyên và con số phải giống nhau ở sapo, tóm tắt nhanh, thân bài, bảng và phần hỏi đáp.
+6. Tính hữu ích: lời khuyên chung chung thì sửa thành cụ thể cho từng nhu cầu. Bổ sung ngắn gọn ý quan trọng còn thiếu.
+7. Dễ đọc lướt: đoạn dài quá 4 câu thì tách. Hơn 3 đoạn văn liền nhau thì chuyển phần liệt kê thành ul, ol hoặc table. Nội dung so sánh viết bằng chữ thì chuyển thành bảng.
+8. Khách quan: bỏ đoạn viết như quảng cáo hoặc tự giới thiệu sản phẩm không có trong từ khóa, outline, bài cũ.
+9. Diễn đạt: bỏ câu sáo rỗng, ý lặp, câu quá dài và từ khóa bị nhồi nhét.
+10. Mục chốt lại: phải có, nằm ngay trước câu hỏi thường gặp. Thiếu thì thêm dựa trên nội dung bài.
+11. Dữ liệu thiếu: xóa mọi câu nói với người đọc rằng thông tin chưa có hoặc chưa được cung cấp.
 
 {$check_keep}
 PROMPT;
@@ -236,25 +252,26 @@ PROMPT;
 $post['checklist'] = <<<PROMPT
 ## NHÓM 1: ĐỘ CHÍNH XÁC
 1.1. Không có giải thích sai về khái niệm, tính năng, cách dùng hoặc kiến thức chuyên môn.
-1.2. Số liệu và lời khuyên nhất quán trong toàn bài, bảng và meta.
+1.2. Số liệu và lời khuyên nhất quán trong toàn bài, tóm tắt nhanh, bảng và meta.
 1.3. Không có giá, kết quả đo kiểm, số liệu thống kê hoặc khảo sát được khẳng định mà không có căn cứ.
 1.4. Không hứa hẹn khuyến mãi, quà tặng, bảo hành hoặc tồn kho.
 1.5. Không bịa trải nghiệm dùng thử, đánh giá của khách hàng hoặc trích dẫn.
 1.6. Chủ đề sức khỏe, tài chính, pháp lý, an toàn: không khẳng định chắc chắn về kết quả, có lời khuyên tham khảo chuyên gia khi cần.
 
 ## NHÓM 2: GIÁ TRỊ VỚI NGƯỜI ĐỌC
-2.1. Sapo trả lời được câu hỏi chính của từ khóa.
+2.1. Câu đầu của sapo trả lời được câu hỏi chính của từ khóa.
 2.2. Lời khuyên cụ thể theo nhu cầu, có lý do đi kèm.
 2.3. Với bài chọn mua hoặc so sánh: kết luận rõ ai nên chọn gì và điều cần cân nhắc.
 2.4. Với bài hướng dẫn: các bước đúng thứ tự, làm theo được.
 2.5. Không có đoạn lan man, trùng ý hoặc viết như quảng cáo.
 
-## NHÓM 3: CẤU TRÚC
+## NHÓM 3: CẤU TRÚC VÀ TRÌNH BÀY
 3.1. Có đúng một tiêu đề h1.
 3.2. Thân bài chỉ dùng h2 cho mục lớn và h3 cho mục con, không nhảy cấp.
 3.3. Heading cụ thể, đúng với nội dung bên dưới, không có mục rỗng.
-3.4. Đoạn văn ngắn gọn, không quá 5 câu.
-3.5. Nếu có bảng so sánh thì bảng đầy đủ, không có ô trống.
+3.4. Có khối "Tóm tắt nhanh" 3 đến 5 ý ngay sau sapo và mục chốt lại trước phần câu hỏi thường gặp.
+3.5. Đoạn văn không quá 4 câu, không có quá 3 đoạn văn liền nhau mà không có danh sách, bảng hoặc heading.
+3.6. Nội dung so sánh hoặc ghép nhu cầu với lựa chọn được trình bày bằng bảng; bảng đầy đủ, không có ô trống.
 
 ## NHÓM 4: SEO
 4.1. Từ khóa chính có trong sapo và ít nhất một h2; có trong h1, trừ khi bài giữ tiêu đề cũ.

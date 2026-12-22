@@ -31,7 +31,7 @@ $sets = [
             __('Mục tiêu', 'spg') => __('Trả lời câu hỏi của người đọc', 'spg'),
             __('Độ dài', 'spg') => __('1.200 đến 1.800 từ', 'spg'),
             __('Thông số', 'spg') => __('Dùng kiến thức chung, không gán cho sản phẩm cụ thể', 'spg'),
-            __('Bố cục', 'spg') => __('Bảng so sánh và câu hỏi thường gặp', 'spg'),
+            __('Bố cục', 'spg') => __('Tóm tắt nhanh, bảng so sánh, các bước và câu hỏi thường gặp', 'spg'),
         ],
     ],
     'product' => [

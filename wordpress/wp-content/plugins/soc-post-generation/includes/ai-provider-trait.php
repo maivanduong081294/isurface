@@ -19,6 +19,10 @@ trait SOCAiProviderTrait
     /** Token của cấu hình, hoặc chuỗi rỗng nếu cấu hình chỉ dùng key Gemini như trước. */
     public static function providerToken(int $partner_id, string $role): string
     {
+        // Chia việc theo bước: luôn đi qua chuỗi AI để bước sau không nối hội thoại của AI khác.
+        if ($role !== 'image' && get_post_meta($partner_id, 'pg_ai_content', true) === 'split') {
+            return self::$aiTokenPrefix . $partner_id . ':' . $role;
+        }
         foreach (self::providerChain($partner_id, $role) as $provider) {
             if ($provider['type'] === 'agnes' || $provider['paid']) {
                 return self::$aiTokenPrefix . $partner_id . ':' . $role;
@@ -33,6 +37,11 @@ trait SOCAiProviderTrait
     {
         $meta = static fn(string $key): string => trim((string) get_post_meta($partner_id, $key, true));
         $mode = $meta($role === 'image' ? 'pg_ai_image' : 'pg_ai_content') ?: 'auto';
+        // "assist" là việc phụ: phân tích, chấm, meta. "content" là việc viết và sửa bài, hết lượt Gemini thì chờ chứ không giao cho Agnes.
+        $split = $mode === 'split';
+        if ($split) {
+            $mode = $role === 'assist' ? 'agnes' : 'gemini';
+        }
 
         $gemini = ['type' => 'gemini', 'key' => $meta($role === 'image' ? 'pg_api_key_image' : 'pg_api_key_content'), 'paid' => false];
         $gemini_paid = ['type' => 'gemini', 'key' => $meta('pg_api_key_gemini_paid'), 'paid' => true];
@@ -53,7 +62,8 @@ trait SOCAiProviderTrait
         ));
 
         // Chọn Agnes nhưng chưa nhập key Agnes: vẫn chạy bằng Gemini như trước.
-        return $chain ?: [$gemini];
+        // Riêng khi chia việc, Agnes tạm hết lượt thì chờ, không dồn việc soát sang Gemini.
+        return $chain ?: ($split && $role === 'assist' ? [] : [$gemini]);
     }
 
     private function setProviderToken(string $key): bool
@@ -134,7 +144,7 @@ trait SOCAiProviderTrait
             $this->apiKeyID = 0;
         }
 
-        return $result;
+        return $result ?? $this->providerError($method, 'full_quota_limit', 'No AI key available');
     }
 
     /** Các key tạo ảnh có thể chọn khi test. Key trả phí chỉ chạy khi được chọn đích danh. */
@@ -458,6 +468,7 @@ trait SOCAiProviderTrait
         if (is_wp_error($response)) {
             error_log("API Agnes error - model={$model} message=" . $response->get_error_message());
             set_transient($cooldown, 1, MINUTE_IN_SECONDS);
+            $this->recordApiCall($this->agnesKeyId, $model, 0, $response->get_error_message(), $key);
             return ['error' => ['code' => 'agnes_connection', 'message' => $response->get_error_message()]];
         }
 
@@ -466,6 +477,7 @@ trait SOCAiProviderTrait
         if ($status === 200 && is_array($data) && empty($data['error'])) {
             error_log("API Agnes - model={$model} status=200");
             $this->markAgnesKey(200, 0, '');
+            $this->recordApiCall($this->agnesKeyId, $model, 200, '', $key);
             return $data;
         }
 
@@ -480,6 +492,7 @@ trait SOCAiProviderTrait
             set_transient($cooldown, 1, $wait);
         }
         $this->markAgnesKey($status, $wait, $message);
+        $this->recordApiCall($this->agnesKeyId, $model, $status, $message, $key);
 
         return ['error' => ['code' => "agnes_{$status}", 'message' => $message]];
     }

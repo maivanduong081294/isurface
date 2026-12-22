@@ -571,3 +571,9 @@ body.has-floating-contact-2 .back-to-top {
 @media (max-width: 849px) {
 	.silver-fc .silver-fc__pill.silver-fc__item--desktop-only { display: none; }
 }
+
+/* Every channel "Desktop only": nothing on mobile, not even the hide button
+   (style 1) or the round button (style 2). */
+@media (max-width: 849px) {
+	.silver-fc.silver-fc--desktop-only { display: none; }
+}

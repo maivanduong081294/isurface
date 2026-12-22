@@ -146,6 +146,21 @@ trait SOCPostGenerationSitePublishTrait
             : 0;
     }
 
+    /**
+     * Link xem bài đã đăng ngoài website: bài đã xuất bản dùng link thật, bài nháp hoặc chờ duyệt dùng link xem trước
+     * (link thật của bài nháp báo lỗi 404). Rỗng nếu chưa đăng hoặc loại nội dung không có trang xem.
+     */
+    private function get_site_post_view_url(int $post_id): string
+    {
+        $site_post_id = $this->get_site_post_id($post_id);
+        $type = $site_post_id ? get_post_type_object((string) get_post_type($site_post_id)) : null;
+        if (!$type || !is_post_type_viewable($type)) {
+            return '';
+        }
+
+        return (string) (get_post_status($site_post_id) === 'publish' ? get_permalink($site_post_id) : get_preview_post_link($site_post_id));
+    }
+
     /** Tạo hoặc cập nhật bài trên website. Trả về link chỉnh sửa. */
     private function publish_article_to_site(int $post_id): string|WP_Error
     {

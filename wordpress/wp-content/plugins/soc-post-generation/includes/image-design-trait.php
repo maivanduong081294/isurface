@@ -27,7 +27,25 @@ trait SOCPostGenerationImageDesignTrait
             return 'steps';
         }
 
-        return !empty($text['has_caution']) ? 'groups' : '';
+        return !empty($text['has_caution']) || $this->is_caution_title((string) ($text['title'] ?? '')) ? 'groups' : '';
+    }
+
+    /** Tiêu đề nói về lưu ý, cảnh báo hay nhóm cần hỏi bác sĩ: mọi ý bên dưới là ý cần lưu ý. */
+    private function is_caution_title(string $title): bool
+    {
+        return (bool) preg_match('/lưu ý|cảnh báo|thận trọng|không nên|hỏi (?:ý kiến )?(?:bác sĩ|thầy thuốc|chuyên gia)|chống chỉ định|kiêng/iu', $title);
+    }
+
+    /** Tên ngắn của sản phẩm cho ảnh bìa khi AI chưa soạn được: tên sản phẩm, quá dài thì lấy 2 từ đầu. */
+    private function poster_word_from_product(?WC_Product $product): string
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) ($product ? $product->get_name() : ''))));
+        if ($name === '' || mb_strlen($name) <= 16) {
+            return $name;
+        }
+        $words = explode(' ', $name);
+
+        return mb_strlen($words[0] . ' ' . ($words[1] ?? '')) <= 16 ? trim($words[0] . ' ' . ($words[1] ?? '')) : '';
     }
 
     // ─── Ảnh bìa từ ảnh tách nền ───────────────────────────────────────────────
@@ -48,7 +66,11 @@ trait SOCPostGenerationImageDesignTrait
         $ids = $this->get_product_photo_ids($post_id, $product);
         $cutout = $ids ? $this->product_cutout((int) $ids[0], $partner_id) : [];
         $poster = $this->image_art_direction($post_id, $partner_id)['poster'] ?? [];
-        if (!$cutout || empty($poster['word'])) {
+        // AI chưa soạn được chữ cho ảnh bìa (lỗi, hết lượt) thì dùng tên sản phẩm.
+        if (empty($poster['word'])) {
+            $poster = ['word' => $this->poster_word_from_product($product), 'tagline' => $poster['tagline'] ?? ''];
+        }
+        if (!$cutout || $poster['word'] === '') {
             return [];
         }
         $chips = [];
@@ -56,6 +78,16 @@ trait SOCPostGenerationImageDesignTrait
             if (mb_strlen($point['label']) <= 24 && count($chips) < 3) {
                 $chips[] = $point['label'];
             }
+        }
+        $cover = ['word' => $poster['word'], 'tagline' => $poster['tagline'] ?? '', 'chips' => count($chips) >= 2 ? $chips : []];
+        $accent = $variant['accent'] ?? [[149, 170, 151], [64, 87, 67]];
+        // Mẫu HTML ảnh bìa trước, lỗi thì dựng bằng Imagick.
+        if ($this->can_render_html_image($partner_id)) {
+            $result = $this->render_cover_template((string) base64_decode($cutout['data'], true), $cover, $accent, 2624, (int) round(2624 * $rh / $rw), $post_id, $partner_id);
+            if (!is_wp_error($result)) {
+                return $result;
+            }
+            error_log('Không vẽ được ảnh bìa HTML - Post ID: ' . $post_id . ': ' . $result->get_error_message());
         }
         $result = $this->render_product_poster(
             (string) base64_decode($cutout['data'], true),
@@ -85,8 +117,6 @@ trait SOCPostGenerationImageDesignTrait
             $canvas = new Imagick();
             $canvas->newPseudoImage($width, $height, 'radial-gradient:' . $hex($mix($light, 255, 0.9)) . '-' . $hex($mix($mix($light, 255, 0.6), 0, 0.08)));
             $canvas->setImageFormat('png');
-
-            // Quầng màu sau sản phẩm.
             // Làm mờ ở 1/8 kích thước rồi phóng lên: kết quả như nhau mà nhanh hơn nhiều lần.
             $glow = new Imagick();
             $glow->newImage((int) ceil($width / 8), (int) ceil($height / 8), new ImagickPixel('transparent'), 'png');
@@ -97,6 +127,14 @@ trait SOCPostGenerationImageDesignTrait
             $glow->blurImage(0, 5 * $s);
             $glow->resizeImage($width, $height, Imagick::FILTER_TRIANGLE, 1);
             $canvas->compositeImage($glow, Imagick::COMPOSITE_OVER, 0, 0);
+            // Nền chuyển màu mịn hay bị vằn thành vòng: rắc hạt nhiễu rất nhẹ để mắt không thấy vằn.
+            $grain = new Imagick();
+            $grain->newPseudoImage($width, $height, 'xc:gray50');
+            $grain->addNoiseImage(Imagick::NOISE_GAUSSIAN);
+            $grain->transformImageColorspace(Imagick::COLORSPACE_GRAY);
+            $grain->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+            $grain->evaluateImage(Imagick::EVALUATE_MULTIPLY, 0.06, Imagick::CHANNEL_ALPHA);
+            $canvas->compositeImage($grain, Imagick::COMPOSITE_OVER, 0, 0);
 
             // Tên sản phẩm cỡ lớn, vừa 86% bề ngang.
             $word = mb_strtoupper(trim((string) $data['word']), 'UTF-8');
@@ -303,11 +341,13 @@ trait SOCPostGenerationImageDesignTrait
             return ['ops' => $ops, 'height' => $y];
         }
 
-        // groups: ý thường vào nhóm "Phù hợp", ý lưu ý vào nhóm "Cần lưu ý".
-        $icons = $this->image_point_icons($points, !empty($text['warning']));
+        // groups: ý thường vào nhóm "Phù hợp", ý lưu ý vào nhóm "Cần lưu ý". Tiêu đề nói về lưu ý mà chưa ý nào
+        // được đánh dấu thì cả danh sách là ý cần lưu ý.
+        $all_caution = !array_filter(array_column($points, 'caution')) && $this->is_caution_title($text['title']);
+        $icons = $this->image_point_icons($points, !empty($text['warning']) || $all_caution);
         $groups = [];
         foreach ($points as $index => $point) {
-            $caution = !empty($point['caution']);
+            $caution = $all_caution || !empty($point['caution']);
             $groups[$caution ? 'warn' : 'ok'][] = [
                 'label' => $point['label'],
                 'icon' => $icons[$index] ?? ($caution ? "\u{e002}" : "\u{e86c}"),
@@ -315,11 +355,17 @@ trait SOCPostGenerationImageDesignTrait
         }
         $groups = array_filter(['ok' => $groups['ok'] ?? [], 'warn' => $groups['warn'] ?? []]);
         $gap = 24 * $s;
-        $widths = count($groups) === 2 ? [($panel - $gap) * 0.465, ($panel - $gap) * 0.535] : [$panel];
+        // Chỗ trống hẹp thì xếp hai nhóm chồng lên nhau, không đặt cạnh nhau làm chữ ngắt từng từ.
+        $stack = count($groups) === 2 && $panel < 880 * ($s ?: 1);
+        $widths = count($groups) === 2 && !$stack ? [($panel - $gap) * 0.465, ($panel - $gap) * 0.535] : [$panel, $panel];
         $x = 0;
         $card_bottom = $y;
         foreach (array_values(array_keys($groups)) as $n => $key) {
             $w = $widths[$n];
+            if ($stack && $n > 0) {
+                $x = 0;
+                $y = $card_bottom + $gap;
+            }
             $pad = 38 * $s;
             $cy = $y + $pad;
             $inner = [];
@@ -540,6 +586,10 @@ trait SOCPostGenerationImageDesignTrait
     {
         $format = ['image/jpeg' => 'jpeg', 'image/webp' => 'webp'][$mime] ?? 'png';
         $canvas->setImageFormat($format);
+        if ($format === 'png') {
+            // Giữ đủ màu: không để Imagick tự đổi sang bảng 256 màu làm nền bị vằn.
+            $canvas->setOption('png:format', 'png24');
+        }
         if ($format !== 'png') {
             $canvas->setImageCompressionQuality(92);
         }

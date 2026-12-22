@@ -299,6 +299,8 @@ trait SOCGeminiTrait
             $this->setLimitApi($retryAfter, $model, $this->apiKey, 429);
         }
 
+        $this->recordApiCall($this->apiKeyID, $model, $error === '' ? (int) $httpCode : 0, $error !== '' ? $error : (string) $responseBody, (string) $this->apiKey);
+
         return [
             'success' => $rawResponse !== false && $error === '' && $httpCode === 200,
             'response' => $responseBody,
@@ -306,6 +308,113 @@ trait SOCGeminiTrait
             'http_code' => $httpCode,
             'quota' => $quotaInfo // Trả về kèm thông tin Quota bóc tách được
         ];
+    }
+
+    /** @return array{0: string, 1: int} Tên hàm đang cần AI (nhãn ở apiPurposeLabels) và bài liên quan, 0 nếu không rõ. */
+    private function apiCallPurpose(): array
+    {
+        $labels = self::apiPurposeLabels();
+        $purpose = '';
+        $post_id = 0;
+        foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT, 40) as $frame) {
+            $function = (string) ($frame['function'] ?? '');
+            if ($purpose === '' && isset($labels[$function])) {
+                $purpose = $function;
+            }
+            if ($post_id === 0 && !empty($frame['class']) && !empty($frame['args']) && method_exists($frame['class'], $function)) {
+                foreach ((new ReflectionMethod($frame['class'], $function))->getParameters() as $index => $parameter) {
+                    if ($parameter->getName() === 'post_id' && is_numeric($frame['args'][$index] ?? null)) {
+                        $post_id = absint($frame['args'][$index]);
+                    }
+                }
+            }
+            if ($purpose !== '' && $post_id > 0) {
+                break;
+            }
+        }
+
+        return [$purpose, $post_id];
+    }
+
+    /** @return array<string, string> Hàm gọi AI => việc đang làm, để hiện trong Danh sách API. */
+    public static function apiPurposeLabels(): array
+    {
+        return [
+            'extract_product_specs' => __('Lập bảng thông số', 'spg'),
+            'handle_article_keywords' => __('Phân tích từ khoá', 'spg'),
+            'handle_article_example' => __('Phân tích bài mẫu', 'spg'),
+            'handle_article_outline' => __('Lên outline', 'spg'),
+            'handle_article_content' => __('Viết bài', 'spg'),
+            'handle_article_main_fix' => __('Biên tập toàn bài', 'spg'),
+            'handle_article_analytic_source' => __('Tìm ý cần dẫn nguồn', 'spg'),
+            'handle_article_listing_source_allow' => __('Lập danh sách nguồn', 'spg'),
+            'handle_article_find_source' => __('Tìm nguồn', 'spg'),
+            'handle_article_find_source_v2' => __('Tìm nguồn', 'spg'),
+            'handle_article_add_source' => __('Chèn nguồn vào bài', 'spg'),
+            'handle_article_meta' => __('Viết meta', 'spg'),
+            'meta_generate_and_save' => __('Viết meta', 'spg'),
+            'request_length_variants' => __('Chỉnh độ dài tiêu đề, mô tả', 'spg'),
+            'quality_run_checklist' => __('Chấm checklist', 'spg'),
+            'review_article_criteria' => __('Soát từng tiêu chí', 'spg'),
+            'fix_review_findings' => __('Sửa các lỗi đã soát', 'spg'),
+            'handle_article_fix_content' => __('Sửa lỗi theo checklist', 'spg'),
+            'blog_brand_from_text' => __('Đọc nhận diện thương hiệu', 'spg'),
+            'blog_proofread_positions' => __('Soát chữ trên ảnh', 'spg'),
+            'image_art_direction' => __('Lên ý tưởng ảnh', 'spg'),
+            'photo_review' => __('Kiểm tra ảnh', 'spg'),
+            'get_image_overlay_text' => __('Viết chữ trên ảnh', 'spg'),
+            'pg_test_image' => __('Tạo ảnh thử', 'spg'),
+            'auto_analyze_positions' => __('Chọn vị trí chèn ảnh', 'spg'),
+            'manual_select_positions' => __('Chọn vị trí chèn ảnh', 'spg'),
+            'insert_images_into_content' => __('Chèn ảnh vào bài', 'spg'),
+            'generate_handle_insert_content_auto_images' => __('Tạo ảnh cho bài', 'spg'),
+            'manual_analyze_image' => __('Phân tích ảnh', 'spg'),
+            'manual_edit_image' => __('Sửa ảnh', 'spg'),
+            'manual_edit_image_v2' => __('Sửa ảnh', 'spg'),
+            'manual_optimize_image' => __('Viết chú thích ảnh', 'spg'),
+            'pick_image_type' => __('Phân loại ảnh', 'spg'),
+            'pg_generate_handle_content_thumbnail' => __('Tạo ảnh đại diện', 'spg'),
+            'pg_generate_handle_content_prompts_image' => __('Viết prompt tạo ảnh', 'spg'),
+            'handle_content_generate_image_index_worker' => __('Tạo ảnh cho bài', 'spg'),
+            'pg_generate_handle_content_generate_image' => __('Tạo ảnh cho bài', 'spg'),
+            'product_visual_brief' => __('Phân tích ảnh sản phẩm', 'spg'),
+            'product_cutout' => __('Tách nền sản phẩm', 'spg'),
+            'generate_handle_create_audio' => __('Tạo giọng đọc', 'spg'),
+            'pg_generate_handle_audio_cb' => __('Tạo giọng đọc', 'spg'),
+            'pg_generate_video_thumbnail' => __('Tạo ảnh bìa video', 'spg'),
+            'omni_build_video_script' => __('Viết kịch bản video', 'spg'),
+            'omni_render_video_step' => __('Tạo video', 'spg'),
+            'pg_manual_video_generate' => __('Tạo video', 'spg'),
+        ];
+    }
+
+    /** Lưu kết quả lần gọi gần nhất của một key trong Danh sách API. Mã 0 = không kết nối được. */
+    private function recordApiCall($key_id, string $model, int $status, string $message, string $key): void
+    {
+        if ((int) $key_id <= 0) {
+            return;
+        }
+        if ($status === 200) {
+            $message = '';
+        } else {
+            $data = json_decode($message, true);
+            $data = is_array($data) && isset($data[0]) ? $data[0] : $data;
+            if (is_array($data)) {
+                $message = (string) ($data['error']['message'] ?? $data['message'] ?? '');
+            }
+            if ($key !== '') {
+                $message = str_replace($key, '***', $message);
+            }
+        }
+        [$purpose, $post_id] = $this->apiCallPurpose();
+        update_post_meta((int) $key_id, 'pg_api_last_call', wp_slash([
+            'time' => time(),
+            'purpose' => $purpose,
+            'post_id' => $post_id,
+            'model' => $model,
+            'status' => $status,
+            'message' => mb_substr(trim(wp_strip_all_tags($message)), 0, 200),
+        ]));
     }
 
     private function gemini_request_error(array $request): array
@@ -436,6 +545,9 @@ trait SOCGeminiTrait
         $wait_started_at = microtime(true);
 
         while (true) {
+            // Tiến trình khác có thể vừa đổi hoặc xoá hai option này: bỏ bản trong bộ nhớ, nếu không sẽ thấy khoá cũ mãi.
+            wp_cache_delete($lock_key, 'options');
+            wp_cache_delete($slot_key, 'options');
             $now = microtime(true);
             if (add_option($lock_key, (string) $now, '', 'no')) {
                 $next_request = (float) get_option($slot_key, 0);
@@ -737,6 +849,7 @@ trait SOCGeminiTrait
     public function list_model($model = -1)
     {
         $models = [
+            'gemini-helium',
             'gemini-4-hydrogen',
             'gemini-3.8-flash',
             'gemini-3.7-flash',

@@ -510,12 +510,39 @@ function silver_critical_style_tag( $html, $handle, $href, $media ) {
 		1
 	);
 
+	// Rules kept whatever the pages were when the critical CSS was made, so
+	// content added since (a mega menu) does not show before the full file.
+	$css .= silver_critical_always_css( $key );
+
 	$style = '' !== trim( $css ) ? '<style id="' . esc_attr( $handle ) . '-critical-css">' . $css . "</style>\n" : '';
 
 	return $style . $async . '<noscript>' . trim( $html ) . "</noscript>\n";
 }
 // Before the non-blocking (20) and inline (30) filters.
 add_filter( 'style_loader_tag', 'silver_critical_style_tag', 10, 4 );
+
+/**
+ * Rules of a stylesheet printed with its critical CSS even when the generator
+ * did not keep them: the critical CSS is made from the pages as they were
+ * then, and it is not made again when only the content changes (the theme
+ * files keep their md5). Header dropdowns (menu items with a UX Block
+ * dropdown, added after the generation) would otherwise show in the header
+ * until the full stylesheet loads: the header grows, then shrinks (CLS).
+ * Same values as silver.css, which comes after and keeps the open states.
+ *
+ * Filter silver_critical_always_css to add rules.
+ *
+ * @param string $handle Style handle of the critical file.
+ * @return string
+ */
+function silver_critical_always_css( $handle ) {
+	$css = '';
+	if ( 'silver-main' === $handle ) {
+		$css = '.nav-dropdown{opacity:0;visibility:hidden;max-height:0;position:absolute;left:-99999px}';
+	}
+
+	return (string) apply_filters( 'silver_critical_always_css', $css, $handle );
+}
 
 /*
  * Generator (wp-admin) -----------------------------------------------------

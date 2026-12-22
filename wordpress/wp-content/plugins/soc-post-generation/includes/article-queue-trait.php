@@ -202,6 +202,14 @@ trait SOCPostGenerationArticleQueueTrait
             );
         }
 
+        // Xem nhanh bài đã đăng sang loại nội dung đích (CPT) ngoài website, mở tab mới.
+        if ($post->post_type === 'post_generation_item' && $post->post_status !== 'trash') {
+            $view_url = $this->get_site_post_view_url($post->ID);
+            if ($view_url !== '') {
+                $actions['pg_view_site_post'] = sprintf('<a href="%s" target="_blank" rel="noopener">%s</a>', esc_url($view_url), esc_html__('Xem nhanh', 'spg'));
+            }
+        }
+
         return $actions;
     }
 

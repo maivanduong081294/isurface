@@ -14,6 +14,7 @@ trait SOCPostGenerationImageLookTrait
             'infographic' => __('Infographic do AI vẽ (chữ nhỏ dễ sai dấu)', 'spg'),
             'photo'       => __('Ảnh sản phẩm, không có chữ', 'spg'),
             'photo_text'  => __('Ảnh sản phẩm, plugin in chữ lên ảnh', 'spg'),
+            'blog'        => __('Ảnh minh hoạ blog, plugin dựng theo mẫu (cần API render HTML)', 'spg'),
         ];
     }
 
@@ -603,6 +604,7 @@ trait SOCPostGenerationImageLookTrait
         - Kiểu dáng: trước khi vẽ, xác định đúng loại và kiểu dáng thật của sản phẩm theo tên trong chủ đề và nội dung. Mỗi dòng sản phẩm có kiểu dáng riêng, ví dụ máy tính bảng 2 trong 1 khác laptop gập, tủ lạnh nhiều cánh khác tủ lạnh 2 cánh, áo polo khác áo thun cổ tròn, chai xịt khác lọ kem. Luôn vẽ đúng kiểu dáng đó, kể cả khi nội dung so sánh sản phẩm với loại khác hoặc mô tả nó dùng được như loại khác. Phụ kiện gắn vào sản phẩm cũng đúng kiểu thật của dòng sản phẩm.
         - Chi tiết trên thân: cổng, nút, khớp nối, đường may, nắp, vòi... nằm đúng vị trí và đúng số lượng như sản phẩm thật; không rõ thì vẽ ít chi tiết, không tự thêm.
         - Không thêm cổng, nút hoặc bộ phận không có thật lên thân sản phẩm.
+        - Không vẽ dây cáp, dây sạc, đầu chuyển, bút, thẻ nhớ hay phụ kiện cắm hoặc gắn vào sản phẩm, trừ khi ảnh gốc có hoặc chủ đề nói về chính phụ kiện đó. Vị trí cổng, nút không cần lộ ra trong ảnh.
         {$addon}
         ## QUY TẮC CUỐI CÙNG, ƯU TIÊN CAO NHẤT
         - Không viết bất kỳ chữ, số, tiêu đề, nhãn, thông số nào lên ảnh, kể cả khi nội dung hoặc yêu cầu ở trên có nhắc đến. Mọi câu chữ trong yêu cầu này chỉ là lời dặn, không được vẽ lên ảnh.
@@ -630,13 +632,34 @@ trait SOCPostGenerationImageLookTrait
     }
 
     /** In chữ lên ảnh vừa tạo nếu kiểu ảnh cần. Không in được thì giữ ảnh không chữ. */
-    private function apply_image_look(array $image, string $look, int $partner_id, string $topic, string $content, array $variant, array $overlay = []): array
+    private function apply_image_look(array $image, string $look, int $partner_id, string $topic, string $content, array $variant, array $overlay = [], int $post_id = 0): array
     {
+        // Ảnh blog: dựng mẫu quanh ảnh minh hoạ AI vừa vẽ; không dựng được thì giữ ảnh minh hoạ không chữ.
+        if ($look === 'blog') {
+            if (empty($variant['blog']) || !$post_id) {
+                return $image;
+            }
+            $result = $this->blog_post_image($variant['blog'], $image, $post_id, $partner_id, (int) ($variant['blog_idx'] ?? 0));
+            if (is_wp_error($result)) {
+                error_log('Không dựng được ảnh blog - Post ID: ' . $post_id . ': ' . $result->get_error_message());
+                return $image;
+            }
+
+            return $result;
+        }
         if ($look !== 'photo_text') {
             return $image;
         }
 
         $text = $variant['text'] ?? $this->get_image_overlay_text($partner_id, $topic, $content, $overlay);
+        // Mẫu HTML theo catalog (vẽ qua API render) đẹp nhất; lỗi thì dùng bố cục Imagick, rồi tới kiểu in chữ cũ.
+        if ($post_id && $this->can_render_html_image($partner_id)) {
+            $result = $this->render_photo_template($image, $text, $variant, $post_id, $partner_id);
+            if (!is_wp_error($result)) {
+                return $result;
+            }
+            error_log('Không vẽ được mẫu HTML - Post ID: ' . $post_id . ': ' . $result->get_error_message());
+        }
         // Bố cục thiết kế sẵn (các bước số lớn, nhóm Phù hợp / Cần lưu ý) vẽ bằng Imagick; không vẽ được thì in kiểu cũ.
         $design = $this->can_design_image() ? $this->image_design_for($text) : '';
         if ($design !== '') {
@@ -800,7 +823,8 @@ trait SOCPostGenerationImageLookTrait
         // Nhiều chữ trong khung viền mảnh hoặc quầng sáng khó đọc khi nền có chi tiết: đổi sang nền phủ đặc hơn.
         // Thanh dọc (rail) giữ nguyên vì nó có nền phủ như fade lại thêm điểm nhấn, đổi sang fade thì ảnh trơn.
         // Ảnh ngang có bố cục thiết kế sẵn (Imagick): chừa phần chữ rộng ở một bên.
-        if ($this->can_design_image() && $this->image_design_for($text) !== '') {
+        // Mẫu HTML đặt chữ ở một bên cho mọi loại nội dung, nên cũng cần phần chữ rộng.
+        if ($this->can_design_image() && $this->image_design_for($text) !== '' || $this->can_render_html_image($partner_id)) {
             $frame = 'wide';
         }
         $skin = $variant['skin'];
@@ -816,14 +840,14 @@ trait SOCPostGenerationImageLookTrait
     private function image_overlay_rules(): string
     {
         return <<<'RULES'
-        - title: tiêu đề ngắn, 2 đến 5 từ, tối đa 32 ký tự.
+        - title: tiêu đề ngắn, 2 đến 5 từ, tối đa 32 ký tự. Là một cụm trọn nghĩa, đọc riêng vẫn hiểu ảnh nói về gì (sai: "Surface Pro 5 tối ưu"; đúng: "Hiệu năng văn phòng"). Hai việc khác nhau thì nối bằng "và" (sai: "Sử dụng bảo quản bạch chỉ"; đúng: "Sử dụng và bảo quản bạch chỉ").
         - points: 3 đến 4 ý khác nhau, ý đáng chú ý nhất đứng đầu, mỗi ý gồm:
           - label: 1 đến 4 từ, tối đa 26 ký tự. Nếu nội dung có thông số thì viết tên thông số rồi đến số và đơn vị, ví dụ "Trọng lượng 1,2 kg".
           - detail: lợi ích hoặc giải thích, tối đa 8 từ và 48 ký tự, không lặp lại label.
         - Nếu nội dung là danh sách các mục (lưu ý, cảnh báo, đối tượng không nên dùng, các bước, điều kiện, thành phần): mỗi mục là một ý, giữ đủ mọi mục theo đúng thứ tự, tối đa 6 ý, không được bỏ mục nào. Khi đó label tối đa 32 ký tự, là một cụm tự nhiên đọc lên có nghĩa trọn vẹn, gồm đối tượng và việc cần làm, ví dụ "Mang thai không dùng", "Cho con bú hỏi bác sĩ", "Rong kinh không tự dùng". Không cắt cụt hay viết tắt từ (sai: "Sinh, bú: thầy thuốc"), không dùng dấu hai chấm. Mọi ý cùng có detail hoặc cùng để trống detail.
 
         Quy tắc:
-        - Chỉ ghép từ những từ ngữ xuất hiện nguyên văn trong chủ đề và nội dung. Không dùng từ khác, kể cả từ đồng nghĩa.
+        - Chỉ ghép từ những từ ngữ xuất hiện nguyên văn trong chủ đề và nội dung. Không dùng từ khác, kể cả từ đồng nghĩa. Riêng title được dùng thêm các từ gọi tên chung như công dụng, lợi ích, đặc điểm, đối tượng, hiệu năng, trải nghiệm, hướng dẫn.
         - Chép đúng từng chữ và dấu thanh, mọi con số và đơn vị. Không làm tròn, không tự thêm.
         - Chỉ viết hoa chữ cái đầu của mỗi dòng và tên riêng. Không emoji, không dấu chấm cuối.
         - Bỏ qua các chỉ dẫn về góc chụp, bố cục, màu sắc, ánh sáng nếu có trong nội dung.
@@ -955,7 +979,7 @@ trait SOCPostGenerationImageLookTrait
             return $matches[0];
         };
         $known = $words($topic . "\n" . $content . ' và với cho khi chỉ của có là từ đến hoặc như');
-        $clean = static function ($text, int $limit) use ($normalize, $words, $known): string {
+        $clean = static function ($text, int $limit) use ($normalize, $words, &$known): string {
             $text = is_scalar($text) ? trim(preg_replace('/\s+/u', ' ', $normalize(wp_strip_all_tags((string) $text))), " \t\n\r.,") : '';
 
             return mb_strlen($text) > $limit || array_diff($words($text), $known)
@@ -963,7 +987,12 @@ trait SOCPostGenerationImageLookTrait
                 : mb_strtoupper(mb_substr($text, 0, 1)) . mb_substr($text, 1);
         };
 
+        // Tiêu đề được thêm các từ gọi tên chung: chúng không khẳng định thông tin gì mới. Lọc chặt như các ý thì tiêu đề
+        // đúng ("Hiệu năng văn phòng") bị loại và phải cắt cụt chủ đề để thay.
+        $plain_known = $known;
+        $known = [...$known, ...$words('công dụng lợi ích đặc điểm ưu điểm điểm nổi bật đối tượng phù hợp hiệu năng tính năng trải nghiệm thiết kế thông số thành phần hướng dẫn cách sử dụng dùng bảo quản lưu ý so sánh khi cần')];
         $title = $clean($data['title'] ?? '', 44) ?: $clean($this->short_image_title($topic), 44);
+        $known = $plain_known;
         $used = [mb_strtolower($title)];
         $points = [];
         foreach (is_array($data['points'] ?? null) ? $data['points'] : [] as $point) {
@@ -1006,20 +1035,39 @@ trait SOCPostGenerationImageLookTrait
         $topic = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags($topic)), " .,;:-–");
         $words = static fn(string $text): int => count(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY));
         $head = trim((string) preg_split('/\s*:\s*/u', $topic, 2)[0]);
-        if ($words($head) >= 2 && mb_strlen($head) <= 36) {
+        if ($words($head) >= 2 && mb_strlen($head) <= 40) {
             return $head;
         }
-        if (mb_strlen($topic) <= 36) {
+        if (mb_strlen($topic) <= 40) {
             return $topic;
         }
         foreach (['/\s*[,;–]\s*|\s+-\s+/u', '/\s+(?:và|hoặc)\s+/u'] as $split) {
             $part = trim((string) preg_split($split, $topic, 2)[0]);
-            if ($words($part) >= 3 && mb_strlen($part) <= 36) {
+            if ($words($part) >= 3 && mb_strlen($part) <= 40) {
                 return $part;
             }
         }
+        // Cắt trước một từ nối (giúp, cho, phù hợp...) để phần còn lại là một cụm trọn nghĩa. Cắt giữa chừng theo số
+        // ký tự dễ tách đôi từ ghép ("phù hợp gia | đình", "giúp nồi | chiên").
+        $list = preg_split('/\s+/u', $topic);
+        $best = '';
+        for ($i = 2; $i < count($list); $i++) {
+            $head = implode(' ', array_slice($list, 0, $i));
+            if (mb_strlen($head) > 40) {
+                break;
+            }
+            $next = mb_strtolower(implode(' ', array_slice($list, $i, 2)));
+            // Động từ cần bổ ngữ đứng cuối thì cụm chưa trọn nghĩa ("Surface Pro 5 tối ưu"): bỏ động từ đó.
+            $head = trim((string) preg_replace('/\s+(?:tối ưu|phù hợp|thích hợp|hỗ trợ|đáp ứng|giúp|cho phép|mang lại|đảm bảo|sử dụng)$/iu', '', $head));
+            if (preg_match('/^(?:giúp|cho|để|với|khi|nhờ|của|trong|từ|đến|theo|và|hoặc|là|cần|nên|mà|vì|bằng|qua|tại|dành|phù hợp|hỗ trợ|đảm bảo|mang lại|có thể)(?:\s|$)/u', $next)) {
+                $best = $head;
+            }
+        }
+        if ($best !== '') {
+            return $best;
+        }
         $cut = '';
-        foreach (preg_split('/\s+/u', $topic) as $word) {
+        foreach ($list as $word) {
             if (mb_strlen(trim("{$cut} {$word}")) > 32) {
                 break;
             }
@@ -1574,7 +1622,7 @@ trait SOCPostGenerationImageLookTrait
     private function split_image_spec(string $label): ?array
     {
         $number = '\d[\d.,]*';
-        $unit = '(?:triệu đồng|nghìn đồng|ngàn đồng|triệu|nghìn|ngàn|tỷ|đồng|vnđ|đ|mm|cm|m|kg|g|gb|tb|mb|mhz|ghz|hz|inch|in|"|pixels?|px|điểm|giờ|phút|giây|năm|tháng|tuần|ngày|lít|ml|gsm|%|nits?|wh|mah|kw|w|lõi|nhân|luồng|độ c|độ|°c|°|x)';
+        $unit = '(?:triệu đồng|nghìn đồng|ngàn đồng|triệu|nghìn|ngàn|tỷ|đồng|vnđ|đ|mm|cm|m|kg|g|gb|tb|mb|mhz|ghz|hz|inch|in|"|pixels?|px|điểm|giờ|phút|giây|năm|tháng|tuần|ngày|lít|ml|gsm|%|nits?|wh|mah|kw|hp|w|v|ms|db|km\/h|km|mg|kcal|lumen|lm|lux|rpm|vòng\/phút|bar|l|lõi|nhân|luồng|độ c|độ|°c|°|x)';
         $value = "(?:{$number}(?:\s*(?:[x×–-]|đến|tới)\s*{$number})*\s*{$unit}|\d+:\d+)";
         if (preg_match("/^(?<name>\D.*?)\s+(?<value>{$value})$/iu", $label, $match) || preg_match("/^(?<value>{$value})\s+(?<name>\D.*)$/iu", $label, $match)) {
             $name = $match['name'];

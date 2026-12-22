@@ -114,6 +114,8 @@ trait SOCPostGenerationUserTrait
         add_action('init', [$this, 'pg_register_custom_roles'], 0);
         add_filter('register_post_type_args', [$this, 'pg_filter_post_type_args'], 10, 2);
         add_filter('user_has_cap', [$this, 'pg_filter_user_caps'], 10, 4);
+        add_action('wp_loaded', [$this, 'pg_refresh_item_rewrite']);
+        add_filter('posts_results', [$this, 'pg_open_item_view'], 10, 2);
         add_action('pre_get_posts', [$this, 'pg_filter_partner_posts']);
         add_action('pre_get_terms', [$this, 'pg_filter_partner_post_categories']);
         add_action('admin_menu', [$this, 'pg_filter_admin_menu'], 999);
@@ -127,6 +129,61 @@ trait SOCPostGenerationUserTrait
         add_filter('rest_pre_insert_user', [$this, 'pg_filter_rest_user_meta'], 10, 2);
         add_filter('ajax_query_attachments_args', [$this, 'pg_filter_media_library']);
         add_action('add_attachment', [$this, 'pg_assign_uploaded_attachment_partner']);
+    }
+
+    /** Danh sách đường dẫn lưu từ trước khi có loại bài này thì thiếu /content/..., mọi bài thành 404: tạo lại. */
+    public function pg_refresh_item_rewrite(): void
+    {
+        $rules = get_option('rewrite_rules');
+        if (
+            !is_array($rules)
+            || !$rules
+            || preg_grep('/[?&]post_generation_item=/', $rules)
+            || get_transient('pg_item_rewrite_checked')
+        ) {
+            return;
+        }
+
+        set_transient('pg_item_rewrite_checked', 1, HOUR_IN_SECONDS);
+        flush_rewrite_rules(false);
+    }
+
+    /**
+     * Trang xem bài trung gian: người đã đăng nhập xem được cả bài riêng tư và bản nháp, khách thì không.
+     * Quyền chỉ mở trong lúc WordPress kiểm tra bài đang xem, không cho thêm quyền sửa.
+     */
+    public function pg_open_item_view($posts, $query)
+    {
+        $post = is_array($posts) ? ($posts[0] ?? null) : null;
+        if (
+            is_admin()
+            || !$post instanceof WP_Post
+            || $post->post_type !== 'post_generation_item'
+            || !$query->is_main_query()
+            || !$query->is_singular()
+        ) {
+            return $posts;
+        }
+        if (!is_user_logged_in()) {
+            return [];
+        }
+        if (!in_array($post->post_status, ['publish', 'private', 'draft', 'pending', 'future'], true)) {
+            return $posts;
+        }
+
+        // Trả về "read" để pg_filter_user_caps vẫn chặn đối tác xem bài của cấu hình khác.
+        $allow = static fn(array $caps, string $cap, int $user_id, array $args): array =>
+            in_array($cap, ['read_post', 'edit_post'], true) && (int) ($args[0] ?? 0) === $post->ID ? ['read'] : $caps;
+        $close = static function ($found) use ($allow, &$close) {
+            remove_filter('map_meta_cap', $allow, 99);
+            remove_filter('the_posts', $close, 0);
+            return $found;
+        };
+        add_filter('map_meta_cap', $allow, 99, 4);
+        add_filter('the_posts', $close, 0);
+
+        // Bài đã xuất bản không qua bước kiểm tra quyền của WordPress nên tự kiểm tra.
+        return current_user_can('read_post', $post->ID) ? $posts : [];
     }
 
     public function pg_filter_post_type_args(array $args, string $post_type): array

@@ -65,6 +65,24 @@ function silver_floating_contact_body_class( $classes ) {
 }
 
 /**
+ * Whether every channel is "Desktop only": nothing to show on mobile, so the
+ * whole bar / button is hidden there (silver-fc--desktop-only), e.g. when the
+ * site has its own mobile contact bar.
+ *
+ * @param array $items Items.
+ * @return bool
+ */
+function silver_floating_contact_desktop_only( $items ) {
+	foreach ( $items as $item ) {
+		if ( 'desktop' !== $item['device'] ) {
+			return false;
+		}
+	}
+
+	return (bool) $items;
+}
+
+/**
  * Active style.
  *
  * @return string
@@ -338,6 +356,9 @@ function silver_floating_contact_template() {
 		'silver-fc--' . sanitize_html_class( $style ),
 		'silver-fc--' . $position,
 	);
+	if ( silver_floating_contact_desktop_only( $items ) ) {
+		$classes[] = 'silver-fc--desktop-only';
+	}
 
 	$vars = sprintf(
 		'--sfc-bg:%s;--sfc-color:%s;--sfc-toggle:%s;',
@@ -431,6 +452,9 @@ function silver_floating_contact_template_style_2( $items, $position ) {
 	}
 	if ( $open ) {
 		$classes[] = 'is-open';
+	}
+	if ( silver_floating_contact_desktop_only( $items ) ) {
+		$classes[] = 'silver-fc--desktop-only';
 	}
 
 	$vars = sprintf(

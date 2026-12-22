@@ -38,6 +38,8 @@ require_once __DIR__ . '/includes/source-post-trait.php';
 require_once __DIR__ . '/includes/guide-trait.php';
 require_once __DIR__ . '/includes/image-look-trait.php';
 require_once __DIR__ . '/includes/image-design-trait.php';
+require_once __DIR__ . '/includes/image-template-trait.php';
+require_once __DIR__ . '/includes/blog-template-trait.php';
 
 class SOCPostGeneration
 {
@@ -112,6 +114,8 @@ class SOCPostGeneration
     use SOCPostGenerationGuideTrait;
     use SOCPostGenerationImageLookTrait;
     use SOCPostGenerationImageDesignTrait;
+    use SOCPostGenerationImageTemplateTrait;
+    use SOCPostGenerationBlogTemplateTrait;
 
     private static function css_uri(): string
     {

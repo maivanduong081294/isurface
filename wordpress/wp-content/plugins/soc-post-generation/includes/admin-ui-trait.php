@@ -334,6 +334,7 @@ trait SOCPostGenerationAdminUiTrait
                 $new_columns['key'] = __('API Key', 'spg');
                 $new_columns['provider'] = __('Loại', 'spg');
                 $new_columns['limit'] = __('Trạng thái', 'spg');
+                $new_columns['last_call'] = __('Lần gọi gần nhất', 'spg');
             } else {
                 $new_columns[$key] = $label;
             }
@@ -363,6 +364,54 @@ trait SOCPostGenerationAdminUiTrait
                     $text .= ' · ' . sprintf(__('%d lỗi', 'spg'), $errors);
                 }
                 echo esc_html($text);
+                break;
+            case 'last_call':
+                $call = get_post_meta($post_id, 'pg_api_last_call', true);
+                if (!is_array($call) || empty($call['time'])) {
+                    echo esc_html__('Chưa có lượt gọi', 'spg');
+                    break;
+                }
+                $status = (int) ($call['status'] ?? 0);
+                $reasons = [
+                    0 => __('không kết nối được', 'spg'),
+                    400 => __('yêu cầu hoặc key không hợp lệ', 'spg'),
+                    401 => __('key sai', 'spg'),
+                    402 => __('hết credit', 'spg'),
+                    403 => __('key bị từ chối', 'spg'),
+                    404 => __('không có model này', 'spg'),
+                    429 => __('hết lượt hoặc gọi quá nhanh', 'spg'),
+                    500 => __('máy chủ AI lỗi', 'spg'),
+                    503 => __('máy chủ AI quá tải', 'spg'),
+                ];
+                if ($status === 200) {
+                    $label = __('Thành công', 'spg');
+                } else {
+                    $label = $status ? sprintf(__('Lỗi %d', 'spg'), $status) : __('Lỗi', 'spg');
+                    $label .= isset($reasons[$status]) ? ': ' . $reasons[$status] : '';
+                }
+                printf(
+                    '<span style="color:%s;font-weight:600">%s</span><br><small>%s · %s</small>',
+                    $status === 200 ? '#007017' : '#b32d2e',
+                    esc_html($label),
+                    esc_html(wp_date('H:i:s d/m/Y', (int) $call['time'])),
+                    esc_html((string) ($call['model'] ?? ''))
+                );
+                $purpose = SOCGemini::apiPurposeLabels()[$call['purpose'] ?? ''] ?? '';
+                $related = (int) ($call['post_id'] ?? 0);
+                $related_title = $related ? get_post_field('post_title', $related, 'raw') : '';
+                if ($purpose !== '' || $related_title) {
+                    $link = $related_title ? get_edit_post_link($related) : '';
+                    echo '<br><small>' . esc_html($purpose);
+                    if ($related_title) {
+                        echo esc_html($purpose !== '' ? ': ' : '');
+                        $short = esc_html(mb_strimwidth((string) $related_title, 0, 60, '…'));
+                        echo $link ? '<a href="' . esc_url($link) . '">' . $short . '</a>' : $short;
+                    }
+                    echo '</small>';
+                }
+                if (!empty($call['message'])) {
+                    echo '<br><small>' . esc_html(mb_strimwidth((string) $call['message'], 0, 120, '…')) . '</small>';
+                }
                 break;
         }
     }
@@ -401,6 +450,14 @@ trait SOCPostGenerationAdminUiTrait
                     esc_url(admin_url("post.php?post={$site_post_id}&action=edit")),
                     esc_html__('Mở bài đã đăng', 'spg')
                 );
+                $view_url = $this->get_site_post_view_url((int) $post_id);
+                if ($view_url !== '') {
+                    printf(
+                        ' | <a href="%s" target="_blank" rel="noopener">%s</a>',
+                        esc_url($view_url),
+                        get_post_status($site_post_id) === 'publish' ? esc_html__('Xem nhanh', 'spg') : esc_html__('Xem nhanh (bản nháp)', 'spg')
+                    );
+                }
             }
         } elseif ($column === 'status') {
             echo $this->check_process_status_html($post_id);
@@ -1026,6 +1083,26 @@ trait SOCPostGenerationAdminUiTrait
                 }
             }
         }
+    }
+
+    /** Danh sách API: lọc theo loại AI (key cũ chưa ghi loại là key Gemini), ẩn bản ghi nội bộ nhớ hạn mức. */
+    public function gemini_api_filter($query)
+    {
+        $meta_query = $query->get('meta_query');
+        $meta_query = is_array($meta_query) ? $meta_query : [];
+        $meta_query[] = ['key' => '_spg_gemini_quota_key_hash', 'compare' => 'NOT EXISTS'];
+
+        $provider = sanitize_key($_GET['pg_api_provider'] ?? '');
+        if ($provider === 'agnes') {
+            $meta_query[] = ['key' => 'pg_api_provider', 'value' => 'agnes'];
+        } elseif ($provider === 'gemini') {
+            $meta_query[] = [
+                'relation' => 'OR',
+                ['key' => 'pg_api_provider', 'value' => 'gemini'],
+                ['key' => 'pg_api_provider', 'compare' => 'NOT EXISTS'],
+            ];
+        }
+        $query->set('meta_query', $meta_query);
     }
 
     public function handle_article(int $partner_id): void

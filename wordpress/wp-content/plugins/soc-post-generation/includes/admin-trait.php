@@ -223,9 +223,10 @@ trait SOCPostGenerationAdminTrait
         $pg_api_key = get_post_meta($partner_id, 'pg_api_key_image', true);
         return $pg_api_key;
     }
-    private function getApiKeyContent($partner_id)
+    /** $role: "content" cho bước viết và sửa bài, "assist" cho việc phụ (chỉ khác nhau khi cấu hình chọn chia việc cho hai AI). */
+    private function getApiKeyContent($partner_id, string $role = 'assist')
     {
-        return SOCGemini::providerToken((int) $partner_id, 'content') ?: get_post_meta($partner_id, 'pg_api_key_content', true);
+        return SOCGemini::providerToken((int) $partner_id, $role) ?: get_post_meta($partner_id, 'pg_api_key_content', true);
     }
 
     private function getImageProviderKey($partner_id)

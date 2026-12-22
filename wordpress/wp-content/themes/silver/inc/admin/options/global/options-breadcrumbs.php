@@ -55,6 +55,23 @@ if ( function_exists( 'silver_content_types_config' ) ) {
 	unset( $silver_breadcrumbs_cpt_choices, $silver_cpt_key, $silver_cpt );
 }
 
+// Posts and pages whose trail ends at the parent (silver_breadcrumb_hide_last()):
+// the post title is dropped, the category before it stays a link. CPTs of
+// Công cụ > Loại nội dung: their Trang chi tiết section. Products keep their
+// own rule (no product name above the product title).
+Silver_Option::add_field( 'option', array(
+	'type'        => 'multicheck',
+	'settings'    => 'breadcrumb_hide_last',
+	'label'       => __( 'Ẩn mục cuối ở trang chi tiết', 'silver' ),
+	'description' => __( 'Bỏ tên bài (mục cuối) khỏi breadcrumb, mục trước đó vẫn là link. Dữ liệu cấu trúc (schema) vẫn giữ đủ. CPT: Công cụ → Loại nội dung → Trang chi tiết. Sản phẩm: theo vị trí breadcrumb.', 'silver' ),
+	'section'     => 'breadcrumbs',
+	'default'     => array(),
+	'choices'     => array(
+		'post' => __( 'Bài viết', 'silver' ),
+		'page' => __( 'Trang', 'silver' ),
+	),
+) );
+
 // Moved from Shop > Product Catalog: same setting, saved values are kept.
 Silver_Option::add_field( 'option', array(
 	'type'            => 'checkbox',

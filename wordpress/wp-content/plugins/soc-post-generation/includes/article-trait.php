@@ -128,7 +128,44 @@ trait SOCPostGenerationArticleTrait
             $after = $match[1] . "\n" . ltrim($after);
         }
 
+        // Danh sách tóm tắt nằm trước h2 đầu tiên bị mất: lấy lại nguyên phần mở đầu của bản trước.
+        $intro = static fn(string $html): string => (string) (preg_split('~(?=<h2\b)~i', $html, 2)[0] ?? '');
+        $before_intro = $intro($before);
+        if (preg_match('~<h2\b~i', $after) && $before_intro !== $before && preg_match('~<[uo]l\b~i', $before_intro) && !preg_match('~<[uo]l\b~i', $intro($after))) {
+            $after = rtrim($before_intro) . "\n" . substr($after, strlen($intro($after)));
+        }
+
         return $after;
+    }
+
+    /** Bản viết lại bị cắt bớt: có dòng "..." thay cho nội dung, lệch thẻ HTML hoặc mất từ hai h2 trở lên. */
+    private function is_truncated_rewrite(string $before, string $after): bool
+    {
+        if (preg_match('~(?:^|>)\s*(?:\.{3}|…)\s*(?:<|$)~mu', $after) && !preg_match('~(?:^|>)\s*(?:\.{3}|…)\s*(?:<|$)~mu', $before)) {
+            return true;
+        }
+        if ($this->html_tag_balance($after) && !$this->html_tag_balance($before)) {
+            return true;
+        }
+
+        return preg_match_all('~<h2\b~i', $before) - preg_match_all('~<h2\b~i', $after) >= 2;
+    }
+
+    /** @return array<string, int> Các thẻ có số lần mở và đóng không bằng nhau. */
+    private function html_tag_balance(string $html): array
+    {
+        preg_match_all('~<(/?)([a-z][a-z0-9]*)\b[^>]*?(/?)>~i', $html, $matches, PREG_SET_ORDER);
+        $balance = [];
+        foreach ($matches as [, $close, $name, $self]) {
+            $name = strtolower($name);
+            if ($self === '' && !in_array($name, ['br', 'hr', 'img'], true)) {
+                $balance[$name] = ($balance[$name] ?? 0) + ($close === '' ? 1 : -1);
+            }
+        }
+        $balance = array_filter($balance);
+        ksort($balance);
+
+        return $balance;
     }
 
     private function call_gemini(int $partner_id, array $prompts): ?string
@@ -139,7 +176,7 @@ trait SOCPostGenerationArticleTrait
         return $this->is_valid_response($result) ? $result : null;
     }
 
-    private function call_gemini_v3(int $partner_id, array $prompts, bool $call_system = true, SOCGemini $gemini = null, string $interaction_id = '', bool $activeSearch = false, int $post_id = 0): ?array
+    private function call_gemini_v3(int $partner_id, array $prompts, bool $call_system = true, SOCGemini $gemini = null, string $interaction_id = '', bool $activeSearch = false, int $post_id = 0, string $role = 'content'): ?array
     {
         $config = $post_id > 0
             ? $this->get_article_prompt_config_for_post($post_id)
@@ -148,7 +185,7 @@ trait SOCPostGenerationArticleTrait
         if (!$gemini) {
             $gemini = new SOCGemini();
         }
-        $apiKey = $this->getApiKeyContent($partner_id);
+        $apiKey = $this->getApiKeyContent($partner_id, $role);
         if ($apiKey) {
             $gemini->setDefaultAPIKey($apiKey);
         }
@@ -191,7 +228,7 @@ trait SOCPostGenerationArticleTrait
                 $prompts = $this->build_keyword_prompts($keywords);
                 $prompts[] = $prompt_keyword;
                 $gemini = new SOCGemini();
-                $result = $this->call_gemini_v3($partner_id, $prompts, true, $gemini, '', false, $post_id);
+                $result = $this->call_gemini_v3($partner_id, $prompts, true, $gemini, '', false, $post_id, 'assist');
                 if (empty($result) || isset($result['error'])) {
                     if ($result['error']['code'] == 'not_found') {
                         update_post_meta($post_id, 'pg_crawl_key', '');
@@ -271,7 +308,7 @@ trait SOCPostGenerationArticleTrait
             $interaction_ids = get_post_meta($post_id, 'pg_crawl_interaction_ids', true);
             $interaction_id = isset($interaction_ids['keywords']) ? $interaction_ids['keywords'] : '';
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
 
             $gemini = new SOCGemini();
@@ -314,7 +351,7 @@ trait SOCPostGenerationArticleTrait
 
 
             $prompts[] = "Phân tích nội dung bài mẫu để chuẩn bị lên outline viết bài cho từ khoá";
-            $result = $this->call_gemini_v3($partner_id, $prompts, $call_system, $gemini, $interaction_id, false, $post_id);
+            $result = $this->call_gemini_v3($partner_id, $prompts, $call_system, $gemini, $interaction_id, false, $post_id, 'assist');
             if (empty($result) || isset($result['error'])) {
                 if ($result['error']['code'] == 'not_found') {
                     update_post_meta($post_id, 'pg_crawl_key', '');
@@ -363,7 +400,7 @@ trait SOCPostGenerationArticleTrait
                 if (!$interaction_id) {
                     $interaction_id = isset($interaction_ids['keywords']) ? $interaction_ids['keywords'] : '';
                 }
-                $partnerApiKey = $this->getApiKeyContent($partner_id);
+                $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
                 $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
 
                 $is_search_tool = false;
@@ -662,7 +699,7 @@ trait SOCPostGenerationArticleTrait
             $interaction_ids = get_post_meta($post_id, 'pg_crawl_interaction_ids', true);
             $interaction_id = isset($interaction_ids['outline']) ? $interaction_ids['outline'] : '';
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
 
             $is_search_tool = false;
@@ -803,7 +840,7 @@ trait SOCPostGenerationArticleTrait
             $interaction_ids = get_post_meta($post_id, 'pg_crawl_interaction_ids', true);
             $interaction_id = isset($interaction_ids['article']) ? $interaction_ids['article'] : '';
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
             // $is_search_tool = substr($api_key, 0, 2) !== 'AQ';
             $is_search_tool = false;
@@ -877,7 +914,12 @@ trait SOCPostGenerationArticleTrait
                 $content = preg_replace('/<h1\b[^>]*>.*?<\/h1>/is', '', $content, 1);
                 // $title = trim(strip_tags($m[1]));
             }
-            $content = $this->keep_article_opening((string) get_post_field('post_content', $post_id, 'raw'), $content);
+            $current = (string) get_post_field('post_content', $post_id, 'raw');
+            if ($this->is_truncated_rewrite($current, $content)) {
+                error_log("Biên tập toàn bài - {$post_id} - bản trả về bị cắt bớt, giữ bản trước.");
+                $content = $current;
+            }
+            $content = $this->keep_article_opening($current, $content);
 
             // 🐛 Fix: thay foreach bằng preg_replace
             $content = preg_replace('/\*\*(.*?)\*\*/s', '$1', $content);
@@ -953,7 +995,7 @@ trait SOCPostGenerationArticleTrait
 
             $prompts = [];
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
             $gemini = new SOCGemini();
 
@@ -1124,7 +1166,7 @@ SYSTEM;
 
             $prompts = [];
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
             $gemini = new SOCGemini();
 
@@ -1309,7 +1351,7 @@ SYSTEM;
             }
 
             // [ĐỔI] đã xóa dòng comment chứa API key. Hãy thu hồi key đó trên Google AI Studio.
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
 
             $gemini = new SOCGemini();
@@ -1481,7 +1523,7 @@ SYSTEM;
             $source_allows_text = implode("\n-", $source_allows);
             $prompts = [];
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
 
             $is_search_tool = false;
@@ -1614,7 +1656,7 @@ OUTPUT;
 
             $prompts = [];
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
             $gemini = new SOCGemini();
 
@@ -1764,6 +1806,343 @@ SYSTEM;
         return $strip_tags ? strip_tags($lydo, ['b', 'strong']) : $lydo;
     }
 
+    /**
+     * Mỗi tiêu chí có ghi "Cách chấm:" được soát riêng bằng lời, rồi mới sửa theo đúng những lỗi tìm được.
+     * Gộp soát với sửa, hoặc gộp nhiều tiêu chí, thì AI bỏ sót. Tiêu chí nào gọi lỗi thì bỏ qua.
+     * Cấu hình chia việc cho hai AI: Agnes tìm lỗi, Gemini sửa gộp, xem fix_review_findings().
+     * Ghi "Cách chấm từng mục:" thì soát riêng từng mục h2: đọc cả bài một lượt AI hay lướt qua lỗi chữ.
+     *
+     * @param string[] $criteria
+     * @param array{meta_title: string, meta_description: string} $meta
+     * @return array{0: string, 1: array<string, string>} Bài sau khi sửa và các meta cần đổi.
+     */
+    private function review_article_criteria(int $post_id, string $content, array $criteria, string $api_key, array $meta): array
+    {
+        $changed_meta = [];
+        $content = $this->normalize_article_layout($this->normalize_faq_headings($content));
+        // Cấu hình chỉ dùng Gemini thì soát cả bài một lượt: đọc kỹ hơn Agnes, mà key free chỉ có 20 lượt mỗi ngày cho một model.
+        $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
+        $ai_mode = get_post_meta($partner_id, 'pg_ai_content', true);
+        $gemini_only = $ai_mode === 'gemini';
+        // Chia việc: Agnes tìm hết lỗi trước, Gemini kiểm tra lại và sửa gộp một lượt. Lưu phần đã soát để lượt chờ sau không soát lại.
+        $split = $ai_mode === 'split';
+        $find_key = $split ? $this->getApiKeyContent($partner_id, 'assist') : $api_key;
+        $hash = md5($content . implode('', $criteria));
+        $saved = $split ? get_post_meta($post_id, 'pg_review_found', true) : [];
+        $saved = is_array($saved) && ($saved['hash'] ?? '') === $hash ? $saved : ['hash' => $hash, 'found' => []];
+        $unanswered = 0;
+        $tasks = [];
+        foreach ($criteria as $criterion) {
+            $by_section = !$gemini_only && str_contains($criterion, 'Cách chấm từng mục:');
+            foreach ($by_section ? array_keys($this->article_sections($content)) : [null] as $index) {
+                $tasks[] = [$criterion, $index];
+            }
+        }
+        foreach ($tasks as [$criterion, $index]) {
+            // Sửa trong một mục không làm đổi số mục, nên vị trí vẫn đúng ở các lượt sau.
+            $sections = $index === null ? [$content] : $this->article_sections($content);
+            $position = (int) $index;
+            if (!isset($sections[$position])) {
+                continue;
+            }
+            $part = $sections[$position];
+            $task = md5($criterion) . ':' . $position;
+            if (isset($saved['found'][$task])) {
+                continue;
+            }
+            $this->set_progress($post_id, 1); // Làm mới mốc thời gian để lượt cron khác không tưởng bước này đã treo.
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(660);
+            }
+            $current_meta = array_merge($meta, $changed_meta);
+            $meta_text = "[META_TITLE]: {$current_meta['meta_title']}\n[META_DESCRIPTION]: {$current_meta['meta_description']}";
+            $find = "Soát bài trên theo đúng một tiêu chí dưới đây, làm theo phần \"Cách chấm\". Chỉ ghi các chỗ không đạt, mỗi chỗ một dòng: trích nguyên văn đoạn lỗi => sửa thành gì. "
+                . "Không ghi chỗ đã đạt. Không có lỗi thì chỉ trả lời: Đạt.\n{$criterion}";
+            $questions = $index === null ? [$find] : [
+                "Đọc từng câu của đoạn trên theo tiêu chí dưới đây. Tìm: từ không có nghĩa hoặc sai chính tả, từ bị lặp hay thiếu, cụm từ người Việt không nói, tiêu đề đọc không ra nghĩa. "
+                    . "Đọc cả tiêu đề, từng ô bảng và từng gạch đầu dòng. Mỗi lỗi một dòng: trích nguyên văn cụm lỗi => cụm sửa. Không góp ý văn phong, không báo câu đã đúng. Không có lỗi thì chỉ trả lời: Đạt.\n{$criterion}",
+                "Đọc đoạn trên và chỉ tìm chỗ tự mâu thuẫn hoặc vô lý: tự tính lại từng phép tính và hệ số rồi so với ví dụ và bảng, so các con số nói về cùng một việc, xem câu trả lời Có/Không có khớp phần giải thích không, xem lời khuyên trong bảng có làm được không. "
+                    . "Mỗi lỗi một dòng: trích nguyên văn => cụm sửa. Chỉ báo khi sai rõ ràng. Không có lỗi thì chỉ trả lời: Đạt.",
+            ];
+            $fix = $this->review_fix_prompt($criterion);
+            try {
+                $ask = function (array $prompts, string $key): string {
+                    foreach ([0, 20] as $delay) {
+                        sleep($delay);
+                        $gemini = new SOCGemini();
+                        $gemini->setDefaultAPIKey($key);
+                        $result = $gemini->generate_content_AI_v3($prompts, 'Bạn là biên tập viên tiếng Việt khó tính, chỉ kết luận dựa trên bằng chứng có trong bài.', '');
+                        if (is_array($result) && $this->is_valid_response_v3($result) && trim((string) ($result['text'] ?? '')) !== '') {
+                            return trim((string) $result['text']);
+                        }
+                    }
+
+                    return '';
+                };
+                $context = $index === null ? [$meta_text, "[CONTENT] => {$part}"] : ["[CONTENT] => {$part}"];
+                $answers = array_map(static fn(string $question): string => $ask(array_merge($context, [$question]), $find_key), $questions);
+                $found = trim(implode("\n", array_filter($answers, static fn(string $answer): bool => !preg_match('/^\W*(?:Không có lỗi\W*)?(?:Đạt)?\W*$/u', $answer))));
+                if (!array_filter($answers)) {
+                    error_log("Soát theo tiêu chí - {$post_id} - AI không trả lời: " . mb_substr($criterion, 0, 60));
+                    if (++$unanswered >= 2) {
+                        error_log("Soát theo tiêu chí - {$post_id} - AI hết lượt hoặc đang lỗi, bỏ qua các lượt soát còn lại.");
+                        break;
+                    }
+                    continue;
+                }
+                $unanswered = 0;
+                if ($split) {
+                    // Một câu hỏi chưa được trả lời thì chưa coi là đã soát xong phần này.
+                    if (count(array_filter($answers)) === count($questions)) {
+                        $saved['found'][$task] = $found;
+                        update_post_meta($post_id, 'pg_review_found', wp_slash($saved));
+                    }
+                    continue;
+                }
+                if ($found === '') {
+                    continue;
+                }
+                $this->set_progress($post_id, 1);
+                $data = $this->handle_gemini_json($ask(array_merge($context, ['[LỖI TÌM ĐƯỢC] => ' . mb_substr($found, 0, 5000), $fix]), $api_key));
+                if (!is_array($data)) {
+                    error_log("Soát theo tiêu chí - {$post_id} - không đọc được kết quả: " . mb_substr($criterion, 0, 60));
+                    continue;
+                }
+                if (is_array($data['edits'] ?? null) && $data['edits']) {
+                    $edited = $this->apply_content_edits($post_id, $part, $data['edits'], true);
+                    if ($index === null || count($this->article_sections($edited)) === count($this->article_sections($part))) {
+                        $sections[$position] = $edited;
+                        $content = implode('', $sections);
+                    }
+                }
+                foreach ($index === null ? ['meta_title', 'meta_description'] : [] as $key) {
+                    if (is_string($data[$key] ?? null) && trim($data[$key]) !== '' && trim($data[$key]) !== trim($current_meta[$key])) {
+                        $changed_meta[$key] = trim($data[$key]);
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log("review_article_criteria [{$post_id}]: " . $e->getMessage());
+            }
+        }
+
+        return $split ? $this->fix_review_findings($post_id, $content, $criteria, $tasks, $saved['found'], $api_key, $meta) : [$content, $changed_meta];
+    }
+
+    private function review_fix_prompt(string $criteria): string
+    {
+        return <<<PROMPT
+        Sửa bài trong [CONTENT] theo [LỖI TÌM ĐƯỢC]. Chỉ sửa những lỗi có trong danh sách đó và thật sự không đạt tiêu chí, sửa ở mọi nơi lỗi xuất hiện.
+
+        [TIÊU CHÍ]
+        {$criteria}
+
+        Chỉ trả về một đối tượng JSON hợp lệ, không bọc markdown:
+        {
+        "edits": [ { "before": "<đoạn HTML gốc>", "after": "<đoạn HTML sau khi sửa>" } ],
+        "meta_title": null,
+        "meta_description": null
+        }
+
+        Quy tắc:
+        - "before" chép y nguyên từ [CONTENT], gồm trọn một thẻ như <p>...</p>, <li>...</li>, <td>...</td>, <h2>...</h2>, và chỉ xuất hiện một lần. Các "before" không chồng lên nhau.
+        - "after" chỉ khác "before" ở phần lỗi, giữ nguyên độ dài và giọng văn, viết bằng tiếng Việt, không thêm thông tin mới. Xoá thì để chuỗi rỗng.
+        - Không thêm, xoá hoặc chuyển chỗ khối "Tóm tắt nhanh" và tiêu đề phần câu hỏi thường gặp.
+        - Chỉ điền meta_title hoặc meta_description khi chính nó mắc lỗi này hoặc không còn khớp với bài sau khi sửa.
+        PROMPT;
+    }
+
+    /**
+     * Gemini kiểm tra lại các lỗi Agnes tìm được rồi sửa một lượt. Chưa soát xong hoặc Gemini hết lượt thì ném lỗi để bước này chờ chạy lại.
+     *
+     * @param array<int, array{0: string, 1: int|null}> $tasks
+     * @param array<string, string> $found
+     * @return array{0: string, 1: array<string, string>}
+     */
+    private function fix_review_findings(int $post_id, string $content, array $criteria, array $tasks, array $found, string $api_key, array $meta): array
+    {
+        if (count($found) < count($tasks)) {
+            throw new RuntimeException(sprintf('Agnes mới soát được %d/%d phần, chờ lượt sau soát tiếp.', count($found), count($tasks)));
+        }
+
+        $lines = [];
+        foreach ($criteria as $criterion) {
+            $of_criterion = array_filter($found, static fn(string $text, string $task): bool => $text !== '' && str_starts_with($task, md5($criterion)), ARRAY_FILTER_USE_BOTH);
+            if ($of_criterion) {
+                $lines[] = "## {$criterion}\n" . implode("\n", $of_criterion);
+            }
+        }
+        if (!$lines) {
+            delete_post_meta($post_id, 'pg_review_found');
+            return [$content, []];
+        }
+
+        $gemini = new SOCGemini();
+        $gemini->setDefaultAPIKey($api_key);
+        $result = $gemini->generate_content_AI_v3([
+            "[META_TITLE]: {$meta['meta_title']}\n[META_DESCRIPTION]: {$meta['meta_description']}",
+            "[CONTENT] => {$content}",
+            '[LỖI TÌM ĐƯỢC] => ' . mb_substr(implode("\n\n", $lines), 0, 20000),
+            $this->review_fix_prompt('Các tiêu chí ghi sau dấu ## trong [LỖI TÌM ĐƯỢC].')
+                . "\n- [LỖI TÌM ĐƯỢC] do một AI khác lập và có thể báo nhầm: đọc lại từng chỗ trong bài. Báo nhầm thì bỏ qua, riêng từ địa phương hoặc từ không có trong tiếng Việt phổ thông luôn là lỗi thật; lỗi thật mà cách sửa đề xuất chưa tự nhiên thì tự viết cách sửa đúng."
+                . "\n- Nhiều lỗi trong cùng một thẻ thì gộp vào một phần tử của \"edits\".",
+        ], 'Bạn là biên tập viên tiếng Việt khó tính, chỉ kết luận dựa trên bằng chứng có trong bài.', '');
+        if (!is_array($result) || !$this->is_valid_response_v3($result) || trim((string) ($result['text'] ?? '')) === '') {
+            throw new RuntimeException('Gemini chưa sửa được các lỗi đã soát, chờ lượt sau.');
+        }
+
+        $data = $this->handle_gemini_json($result['text']);
+        if (!is_array($data) || !is_array($data['edits'] ?? null)) {
+            if (!$this->ai_output_rejected($post_id, 'review_fix', __('AI không sửa được các lỗi đã soát, hãy tự kiểm tra lại.', 'spg'))) {
+                throw new RuntimeException('Gemini trả kết quả sửa không đọc được, chờ lượt sau.');
+            }
+            $data = [];
+        }
+
+        $changed_meta = [];
+        foreach (['meta_title', 'meta_description'] as $key) {
+            if (is_string($data[$key] ?? null) && trim($data[$key]) !== '' && trim($data[$key]) !== trim((string) $meta[$key])) {
+                $changed_meta[$key] = trim($data[$key]);
+            }
+        }
+        delete_post_meta($post_id, 'pg_review_found');
+
+        return [$this->apply_content_edits($post_id, $content, $data['edits'] ?? [], true), $changed_meta];
+    }
+
+    /** @return string[] Phần mở đầu rồi từng mục h2; ghép lại đúng bằng bài gốc. */
+    private function article_sections(string $content): array
+    {
+        return preg_split('~(?=<h2\b)~i', $content) ?: [$content];
+    }
+
+    /** Chỉnh độ dài rồi lưu; bản mới lệch giới hạn độ dài nhiều hơn bản đang có thì giữ bản đang có. */
+    private function save_fixed_meta(int $post_id, array $values): void
+    {
+        $limits = $this->get_length_limits($post_id);
+        foreach ($this->fix_text_lengths($post_id, $values) as $key => $value) {
+            $meta_key = $key === 'meta_title' ? 'rank_math_title' : 'rank_math_description';
+            $old = (string) get_post_meta($post_id, $meta_key, true);
+            if ($old !== '' && isset($limits[$key]) && abs($this->length_gap($value, $limits[$key])) > abs($this->length_gap($old, $limits[$key]))) {
+                continue;
+            }
+            update_post_meta($post_id, $meta_key, $value);
+        }
+    }
+
+    /** Chỗ sửa thêm hoặc xoá khối tóm tắt, xoá tiêu đề phần hỏi đáp, hoặc lồng danh sách, bảng vào trong thẻ p. */
+    private function edit_breaks_layout(string $before, string $after): bool
+    {
+        $has = static fn(string $pattern, string $html): bool => preg_match($pattern, $html) === 1;
+        $summary = static fn(string $html): string => preg_match('~<[^>]+>\s*Tóm tắt nhanh\s*:?~iu', $html, $m) || preg_match('~Tóm tắt nhanh~iu', $html, $m) ? mb_strtolower($m[0]) : '';
+        $faq = '~<h[23]\b[^>]*>[^<]*(?:câu hỏi thường gặp|giải đáp)~iu';
+        $nested = '~<p\b[^>]*>(?:(?!</p>).)*<(?:ul|ol|table|h[1-6]|p)\b~is';
+
+        return $summary($before) !== $summary($after)
+            || ($has($faq, $before) && !$has($faq, $after))
+            || (!$has($nested, $before) && $has($nested, $after));
+    }
+
+    /** Nhãn "Tóm tắt nhanh:" là một dòng riêng trên danh sách; trước phần hỏi đáp có đúng một h2 chốt bài. */
+    private function normalize_article_layout(string $content): string
+    {
+        $content = (string) preg_replace('~(<ul\b[^>]*>)\s*<li>\s*(?:<strong>)?\s*Tóm tắt nhanh\s*:?\s*(?:</strong>)?\s*:?\s*</li>~iu', "<p><strong>Tóm tắt nhanh:</strong></p>\n$1", $content, 1);
+
+        // Danh sách ngay sau đoạn mở đầu mà không có nhãn: thêm nhãn.
+        $intro = $this->article_sections($content)[0];
+        if ($intro !== $content && mb_stripos($intro, 'Tóm tắt') === false) {
+            $content = (string) preg_replace('~</p>\s*(<ul\b)~i', "</p>\n<p><strong>Tóm tắt nhanh:</strong></p>\n$1", $intro, 1) . substr($content, strlen($intro));
+        }
+
+        $parts = preg_split('~(?=<h2\b[^>]*>[^<]*(?:câu hỏi thường gặp|giải đáp))~iu', $content, 2) ?: [$content];
+        $closing = '(?:kết luận|tóm lại|chốt lại|lời kết|tổng kết|lời khuyên cuối|lời khuyên chốt)';
+        $seen = preg_match("~<h2\\b[^>]*>\\s*{$closing}~iu", $parts[0]) === 1;
+        if (!$seen) {
+            $parts[0] = (string) preg_replace("~<h3\\b[^>]*>(\\s*{$closing}[^<]*)</h3>~iu", '<h2>$1</h2>', $parts[0], 1);
+        } else {
+            $count = 0;
+            $parts[0] = (string) preg_replace_callback("~<h2\\b[^>]*>(\\s*{$closing}[^<]*)</h2>~iu", static function (array $heading) use (&$count): string {
+                return $count++ === 0 ? $heading[0] : "<h3>{$heading[1]}</h3>";
+            }, $parts[0]);
+        }
+
+        return implode('', $parts);
+    }
+
+    /** Phần câu hỏi thường gặp: tiêu đề là h2, mỗi câu hỏi là h3. */
+    private function normalize_faq_headings(string $content): string
+    {
+        $sub_heading = '~<h3\b[^>]*>(\s*(?:Các )?câu hỏi thường gặp[^<]*)</h3>~iu';
+        if (preg_match($sub_heading, $content)) {
+            // "Tóm tắt quy trình và câu hỏi thường gặp" đứng trên một h3 "Câu hỏi thường gặp": tách thành hai mục.
+            $content = (string) preg_replace('~(<h2\b[^>]*>[^<]+?)\s+và\s+(?:các )?câu hỏi thường gặp[^<]*</h2>~iu', '$1</h2>', $content);
+            $content = (string) preg_replace($sub_heading, '<h2>$1</h2>', $content);
+        }
+
+        return (string) preg_replace_callback('~(<h2\b[^>]*>[^<]*(?:câu hỏi thường gặp|giải đáp)[^<]*</h2>)(.*?)(?=<h2\b|$)~isu', static function (array $faq): string {
+            $body = (string) preg_replace('~<p>\s*<strong>([^<]*\?)\s*</strong>\s*</p>~u', '<h3>$1</h3>', $faq[2]);
+            $body = (string) preg_replace('~<p>\s*<strong>([^<]*\?)\s*</strong>\s*(?:<br\s*/?>)?\s*~u', "<h3>$1</h3>\n<p>", $body);
+
+            return $faq[1] . $body;
+        }, $content);
+    }
+
+    /**
+     * Thay từng đoạn AI đã sửa vào bài, phần còn lại giữ nguyên từng ký tự.
+     * Bỏ qua chỗ sửa không tìm thấy đúng một lần trong bài hoặc làm lệch thẻ HTML.
+     * $tight: bỏ qua cả chỗ sửa làm đoạn dài thêm nhiều, vì đó là viết thêm chứ không phải sửa lỗi.
+     */
+    private function apply_content_edits(int $post_id, string $content, array $edits, bool $tight = false): string
+    {
+        $original = $content;
+        $skipped = 0;
+        foreach ($edits as $edit) {
+            $before = is_array($edit) && is_string($edit['before'] ?? null) ? trim($edit['before']) : '';
+            $after = is_array($edit) && is_string($edit['after'] ?? null) ? trim($edit['after']) : null;
+            if ($before !== '' && !str_contains($content, $before)) {
+                // AI hay bỏ xuống dòng và khoảng trắng thừa giữa các thẻ: tìm lại, không xét khoảng trắng.
+                $parts = preg_split('~\s+|(?<=>)|(?=<)~u', $before, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                $pattern = '~' . implode('\s*', array_map(static fn(string $part): string => preg_quote($part, '~'), $parts)) . '~u';
+                $before = $parts && preg_match_all($pattern, $content, $found) === 1 ? $found[0][0] : '';
+            }
+            if (
+                $before === '' || $after === null || substr_count($content, $before) !== 1
+                || $this->html_tag_balance($before) !== $this->html_tag_balance($after)
+                || $this->edit_breaks_layout($before, $after)
+                || ($tight && $this->count_length($after, 'char') > $this->count_length($before, 'char') * 1.25 + 30)
+            ) {
+                $skipped++;
+                continue;
+            }
+            $content = str_replace($before, $after, $content);
+        }
+        if ($skipped) {
+            error_log(sprintf('Sửa theo checklist - %d - bỏ qua %d/%d chỗ sửa không khớp bài.', $post_id, $skipped, count($edits)));
+        }
+
+        // Chuyển chỗ một đoạn mà phần xoá bị bỏ qua thì đoạn đó lặp lại: bỏ bản thừa mới sinh ra.
+        preg_match_all('~<(p|li|h2|h3)\b[^>]*>(?:(?!<\1\b).)*?</\1>~is', $content, $blocks);
+        foreach (array_unique($blocks[0]) as $block) {
+            $extra = substr_count($content, $block) - max(1, substr_count($original, $block));
+            while ($extra-- > 0) {
+                $content = substr_replace($content, '', (int) strrpos($content, $block), strlen($block));
+            }
+        }
+
+        $content = $this->normalize_faq_headings($content);
+
+        // Bảng gom nhóm hay để trống ô đầu của các dòng sau: lấy lại giá trị của dòng trên.
+        return (string) preg_replace_callback('~<table\b.*?</table>~is', static function (array $table): string {
+            $label = '';
+            return (string) preg_replace_callback('~(<tr\b[^>]*>\s*<td\b[^>]*>)(.*?)(</td>)~is', static function (array $cell) use (&$label): string {
+                if (trim(html_entity_decode(wp_strip_all_tags($cell[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\u{A0}") !== '') {
+                    $label = $cell[2];
+                }
+
+                return $cell[1] . $label . $cell[3];
+            }, $table[0]);
+        }, $content);
+    }
+
     private function handle_article_fix_content(int $post_id)
     {
         $this->set_progress($post_id, 1);
@@ -1776,7 +2155,7 @@ SYSTEM;
                 return $this->done($post_id);
             }
 
-            $partnerApiKey = $this->getApiKeyContent($partner_id);
+            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
             $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
 
             // var_dump($api_key);
@@ -1792,6 +2171,7 @@ SYSTEM;
             $title = get_post_field('post_title', $post_id, 'raw');
             $content = get_post_field('post_content', $post_id, 'raw');
             $keywords = (array) get_post_meta($post_id, 'pg_crawl_handle_kw', true);
+            $primary_keyword = (string) ($keywords['primary'] ?? get_post_meta($post_id, 'rank_math_focus_keyword', true));
 
             $fixed_list = [];
             foreach ($this->failed_checklist_items(get_post_meta($post_id, 'pg_check_list_result', true)) as $tc) {
@@ -1801,7 +2181,12 @@ SYSTEM;
                 ];
             }
 
-            if (!$content || empty($keywords) || empty($fixed_list)) {
+            // Tiêu chí có ghi "Cách chấm:" được soát riêng lần nữa: chấm cả checklist một lượt thì AI hay bỏ sót.
+            $prompt_config = $this->get_article_prompt_config_for_post($post_id);
+            preg_match_all('/^.*Cách chấm(?: từng mục)?:.*$/mu', $prompt_config['qc_check_list'] ?? '', $review);
+            $review = array_map('trim', $review[0]);
+
+            if (!$content || empty($keywords) || (empty($fixed_list) && !$review)) {
                 return $this->done($post_id, 1);
             }
 
@@ -1810,8 +2195,51 @@ SYSTEM;
             $meta_title = get_post_meta($post_id, 'rank_math_title', true);
             $math_description = get_post_meta($post_id, 'rank_math_description', true);
 
+            // Lượt trước đã soát xong nhưng lượt sửa chung bên dưới chưa chạy được: không soát lại bài chưa đổi.
+            $already_reviewed = $review && get_post_meta($post_id, 'pg_reviewed_hash', true) === md5($content);
+            if ($review && !$already_reviewed) {
+                [$content, $review_meta] = $this->review_article_criteria($post_id, $content, $review, (string) $api_key, [
+                    'meta_title' => (string) $meta_title,
+                    'meta_description' => (string) $math_description,
+                ]);
+                $reviewed = ['ID' => $post_id, 'post_content' => trim((string) preg_replace('/<h1\b[^>]*>.*?<\/h1>/is', '', $content, 1))];
+                if (preg_match('/<h1\b[^>]*>(.*?)<\/h1>/is', $content, $m) && trim(strip_tags($m[1])) !== '') {
+                    $title = trim(strip_tags($m[1]));
+                    $reviewed['post_title'] = $title;
+                }
+                wp_update_post(wp_slash($reviewed));
+                if ($review_meta && $this->writes_part($post_id, 'meta')) {
+                    $this->save_fixed_meta($post_id, $review_meta);
+                    $meta_title = get_post_meta($post_id, 'rank_math_title', true);
+                    $math_description = get_post_meta($post_id, 'rank_math_description', true);
+                }
+                clean_post_cache($post_id);
+                $title = get_post_field('post_title', $post_id, 'raw');
+                $content = '<h1>' . $title . '</h1>' . get_post_field('post_content', $post_id, 'raw');
+                update_post_meta($post_id, 'pg_reviewed_hash', md5($content));
+            }
+            if ($review) {
+                // Tiêu chí vừa soát riêng thì không đưa vào lượt sửa chung nữa: kết quả chấm cũ không còn khớp bài.
+                $name = static fn(string $text): string => mb_strtolower(trim((string) preg_replace('/^[\s\d.\-]+/u', '', $text)));
+                $reviewed_names = array_map($name, $review);
+                $fixed_list = array_values(array_filter($fixed_list, static function (array $item) use ($name, $reviewed_names): bool {
+                    $needle = mb_substr($name((string) $item['ten']), 0, 30);
+                    foreach ($reviewed_names as $reviewed_name) {
+                        if ($needle !== '' && str_starts_with($reviewed_name, $needle)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }));
+                if (!$fixed_list) {
+                    delete_post_meta($post_id, 'pg_reviewed_hash');
+                    return $this->done($post_id, 1);
+                }
+            }
+
             $prompts[] = <<<PROMPT
-                                `[PRIMARY KEYWORD]`: {$keywords['primary']}
+                                `[PRIMARY KEYWORD]`: {$primary_keyword}
                                 PROMPT;
 
             $prompts[] = <<<PROMPT
@@ -1824,9 +2252,9 @@ SYSTEM;
 
             $prompts[] = "[CONTENT] => {$content}";
 
-            $prompts[] = "[checklist lỗi] => " . json_encode($fixed_list);
+            $prompts[] = "[checklist lỗi] => " . json_encode($fixed_list, JSON_UNESCAPED_UNICODE);
 
-            $system = $this->get_article_prompt_config_for_post($post_id)['system_intro'] ?? '';
+            $system = $prompt_config['system_intro'] ?? '';
             // }
 
             $system = <<<SYSTEM
@@ -1918,10 +2346,18 @@ SYSTEM;
             Chỉ trả về DUY NHẤT một JSON object hợp lệ, KHÔNG bọc markdown, KHÔNG giải thích:
 
             {
-            "content": "<toàn bộ HTML sau khi sửa, đầy đủ, KHÔNG rút gọn, KHÔNG bỏ đoạn nào>",
+            "edits": [
+                { "before": "<đoạn HTML gốc cần sửa>", "after": "<đoạn HTML đó sau khi sửa>" }
+            ],
             "meta_title": { "changed": true|false, "value": "giá trị mới hoặc null nếu không đổi" },
             "meta_description": { "changed": true|false, "value": "giá trị mới hoặc null nếu không đổi" }
             }
+
+            Quy tắc của "edits":
+            - KHÔNG trả về toàn bộ bài. Mỗi chỗ sửa là một phần tử, hệ thống tự thay "before" bằng "after".
+            - "before" chép y nguyên từng ký tự từ [CONTENT], kể cả thẻ HTML, đủ dài để chỉ xuất hiện một lần, và gồm trọn thẻ (ví dụ cả <p>...</p>, <li>...</li> hoặc <tr>...</tr>).
+            - Cần thêm nội dung: "before" là thẻ đứng ngay trước, "after" là thẻ đó kèm phần thêm. Cần xoá: "after" là chuỗi rỗng.
+            - Các "before" không chồng lên nhau. Bài không có gì cần sửa thì trả về mảng rỗng.
             PROMPT;
 
             // var_dump('<pre>', $prompts, '</pre>');
@@ -1932,11 +2368,11 @@ SYSTEM;
             if ($this->is_valid_response_v3($result)) {
 
                 $data = $this->handle_gemini_json($result['text']);
-                if (!is_array($data) || !is_string($data['content'] ?? null) || trim($data['content']) === '') {
+                if (!is_array($data) || !is_array($data['edits'] ?? null)) {
                     return $this->done($post_id, $this->ai_output_rejected($post_id, 'fix_content', __('AI không sửa được các lỗi trong checklist, hãy tự kiểm tra lại.', 'spg')) ? 1 : 0);
                 }
                 if (!empty($data)) {
-                    $content = $this->clean_html_content($data['content']);
+                    $content = $this->apply_content_edits($post_id, $content, $data['edits']);
                     $title = '';
                     if (preg_match('/<h1\b[^>]*>(.*?)<\/h1>/is', $content, $m)) {
                         $content = preg_replace('/<h1\b[^>]*>.*?<\/h1>/is', '', $content, 1);
@@ -1950,20 +2386,7 @@ SYSTEM;
                         }
                     }
                     if ($changed_meta && $this->writes_part($post_id, 'meta')) {
-                        foreach ($this->fix_text_lengths($post_id, $changed_meta) as $key => $value) {
-                            $data[$key]['value'] = $value;
-                        }
-                    }
-
-                    $meta_title = $data['meta_title'] ?? [];
-                    $writes_meta = $this->writes_part($post_id, 'meta');
-                    if ($writes_meta && isset($meta_title['changed']) && $meta_title['changed'] && isset($meta_title['value']) && $meta_title['value']) {
-                        update_post_meta($post_id, 'rank_math_title', $meta_title['value']);
-                    }
-
-                    $meta_description = $data['meta_description'] ?? [];
-                    if ($writes_meta && isset($meta_description['changed']) && $meta_description['changed'] && isset($meta_description['value']) && $meta_description['value']) {
-                        update_post_meta($post_id, 'rank_math_description', $meta_description['value']);
+                        $this->save_fixed_meta($post_id, $changed_meta);
                     }
 
                     // // 🐛 Fix: thay foreach bằng preg_replace
@@ -1977,12 +2400,13 @@ SYSTEM;
                         $post_data['post_name'] = sanitize_title($title);
                     }
                     wp_update_post($post_data);
+                    delete_post_meta($post_id, 'pg_reviewed_hash');
 
                     $addon_step = 1;
                 }
             }
         } catch (Exception $e) {
-            error_log('handle_article_content: ' . $e->getMessage());
+            error_log("handle_article_fix_content [{$post_id}]: " . $e->getMessage());
         } finally {
             $this->set_progress($post_id, 0);
         }

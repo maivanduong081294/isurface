@@ -100,14 +100,20 @@
   outline-offset: 2px;
 }
 .pg-guide-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
+/* Nổi trên nội dung để nút vừa bấm không bị đẩy đi chỗ khác. */
 #pg-guide .pg-guide-message {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
   margin: 0;
-  padding: 10px 32px;
+  padding: 12px 32px;
+  border-top: 1px solid currentColor;
   background: #edfaef;
   color: #00450c;
   font-size: 14px;
@@ -415,6 +421,64 @@
 }
 .pg-guide-facts dd {
   font-weight: 600;
+}
+
+/* Trạng thái nút Sao chép, Điền vào ô: đang bấm, đã xong, bị lỗi */
+#pg-guide [data-guide-copy],
+#pg-guide [data-guide-fill],
+#pg-guide [data-guide-fill-all] {
+  transition: transform 0.12s ease-out, background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+#pg-guide :is([data-guide-copy], [data-guide-fill], [data-guide-fill-all]):active,
+#pg-guide .button.is-busy {
+  transform: scale(0.95);
+}
+#pg-guide .button.is-busy {
+  opacity: 0.7;
+}
+#pg-guide .button.is-done,
+#pg-guide .button.is-done:is(:hover, :focus) {
+  border-color: #00700f;
+  background: #00700f;
+  color: #fff;
+  animation: pg-guide-done 0.35s ease-out;
+}
+#pg-guide .button.is-info,
+#pg-guide .button.is-info:is(:hover, :focus) {
+  border-color: var(--guide-muted);
+  background: #fff;
+  color: var(--guide-text);
+}
+#pg-guide .button.is-error,
+#pg-guide .button.is-error:is(:hover, :focus) {
+  border-color: #b32d2e;
+  background: #fcf0f1;
+  color: #8a2424;
+  animation: pg-guide-error 0.35s ease-in-out;
+}
+#pg-guide .button:is(.is-done, .is-info, .is-error) .dashicons {
+  width: 18px;
+  height: 18px;
+  margin: 0 4px 0 -4px;
+  font-size: 18px;
+  line-height: 1;
+  vertical-align: middle;
+}
+@keyframes pg-guide-done {
+  0% { transform: scale(0.95); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes pg-guide-error {
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pg-guide .button {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
 .pg-guide-fill-set {
   padding: 18px 20px;

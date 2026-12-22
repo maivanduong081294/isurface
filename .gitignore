@@ -12,6 +12,7 @@ wordpress/wp-content/upgrade/
 wordpress/wp-content/uploads/
 wordpress/wp-content/plugins/dlt-post-importer/
 wordpress/wp-content/plugins/soc-api-create-post/
+wordpress/wp-content/themes/_upload-silver/
 
 # Local/editor files
 .vscode/

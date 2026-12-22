@@ -197,6 +197,10 @@ function silver_content_types_definition( $definition, $group, $key ) {
 	if ( in_array( $definition['content_blocks'] ?? false, array( true, 1, '1' ), true ) ) {
 		$item['content_blocks'] = true;
 	}
+	// Breadcrumbs of the posts end at their parent (silver_breadcrumb_hide_last()).
+	if ( 'post_types' === $group && in_array( $definition['breadcrumb_hide_last'] ?? false, array( true, 1, '1' ), true ) ) {
+		$item['breadcrumb_hide_last'] = true;
+	}
 	foreach ( silver_content_types_block_fields( 'post_types' === $group ) as $block_field => $block_label ) {
 		$path = $definition[ $block_field ] ?? '';
 		$segments = is_string( $path ) && '' !== trim( $path, " /\t\n\r" ) ? array_map( 'sanitize_title', explode( '/', trim( $path, " /\t\n\r" ) ) ) : array();
@@ -1153,6 +1157,17 @@ function silver_content_types_edit_form( $tab, $edit, $config, $saved_item, $inp
 							<?php silver_content_layout_page_field( $config, $tab, $edit, $item, $field ); ?>
 						<?php endif; ?>
 					<?php endforeach; ?>
+					<?php if ( 'single' === $section ) : ?>
+						<div class="silver-content-flag-list silver-content-full">
+							<div>
+								<label class="silver-content-flag">
+									<input type="checkbox" name="breadcrumb_hide_last" value="1" aria-describedby="silver-content-breadcrumb-hide-last-help" <?php checked( in_array( $item['breadcrumb_hide_last'] ?? false, array( true, '1' ), true ) ); ?>>
+									<?php esc_html_e( 'Breadcrumb: ẩn mục cuối (tên bài)', 'silver' ); ?>
+								</label>
+								<p class="description" id="silver-content-breadcrumb-hide-last-help"><?php esc_html_e( 'Breadcrumb dừng ở danh mục của bài, mục này vẫn là link. Áp dụng cho mọi bố cục (cả phần tử Breadcrumbs). Schema vẫn giữ đủ.', 'silver' ); ?></p>
+							</div>
+						</div>
+					<?php endif; ?>
 				</div>
 			</section>
 		<?php endforeach; ?>

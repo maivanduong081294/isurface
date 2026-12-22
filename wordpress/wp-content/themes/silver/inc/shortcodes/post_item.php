@@ -581,8 +581,10 @@ function silver_post_meta_ytimg_exists($id, $name)
 
 /**
  * Images of a YouTube video for a quality (the largest one allowed):
- * - Shorts / vertical video (auto, max, high): oardefault, the vertical
- *   image (720x1280), alone: there is no smaller vertical one;
+ * - Shorts / vertical video (any quality: a 16:9 image is cut by the
+ *   vertical box and looks blurred): a vertical image alone, oardefault or
+ *   the frames oar2 / oar1 / oar3 (1080x1920), else the largest 16:9 image
+ *   alone (no srcset: the browser picks by the box width, not the crop);
  * - else the sizes that exist up to the quality, for srcset: mqdefault 320w,
  *   hqdefault 480w, sddefault 640w, hq720 / maxresdefault 1280w (auto prefers
  *   hq720, max maxresdefault). low: 320, medium: 480, high: 640, auto / max:
@@ -600,8 +602,22 @@ function silver_post_meta_youtube_thumbnail($id, $quality, $vertical)
   $base = 'https://i.ytimg.com/vi/' . $id . '/';
   if (! in_array($quality, array('auto', 'max', 'high', 'medium', 'low'), true)) $quality = 'auto';
 
-  if ($vertical && in_array($quality, array('auto', 'max', 'high'), true) && silver_post_meta_ytimg_exists($id, 'oardefault')) {
-    return array('src' => $base . 'oardefault.jpg', 'srcset' => '');
+  if ($vertical) {
+    // Vertical images: oardefault (custom thumbnail, not always there), else
+    // the frames oar2 / oar1 / oar3 (1080x1920).
+    foreach (array('oardefault', 'oar2', 'oar1', 'oar3') as $name) {
+      if (silver_post_meta_ytimg_exists($id, $name)) {
+        return array('src' => $base . $name . '.jpg', 'srcset' => '');
+      }
+    }
+    // No vertical image: the 16:9 image is cut to about a third by the
+    // vertical box, so no srcset (the browser would pick by the box width)
+    // but the largest image that exists.
+    foreach (array('hq720', 'maxresdefault', 'sddefault', 'hqdefault') as $name) {
+      if (silver_post_meta_ytimg_exists($id, $name)) {
+        return array('src' => $base . $name . '.jpg', 'srcset' => '');
+      }
+    }
   }
 
   $caps   = array('low' => 320, 'medium' => 480, 'high' => 640, 'auto' => 1280, 'max' => 1280);

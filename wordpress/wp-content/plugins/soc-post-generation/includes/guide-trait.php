@@ -23,8 +23,8 @@ trait SOCPostGenerationGuideTrait
     public function enqueue_guide_assets(): void
     {
         if ($this->is_guide_screen()) {
-            wp_enqueue_style('pg-guide', self::css_uri() . 'guide.css', [], self::VERSION);
-            wp_enqueue_script('pg-guide', self::js_uri() . 'guide.js', [], self::VERSION, true);
+            wp_enqueue_style('pg-guide', self::css_uri() . 'guide.css', [], self::VERSION . '.' . filemtime(self::ADMIN_PATH . 'assets/css/guide.css'));
+            wp_enqueue_script('pg-guide', self::js_uri() . 'guide.js', [], self::VERSION . '.' . filemtime(self::ADMIN_PATH . 'assets/js/guide.js'), true);
         }
     }
 

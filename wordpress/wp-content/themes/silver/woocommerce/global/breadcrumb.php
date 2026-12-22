@@ -23,7 +23,14 @@ if ( !empty($breadcrumb) ) {
 	// Single products: the product name ends the trail in the bar under the
 	// header (Home > Category > Product). Above the product title it would
 	// repeat the title, so there the trail ends at the category.
-	if ( is_product() && count( $breadcrumb ) > 1 && ! apply_filters( 'silver_breadcrumb_show_product_title', 'header' === silver_breadcrumbs_position() ) ) {
+	// Other detail pages: Breadcrumbs > Ẩn mục cuối ở trang chi tiết
+	// (silver_breadcrumb_hide_last()). Done here, after the structured data
+	// of WooCommerce, which keeps the whole trail.
+	$hide_last = is_product()
+		? ! apply_filters( 'silver_breadcrumb_show_product_title', 'header' === silver_breadcrumbs_position() )
+		: ( function_exists( 'silver_breadcrumb_hide_last' ) && silver_breadcrumb_hide_last() );
+	// Products as before (more than one crumb); other pages keep at least two.
+	if ( $hide_last && count( $breadcrumb ) > ( is_product() ? 1 : 2 ) ) {
 		array_pop( $breadcrumb );
 		$link_last = true;
 	} else {

@@ -176,7 +176,15 @@ trait SOCPostGenerationProductSourceTrait
                 default => '',
             };
 
+        // Lời dặn của cấu hình thường nêu tên cửa hàng ("chuyên viên của X"): sản phẩm ít dữ liệu dễ bị AI
+        // viết thành sản phẩm của chính cửa hàng hoặc ghép tên cửa hàng vào tên sản phẩm.
+        $keyword = trim((string) (array_values(array_filter((array) get_post_meta($post_id, 'pg_crawl_all_kw', true)))[0] ?? ''));
+        $identity = $keyword !== ''
+            ? "- Sản phẩm của bài là đúng \"{$keyword}\". Thẻ h1 là \"{$keyword}\" hoặc tên đầy đủ hơn của chính sản phẩm đó. Tên cửa hàng hay thương hiệu nêu trong vai trò của bạn chỉ là nơi bán: không ghép vào tên sản phẩm, không coi là hãng sản xuất, không viết sang sản phẩm khác của cửa hàng.\n"
+            : '';
+
         return "\n\n## QUY TẮC CHO BÀI SẢN PHẨM (ưu tiên hơn yêu cầu về độ dài và trình bày ở nơi khác)\n"
+            . $identity
             . "- Độ dài: {$length}.\n"
             . "- Ngay sau sapo là danh sách ul gồm 3 đến 5 điểm nổi bật nhất. Mỗi li bắt đầu bằng strong nêu điểm nổi bật, sau đó là căn cứ ngắn, tối đa 20 từ. Đây là danh sách lợi ích, không phải danh sách liệt kê thông số; khi biên tập lại phải giữ danh sách này.\n"
             . "- Mỗi đoạn văn tối đa 4 câu, khoảng 80 từ. Ý dài thì tách đoạn.\n"
