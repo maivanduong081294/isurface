@@ -16,11 +16,84 @@ trait SOCAiProviderTrait
     /** Bài trong Danh sách API của key Agnes đang gọi, 0 nếu là key riêng của cấu hình. */
     private int $agnesKeyId = 0;
 
+    /** @return array<string, string[]> Model đi kèm plugin, theo thứ tự dùng. */
+    public static function defaultAiModels(): array
+    {
+        return [
+            'gemini' => ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview'],
+            'lite' => ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+            'agnes' => ['agnes-3.0-flash'],
+            'gemini_image' => ['gemini-3.1-flash-lite-image'],
+            'agnes_image' => ['agnes-image-2.5-flash'],
+        ];
+    }
+
+    /** @return string[] Model đang dùng: danh sách cài trong Danh sách API, chưa cài thì theo mặc định. */
+    public static function aiModels(string $group): array
+    {
+        $saved = get_option('pg_ai_models');
+        $names = is_array($saved) && is_array($saved[$group] ?? null) ? array_values(array_filter($saved[$group], 'is_string')) : [];
+
+        return $names ?: self::defaultAiModels()[$group];
+    }
+
+    /** Model viết chữ và vẽ hình mà Google và Agnes đang mở cho key trong Danh sách API. Rỗng khi không key nào trả lời. @return array{gemini: string[], agnes: string[]} */
+    public function availableAiModels(): array
+    {
+        $ask = static function (string $url, array $headers): array {
+            $response = wp_remote_get($url, ['timeout' => 15, 'headers' => $headers]);
+            $data = (int) wp_remote_retrieve_response_code($response) === 200 ? json_decode(wp_remote_retrieve_body($response), true) : null;
+
+            return is_array($data) ? $data : [];
+        };
+        $other_kind = '/video|audio|tts|transcribe|omni|veo|lyria|robotics|computer-use|embedding|gemma|antigravity|deep-research|live|customtools/i';
+        $names = ['gemini' => [], 'agnes' => []];
+        foreach (array_slice($this->spare_keys('models-list'), 0, 3) as $item) {
+            foreach ($ask('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', ['x-goog-api-key' => $item['key']])['models'] ?? [] as $model) {
+                if (in_array('generateContent', (array) ($model['supportedGenerationMethods'] ?? []), true)) {
+                    $names['gemini'][] = (string) preg_replace('~^models/~', '', (string) ($model['name'] ?? ''));
+                }
+            }
+            if ($names['gemini']) {
+                break;
+            }
+        }
+        $base = untrailingslashit((string) apply_filters('spg_agnes_api_url', 'https://apihub.agnes-ai.com/v1'));
+        foreach (array_slice(self::agnesKeys(''), 0, 3) as $item) {
+            $names['agnes'] = array_map(static fn($model): string => (string) ($model['id'] ?? ''), (array) ($ask("{$base}/models", ['Authorization' => 'Bearer ' . $item['key']])['data'] ?? []));
+            if ($names['agnes']) {
+                break;
+            }
+        }
+
+        return array_map(static function (array $list) use ($other_kind): array {
+            $list = array_values(array_unique(array_filter($list, static fn(string $name): bool => $name !== '' && !preg_match($other_kind, $name))));
+            rsort($list, SORT_NATURAL);
+
+            return $list;
+        }, $names);
+    }
+
+    /** @return string[] */
+    private static function agnesTextModels(): array
+    {
+        $models = self::aiModels('agnes');
+        $first = (string) apply_filters('spg_agnes_text_model', $models[0]);
+
+        return array_values(array_unique([$first, ...$models]));
+    }
+
+    /** Cấu hình viết bằng Gemini chạy đủ các bước tra nguồn, soát, phản biện, chốt câu. Việc phụ do Agnes ("split") hoặc Gemini Lite ("gemini") làm. */
+    public static function usesFullFlow(int $partner_id): bool
+    {
+        return in_array(get_post_meta($partner_id, 'pg_ai_content', true), ['split', 'gemini'], true);
+    }
+
     /** Token của cấu hình, hoặc chuỗi rỗng nếu cấu hình chỉ dùng key Gemini như trước. */
     public static function providerToken(int $partner_id, string $role): string
     {
         // Chia việc theo bước: luôn đi qua chuỗi AI để bước sau không nối hội thoại của AI khác.
-        if ($role !== 'image' && get_post_meta($partner_id, 'pg_ai_content', true) === 'split') {
+        if ($role !== 'image' && self::usesFullFlow($partner_id)) {
             return self::$aiTokenPrefix . $partner_id . ':' . $role;
         }
         foreach (self::providerChain($partner_id, $role) as $provider) {
@@ -55,6 +128,9 @@ trait SOCAiProviderTrait
         $use_gemini = $role !== 'image' || $gemini['key'] !== '' || $gemini_paid['key'] === '';
         $free = $role === 'image' ? [...$agnes, $gemini] : [$gemini, ...$agnes];
 
+        // Chỉ dùng Gemini: việc phụ do bản Lite làm, mọi bản Lite hết lượt mới tới bản thường.
+        $lite = $mode === 'gemini' && $role === 'assist' ? [['type' => 'lite', 'key' => $gemini['key'], 'paid' => false]] : [];
+
         $chain = array_values(array_filter(
             [...$free, $gemini_paid, $agnes_paid],
             static fn(array $item): bool => ($mode === 'auto' || $mode === $item['type'])
@@ -63,7 +139,7 @@ trait SOCAiProviderTrait
 
         // Chọn Agnes nhưng chưa nhập key Agnes: vẫn chạy bằng Gemini như trước.
         // Riêng khi chia việc, Agnes tạm hết lượt thì chờ, không dồn việc soát sang Gemini.
-        return $chain ?: ($split && $role === 'assist' ? [] : [$gemini]);
+        return [...$lite, ...($chain ?: ($split && $role === 'assist' ? [] : [$gemini]))];
     }
 
     private function setProviderToken(string $key): bool
@@ -102,6 +178,9 @@ trait SOCAiProviderTrait
             $chain = array_values(array_filter($chain, static fn(array $item): bool => $item['type'] === 'gemini'))
                 ?: [['type' => 'gemini', 'key' => '', 'paid' => false]];
         }
+        if (!in_array($method, ['generate_content_AI', 'generate_content_AI_v3'], true)) {
+            $chain = array_values(array_filter($chain, static fn(array $item): bool => $item['type'] !== 'lite'));
+        }
 
         // Mỗi lượt có thể do một AI khác trả lời nên không nối tiếp hội thoại cũ của Gemini.
         $interaction_index = ['generate_content_AI_v3' => 2, 'generate_content_image_AI_v3' => 3, 'generator_image_AI_raw_v3' => 3][$method] ?? null;
@@ -110,6 +189,7 @@ trait SOCAiProviderTrait
         }
 
         $this->aiPartnerId = 0;
+        $this->skipWeakestModel = $role === 'content' && self::usesFullFlow($partner_id);
         $result = null;
         try {
             foreach ($chain as $provider) {
@@ -120,9 +200,11 @@ trait SOCAiProviderTrait
                 }
 
                 $this->agnesKeyId = (int) ($provider['id'] ?? 0);
-                $attempt = $provider['type'] === 'agnes'
-                    ? $this->callAgnes($method, $args, $provider['key'])
-                    : $this->callGeminiProvider($method, $args, $provider, $saved_model, $is_image || $needs_gemini);
+                $attempt = match ($provider['type']) {
+                    'agnes' => $this->callAgnes($method, $args, $provider['key']),
+                    'lite' => $this->callLite($method, $args, $provider['key']),
+                    default => $this->callGeminiProvider($method, $args, $provider, $saved_model, $is_image || $needs_gemini),
+                };
                 $this->agnesKeyId = 0;
                 if ($this->isProviderSuccess($attempt)) {
                     if (is_array($attempt) && isset($attempt['text'])) {
@@ -138,6 +220,7 @@ trait SOCAiProviderTrait
         } finally {
             $this->aiPartnerId = $partner_id;
             $this->aiRole = $role;
+            $this->skipWeakestModel = false;
             $this->agnesKeyId = 0;
             $this->default_model = $saved_model;
             $this->apiKey = '';
@@ -308,6 +391,79 @@ trait SOCAiProviderTrait
         return $keys;
     }
 
+    /** Key Tavily đang bật trong Danh sách API, key ít dùng nhất đứng trước. @return array<int, array{id: int, key: string}> */
+    private static function tavilyKeys(bool $ready_only): array
+    {
+        $ids = get_posts([
+            'post_type' => 'gemini_api',
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'suppress_filters' => true,
+            'no_found_rows' => true,
+            'meta_query' => [['key' => 'pg_api_provider', 'value' => 'tavily']],
+        ]);
+        $now = gmdate('Y-m-d H:i:s');
+        $keys = [];
+        foreach ((array) $ids as $id) {
+            $key = trim((string) get_post_meta((int) $id, 'pg_gemini_api_key', true));
+            if ($key !== '' && (!$ready_only || (string) get_post_meta((int) $id, 'gemini_limit', true) <= $now)) {
+                $keys[] = ['id' => (int) $id, 'key' => $key, 'used' => (int) get_post_meta((int) $id, 'pg_api_last_used', true)];
+            }
+        }
+        usort($keys, static fn(array $a, array $b): int => [$a['used'], $a['id']] <=> [$b['used'], $b['id']]);
+
+        return $keys;
+    }
+
+    public static function hasWebSearchKey(): bool
+    {
+        return self::tavilyKeys(false) !== [];
+    }
+
+    /**
+     * Tìm trang web bằng Tavily (1 credit mỗi lượt), kèm nội dung chữ của từng trang.
+     *
+     * @param string[] $exclude Tên miền không lấy.
+     * @param string[] $include Chỉ lấy trong các tên miền này, rỗng là mọi trang.
+     * @return array<int, array<string, mixed>>|null null khi không key nào dùng được.
+     */
+    public function webSearch(string $query, array $exclude = [], array $include = [], bool $recent = false): ?array
+    {
+        foreach (self::tavilyKeys(true) as $item) {
+            $response = wp_remote_post('https://api.tavily.com/search', [
+                'timeout' => 45,
+                'headers' => ['Authorization' => 'Bearer ' . $item['key'], 'Content-Type' => 'application/json'],
+                'body' => wp_json_encode(($include ? ['include_domains' => array_slice(array_values($include), 0, 300)] : []) + ($recent ? ['time_range' => 'year'] : []) + [
+                    'query' => mb_substr($query, 0, 380),
+                    'search_depth' => 'basic',
+                    'max_results' => 10,
+                    'include_raw_content' => 'text',
+                    'country' => 'vietnam',
+                    'exclude_domains' => array_values(array_filter($exclude)),
+                ]),
+            ]);
+            $failed = is_wp_error($response);
+            $status = $failed ? 0 : (int) wp_remote_retrieve_response_code($response);
+            $body = $failed ? '' : (string) wp_remote_retrieve_body($response);
+            $data = json_decode($body, true);
+            $message = $failed ? $response->get_error_message() : (string) (is_array($data) && is_string($data['detail']['error'] ?? null) ? $data['detail']['error'] : '');
+            $this->recordApiCall($item['id'], 'tavily-search', $status, (string) wp_json_encode(['message' => $message]), $item['key']);
+
+            // 432, 433: hết credit của gói; key sai và hết credit thì nghỉ một ngày, gọi quá nhanh thì nghỉ một phút.
+            $wait = [401 => DAY_IN_SECONDS, 403 => DAY_IN_SECONDS, 429 => MINUTE_IN_SECONDS, 432 => DAY_IN_SECONDS, 433 => DAY_IN_SECONDS][$status] ?? 0;
+            $this->agnesKeyId = $item['id'];
+            $this->markAgnesKey($status, $wait, $message);
+            $this->agnesKeyId = 0;
+            if ($status === 200 && is_array($data)) {
+                return array_values(array_filter((array) ($data['results'] ?? []), 'is_array'));
+            }
+            error_log("Tavily - key {$item['id']} - mã {$status}");
+        }
+
+        return null;
+    }
+
     /** Ghi trạng thái của key trong Danh sách API: thành công, tạm nghỉ, hoặc lỗi xác thực (đủ 6 lần thì tự tắt). */
     private function markAgnesKey(int $status, int $wait, string $message): void
     {
@@ -331,6 +487,42 @@ trait SOCAiProviderTrait
         }
     }
 
+    /**
+     * Khung toạ độ: Gemini quen "box_2d" (y trước, x sau), Agnes trả đúng hơn hẳn với "bbox_2d" (x trước, y sau).
+     * Nơi đọc kết quả phân biệt hai kiểu theo tên trường, vì một lượt gọi có thể chuyển từ AI này sang AI kia.
+     */
+    private static function agnesBoxPrompt(string $system): string
+    {
+        if (!str_contains($system, '[ymin, xmin, ymax, xmax]')) {
+            return $system;
+        }
+
+        return strtr($system, [
+            '[ymin, xmin, ymax, xmax]' => '[x1, y1, x2, y2]',
+            'box_2d' => 'bbox_2d',
+            'toạ độ từ 0 đến 1000.' => 'toạ độ chuẩn hóa 0-1000 theo từng chiều của ảnh.',
+        ]);
+    }
+
+    private function callLite(string $method, array $args, string $key)
+    {
+        [$texts, $system] = self::textArguments($method, $args);
+        $text = $this->askLite($texts, $system, $key);
+        if ($text === '') {
+            return $this->providerError($method, 'full_quota_limit', 'No Gemini Lite model available');
+        }
+
+        return $method === 'generate_content_AI' ? $text : ['id' => '', 'key' => '', 'model' => 'gemini-lite', 'text' => $text];
+    }
+
+    /** @return array{0: array, 1: string} Các đoạn prompt và chỉ dẫn hệ thống của hàm viết chữ. */
+    private static function textArguments(string $method, array $args): array
+    {
+        return $method === 'generate_content_AI'
+            ? [[...array_values((array) ($args[2] ?? [])), ...array_values((array) $args[0]), ...array_values((array) ($args[1] ?? []))], (string) ($args[3] ?? '')]
+            : [(array) ($args[0] ?? []), (string) ($args[1] ?? '')];
+    }
+
     private function callAgnes(string $method, array $args, string $key)
     {
         if ($method === 'generator_image_AI_raw' || $method === 'generator_image_AI_raw_v3') {
@@ -340,17 +532,13 @@ trait SOCAiProviderTrait
         $image = [];
         switch ($method) {
             case 'generate_content_AI':
-                $texts = [...array_values((array) ($args[2] ?? [])), ...array_values((array) $args[0]), ...array_values((array) ($args[1] ?? []))];
-                $system = (string) ($args[3] ?? '');
-                break;
             case 'generate_content_AI_v3':
-                $texts = (array) ($args[0] ?? []);
-                $system = (string) ($args[1] ?? '');
+                [$texts, $system] = self::textArguments($method, $args);
                 break;
             default: // generate_content_image_AI, generate_content_image_AI_v3
                 $texts = (array) $args[0];
                 $image = (array) ($args[1] ?? []);
-                $system = (string) ($args[2] ?? '');
+                $system = self::agnesBoxPrompt((string) ($args[2] ?? ''));
         }
 
         $result = $this->agnesText($key, $texts, $system, $image);
@@ -363,7 +551,6 @@ trait SOCAiProviderTrait
 
     private function agnesText(string $key, array $texts, string $system, array $image = []): array
     {
-        $model = (string) apply_filters('spg_agnes_text_model', 'agnes-3.0-flash');
         $content = implode("\n\n", array_filter(array_map('strval', $texts), static fn(string $text): bool => trim($text) !== ''));
         if (!empty($image['data'])) {
             $content = [
@@ -372,14 +559,28 @@ trait SOCAiProviderTrait
             ];
         }
 
+        $result = [];
+        foreach (self::agnesTextModels() as $model) {
+            $result = $this->agnesAnswer($this->agnesRequest($key, 'chat/completions', $model, $this->agnesTextBody($model, $content, $system)), $model);
+            if (!isset($result['error'])) {
+                break;
+            }
+        }
+
+        return $result;
+    }
+
+    /** @param string|array $content */
+    private function agnesTextBody(string $model, $content, string $system): array
+    {
         $messages = trim($system) !== '' ? [['role' => 'system', 'content' => $system]] : [];
         $messages[] = ['role' => 'user', 'content' => $content];
 
-        $response = $this->agnesRequest($key, 'chat/completions', $model, [
-            'model' => $model,
-            'messages' => $messages,
-            'max_tokens' => 32768,
-        ]);
+        return ['model' => $model, 'messages' => $messages, 'max_tokens' => 32768];
+    }
+
+    private function agnesAnswer(array $response, string $model): array
+    {
         if (isset($response['error'])) {
             return $response;
         }
@@ -410,19 +611,33 @@ trait SOCAiProviderTrait
         }
 
         $ratio = ['5:4' => '4:3', '4:5' => '3:4'][$ratio] ?? $ratio;
-        $model = (string) apply_filters('spg_agnes_image_model', 'agnes-image-2.5-flash');
         $extra = ['response_format' => 'b64_json'];
         if ($images) {
             $extra['image'] = $images;
         }
 
-        $response = $this->agnesRequest($key, 'images/generations', $model, [
-            'model' => $model,
-            'prompt' => implode("\n\n", $texts),
-            'size' => $this->imageSize,
-            'ratio' => in_array($ratio, ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'], true) ? $ratio : '16:9',
-            'extra_body' => $extra,
-        ]);
+        $models = self::aiModels('agnes_image');
+        $models = array_unique([(string) apply_filters('spg_agnes_image_model', $models[0]), ...$models]);
+        $result = [];
+        foreach ($models as $model) {
+            $result = $this->agnesImageFrom($key, $model, [
+                'model' => $model,
+                'prompt' => implode("\n\n", $texts),
+                'size' => $this->imageSize,
+                'ratio' => in_array($ratio, ['1:1', '3:4', '4:3', '16:9', '9:16', '2:3', '3:2', '21:9'], true) ? $ratio : '16:9',
+                'extra_body' => $extra,
+            ]);
+            if (!isset($result['error'])) {
+                break;
+            }
+        }
+
+        return $result;
+    }
+
+    private function agnesImageFrom(string $key, string $model, array $body): array
+    {
+        $response = $this->agnesRequest($key, 'images/generations', $model, $body);
         if (isset($response['error'])) {
             return $response;
         }
@@ -450,7 +665,8 @@ trait SOCAiProviderTrait
         if (get_transient($cooldown)) {
             return ['error' => ['code' => 'agnes_cooldown', 'message' => 'Agnes key is cooling down']];
         }
-        if (!$this->waitForGeminiRequestSlot('agnes-' . $model)) {
+        // Giãn nhịp theo từng key khi hỏi chữ. Tạo ảnh vẫn giãn chung cho mọi key.
+        if (!$this->waitForGeminiRequestSlot('agnes-' . $model . ($path === 'chat/completions' ? '-' . md5($key) : ''))) {
             return ['error' => ['code' => 'rate_limiter_unavailable', 'message' => 'Unable to reserve an Agnes request slot']];
         }
 
@@ -472,8 +688,20 @@ trait SOCAiProviderTrait
             return ['error' => ['code' => 'agnes_connection', 'message' => $response->get_error_message()]];
         }
 
-        $status = (int) wp_remote_retrieve_response_code($response);
-        $data = json_decode(wp_remote_retrieve_body($response), true);
+        return $this->agnesResult(
+            $key,
+            $model,
+            (int) wp_remote_retrieve_response_code($response),
+            wp_remote_retrieve_body($response),
+            (int) wp_remote_retrieve_header($response, 'retry-after')
+        );
+    }
+
+    /** Đọc trả lời của Agnes, ghi trạng thái key và cho key tạm nghỉ khi bị từ chối. */
+    private function agnesResult(string $key, string $model, int $status, string $body, int $retry_after): array
+    {
+        $cooldown = 'spg_agnes_wait_' . md5($key . '|' . $model);
+        $data = json_decode($body, true);
         if ($status === 200 && is_array($data) && empty($data['error'])) {
             error_log("API Agnes - model={$model} status=200");
             $this->markAgnesKey(200, 0, '');
@@ -486,7 +714,6 @@ trait SOCAiProviderTrait
         error_log("API Agnes error - model={$model} status={$status} message=" . mb_substr($message, 0, 300));
 
         // 429 = quá nhanh; 402 = hết credit; 401/403 = key sai hoặc bị khoá. Gọi lại ngay cũng vô ích.
-        $retry_after = (int) wp_remote_retrieve_header($response, 'retry-after');
         $wait = [429 => max(60, min($retry_after, HOUR_IN_SECONDS)), 401 => 600, 402 => HOUR_IN_SECONDS, 403 => 600][$status] ?? 0;
         if ($wait) {
             set_transient($cooldown, 1, $wait);
@@ -495,5 +722,102 @@ trait SOCAiProviderTrait
         $this->recordApiCall($this->agnesKeyId, $model, $status, $message, $key);
 
         return ['error' => ['code' => "agnes_{$status}", 'message' => $message]];
+    }
+
+    /**
+     * Gửi nhiều câu hỏi độc lập cùng lúc tới AI làm việc phụ của cấu hình: Gemini Lite khi chỉ dùng Gemini, còn lại là Agnes.
+     *
+     * @param array<string, string[]> $jobs Mỗi việc là các đoạn prompt.
+     * @return array<string, string> Câu lỗi thì không có.
+     */
+    public function askAssistTogether(int $partner_id, array $jobs, string $system, callable $before_batch): array
+    {
+        if (get_post_meta($partner_id, 'pg_ai_content', true) !== 'gemini') {
+            return $this->askAgnesTogether($partner_id, $jobs, $system, $before_batch);
+        }
+
+        return $this->askLiteTogether($jobs, $system, $before_batch, (int) apply_filters('spg_lite_parallel', 10, $partner_id), trim((string) get_post_meta($partner_id, 'pg_api_key_content', true)));
+    }
+
+    /**
+     * Gửi nhiều câu hỏi độc lập tới Agnes cùng lúc, mỗi key free một câu trong một nhóm.
+     * Câu nào lỗi thì không có trong kết quả để nơi gọi tự hỏi lại lần lượt. Không dùng key trả phí.
+     *
+     * @param array<string, string[]> $jobs Mỗi việc là các đoạn prompt.
+     * @param callable $before_batch Gọi trước mỗi nhóm, để làm mới mốc thời gian của bài.
+     * @return array<string, string>
+     */
+    private function askAgnesTogether(int $partner_id, array $jobs, string $system, callable $before_batch): array
+    {
+        $size = (int) apply_filters('spg_agnes_parallel', 5, $partner_id);
+        if ($size < 2 || count($jobs) < 2 || get_transient('spg_agnes_parallel_off')) {
+            return [];
+        }
+
+        $model = self::agnesTextModels()[0];
+        $url = untrailingslashit((string) apply_filters('spg_agnes_api_url', 'https://apihub.agnes-ai.com/v1')) . '/chat/completions';
+        $answers = [];
+        while ($jobs) {
+            $keys = array_filter(
+                self::agnesKeys(trim((string) get_post_meta($partner_id, 'pg_api_key_agnes', true))),
+                static fn(array $item): bool => !get_transient('spg_agnes_wait_' . md5($item['key'] . '|' . $model))
+            );
+            $keys = array_slice(array_values($keys), 0, $size);
+            if (count($keys) < 2) {
+                break;
+            }
+
+            $before_batch();
+            $batch = array_slice($jobs, 0, count($keys), true);
+            $jobs = array_diff_key($jobs, $batch);
+            $requests = [];
+            $used = [];
+            foreach ($batch as $id => $texts) {
+                $item = $keys[count($used)];
+                $body = wp_json_encode($this->agnesTextBody($model, implode("\n\n", $texts), $system));
+                if ($body === false || !$this->waitForGeminiRequestSlot('agnes-' . $model . '-' . md5($item['key']))) {
+                    continue;
+                }
+                $used[$id] = $item;
+                $requests[$id] = [
+                    'url' => $url,
+                    'type' => 'POST',
+                    'headers' => ['Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $item['key']],
+                    'data' => $body,
+                ];
+            }
+            if (!$requests) {
+                break;
+            }
+
+            $responses = \WpOrg\Requests\Requests::request_multiple($requests, [
+                'timeout' => 90,
+                'connect_timeout' => 15,
+                'verify' => ABSPATH . WPINC . '/certificates/ca-bundle.crt',
+            ]);
+            $rejected = false;
+            foreach ($used as $id => $item) {
+                $response = $responses[$id] ?? null;
+                if (!$response instanceof \WpOrg\Requests\Response) {
+                    $message = $response instanceof Throwable ? $response->getMessage() : 'No response';
+                    error_log("API Agnes error - model={$model} message=" . str_replace($item['key'], '***', $message));
+                    continue;
+                }
+                $this->agnesKeyId = $item['id'];
+                $result = $this->agnesAnswer($this->agnesResult($item['key'], $model, (int) $response->status_code, (string) $response->body, (int) $response->headers['retry-after']), $model);
+                $this->agnesKeyId = 0;
+                if (isset($result['text'])) {
+                    $answers[$id] = $result['text'];
+                }
+                $rejected = $rejected || ($result['error']['code'] ?? '') === 'agnes_429';
+            }
+            if ($rejected) {
+                // Agnes chê gửi quá nhanh: quay về hỏi lần lượt trong 10 phút.
+                set_transient('spg_agnes_parallel_off', 1, 10 * MINUTE_IN_SECONDS);
+                break;
+            }
+        }
+
+        return $answers;
     }
 }

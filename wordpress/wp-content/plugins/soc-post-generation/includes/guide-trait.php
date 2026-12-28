@@ -17,6 +17,7 @@ trait SOCPostGenerationGuideTrait
             ($_GET['page'] ?? '') === 'pg-create-articles'
             || (in_array($screen->post_type, ['post_generation', 'post_generation_item'], true)
                 && in_array($screen->base, ['post', 'edit'], true))
+            || $screen->id === 'edit-gemini_api'
         );
     }
 
@@ -43,6 +44,8 @@ trait SOCPostGenerationGuideTrait
         $screen = get_current_screen();
         $can_fill = $screen->base === 'post' && $screen->post_type === 'post_generation';
         $create_url = $this->create_articles_url();
+        $api_url = $this->api_key_list_url();
+        $current = $screen->id === 'edit-gemini_api' ? 'keys' : 'intro';
 
         include self::TEMPLATES_PATH . 'guide.php';
     }
@@ -54,7 +57,7 @@ trait SOCPostGenerationGuideTrait
         ?>
         <section class="pg-guide-prompt">
             <div class="pg-guide-prompt-head">
-                <h4 id="<?php echo esc_attr($id); ?>-title"><?php echo esc_html($prompt['title']); ?><?php if (!empty($prompt['badge'])) : ?> <span class="pg-guide-badge is-best"><?php echo esc_html($prompt['badge']); ?></span><?php endif; ?></h4>
+                <h4 id="<?php echo esc_attr($id); ?>-title"><?php if (!empty($prompt['step'])) : ?><span class="pg-guide-num<?php echo $prompt['step'] === '•' ? ' is-shared' : ''; ?>"><?php echo $prompt['step'] === '•' ? '<span class="dashicons dashicons-menu" aria-hidden="true"></span>' : esc_html($prompt['step']); ?></span><?php endif; ?><?php echo esc_html($prompt['title']); ?><?php if (!empty($prompt['badge'])) : ?> <span class="pg-guide-badge is-best"><?php echo esc_html($prompt['badge']); ?></span><?php endif; ?></h4>
                 <span class="pg-guide-actions">
                     <button type="button" class="button button-small" data-guide-copy="<?php echo esc_attr($id); ?>"><?php esc_html_e('Sao chép', 'spg'); ?></button>
                     <?php if ($can_fill && $prompt['field'] !== '') : ?>

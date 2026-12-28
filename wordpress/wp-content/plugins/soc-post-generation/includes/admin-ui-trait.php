@@ -61,7 +61,7 @@ trait SOCPostGenerationAdminUiTrait
             wp_enqueue_script('pg-post', self::js_uri() .  'post.js', array('jquery', 'pg'), time());
         }
         if (!in_array($hook_suffix, ['upload.php'])) {
-            wp_enqueue_script('pg', self::js_uri() . 'admin.js', ['jquery', 'jquery-ui-sortable'], self::VERSION);
+            wp_enqueue_script('pg', self::js_uri() . 'admin.js', ['jquery', 'jquery-ui-sortable'], self::VERSION . '.' . filemtime(self::ADMIN_PATH . 'assets/js/admin.js'));
         }
 
         $object_script = [
@@ -71,7 +71,11 @@ trait SOCPostGenerationAdminUiTrait
             'mediaListStatusNonce' => wp_create_nonce('pg_partner_media_list_status'),
         ];
         wp_localize_script('pg', 'pg', $object_script);
-        wp_enqueue_style('pg', self::css_uri() . 'admin.css', array(),  self::VERSION);
+        wp_enqueue_style('pg', self::css_uri() . 'admin.css', array(),  self::VERSION . '.' . filemtime(self::ADMIN_PATH . 'assets/css/admin.css'));
+        if (in_array(get_current_screen()->id ?? '', ['post_generation', 'gemini_api'], true)) {
+            wp_enqueue_style('pg-config', self::css_uri() . 'config.css', ['pg'], self::VERSION . '.' . filemtime(self::ADMIN_PATH . 'assets/css/config.css'));
+            wp_enqueue_script('pg-config', self::js_uri() . 'config.js', ['pg'], self::VERSION . '.' . filemtime(self::ADMIN_PATH . 'assets/js/config.js'), true);
+        }
     }
 
     public function post_submitbox_misc_actions($post)
@@ -350,9 +354,24 @@ trait SOCPostGenerationAdminUiTrait
                 echo esc_html($this->mask_secret((string) $api_key));
                 break;
             case 'provider':
-                echo esc_html(get_post_meta($post_id, 'pg_api_provider', true) === 'agnes' ? 'Agnes' : 'Gemini');
+                $providers = self::api_provider_options();
+                echo esc_html($providers[get_post_meta($post_id, 'pg_api_provider', true)] ?? $providers['gemini']);
                 break;
             case 'limit':
+                if (get_post_status($post_id) !== 'publish') {
+                    $call = get_post_meta($post_id, 'pg_api_last_call', true);
+                    $invalid = is_array($call) && in_array((int) ($call['status'] ?? 0), [400, 401, 403], true);
+                    if (get_post_meta($post_id, 'pg_api_off_reason', true) === 'no_quota' && is_array($call) && (int) ($call['status'] ?? 0) === 429) {
+                        esc_html_e('Đã tắt: Google cấp cho dự án của key 0 lượt. Bật thanh toán hoặc đổi key rồi đăng lại để dùng.', 'spg');
+                        break;
+                    }
+                    if ($invalid && stripos((string) ($call['message'] ?? ''), 'free tier is not available') !== false) {
+                        esc_html_e('Đã tắt: dự án của key không có gói miễn phí. Bật thanh toán hoặc đổi key rồi đăng lại để dùng.', 'spg');
+                        break;
+                    }
+                    echo esc_html($invalid ? __('Đã tắt: key không hợp lệ. Sửa key rồi đăng lại để dùng.', 'spg') : __('Đang tắt', 'spg'));
+                    break;
+                }
                 $until = (string) get_post_meta($post_id, 'gemini_limit', true);
                 $time = $until !== '' ? strtotime($until . ' UTC') : 0;
                 $errors = get_post_meta($post_id, 'error_log', true);
@@ -380,6 +399,8 @@ trait SOCPostGenerationAdminUiTrait
                     403 => __('key bị từ chối', 'spg'),
                     404 => __('không có model này', 'spg'),
                     429 => __('hết lượt hoặc gọi quá nhanh', 'spg'),
+                    432 => __('hết credit của gói', 'spg'),
+                    433 => __('hết hạn mức trả thêm', 'spg'),
                     500 => __('máy chủ AI lỗi', 'spg'),
                     503 => __('máy chủ AI quá tải', 'spg'),
                 ];
@@ -1093,8 +1114,8 @@ trait SOCPostGenerationAdminUiTrait
         $meta_query[] = ['key' => '_spg_gemini_quota_key_hash', 'compare' => 'NOT EXISTS'];
 
         $provider = sanitize_key($_GET['pg_api_provider'] ?? '');
-        if ($provider === 'agnes') {
-            $meta_query[] = ['key' => 'pg_api_provider', 'value' => 'agnes'];
+        if (in_array($provider, ['agnes', 'tavily'], true)) {
+            $meta_query[] = ['key' => 'pg_api_provider', 'value' => $provider];
         } elseif ($provider === 'gemini') {
             $meta_query[] = [
                 'relation' => 'OR',
@@ -1118,6 +1139,11 @@ trait SOCPostGenerationAdminUiTrait
         $partner_processing = get_post_meta($partner_id, '_processing', true);
         if (!$partner_processing) {
             $this->soc_clear_event('pg_handle_article', [$partner_id]);
+            // Bài mới có thể được thêm ngay lúc đang xoá lịch: đọc lại, còn việc thì đặt lịch lại.
+            wp_cache_delete($partner_id, 'post_meta');
+            if (get_post_meta($partner_id, '_processing', true)) {
+                $this->soc_add_event('pg_handle_article', [$partner_id], 'pg_schedule_article');
+            }
             return;
         }
 
@@ -1128,28 +1154,37 @@ trait SOCPostGenerationAdminUiTrait
             $limit = 20;
         }
 
-        $posts = get_posts([
+        $query = [
             'post_type' => 'post_generation_item',
             'post_status' => ['private', 'publish', 'draft'],
             'posts_per_page' => $limit,
             'order' => 'ASC',
             'orderby' => 'ID',
             'fields' => 'ids',
+            'cache_results' => false,
             'meta_query' => [
                 'relation' => 'AND',
                 ['key' => 'pg_crawl_status', 'value' => 1, 'compare' => '=', 'type' => 'NUMERIC'],
                 ['key' => 'pg_partner', 'value' => $partner_id, 'compare' => '=', 'type' => 'NUMERIC'],
             ],
-        ]);
+        ];
+        $posts = get_posts($query);
 
         if (empty($posts)) {
             update_post_meta($partner_id, '_processing', 0);
-            return;
+            // Bài thêm vào giữa lúc tìm và lúc tắt hàng đợi sẽ bị bỏ quên, nên tìm lại một lần sau khi tắt.
+            $posts = get_posts($query);
+            if (empty($posts)) {
+                return;
+            }
+            update_post_meta($partner_id, '_processing', 1);
         }
 
         foreach ($posts as $post_id) {
-            // error_log('SET CRON JOB - ' . $post_id);
-            $this->soc_add_event('pg_handle_article_by_post_id', [$post_id]);
+            // Một lượt cron chạy lần lượt từng bài, nên bài mới vào hàng đợi được gọi riêng để không phải chờ bài trước.
+            if ($this->soc_add_event('pg_handle_article_by_post_id', [$post_id])) {
+                $this->request_next_run((int) $post_id);
+            }
         }
 
         $this->soc_add_event('pg_handle_article', [$partner_id], 'pg_schedule_article');
@@ -1285,7 +1320,41 @@ trait SOCPostGenerationAdminUiTrait
                 && (int) get_post_meta($post_id, 'pg_crawl_step', true) !== $step;
         } while ($advanced && microtime(true) - $started_at < $limit);
 
-        if ($advanced && $limit > 0) {
+        if ($advanced) {
+            delete_transient('spg_retry_' . $post_id);
+            if ($limit > 0) {
+                $this->request_next_run($post_id);
+            }
+            return;
+        }
+
+        // Bước chưa xong, thường do AI quá tải: tự thử lại sau 10 đến 30 giây, tối đa 8 lần liền. Sau đó để cron 10 giây một lần lo tiếp.
+        $waiting = (int) get_post_meta($post_id, 'pg_crawl_status', true) === 1 && (int) get_post_meta($post_id, 'pg_crawl_progress', true) <= 0;
+        $tries = (int) get_transient('spg_retry_' . $post_id);
+        if ($limit > 0 && $waiting && $tries < 8 && ($this->generator_step_map()[$step][0] ?? '') !== 'handle_article_images') {
+            set_transient('spg_retry_' . $post_id, $tries + 1, 30 * MINUTE_IN_SECONDS);
+            $this->request_next_run($post_id, min(30, 10 * ($tries + 1)));
+        }
+    }
+
+    /**
+     * Viết tiếp bài ngay sau khi request này kết thúc.
+     *
+     * WordPress chỉ cho một lượt cron giữ khoá trong 60 giây: lượt cron của bài khác vừa chạy thì lời gọi wp-cron.php bị bỏ qua.
+     * Vì vậy gọi thẳng vào bài, và vẫn gọi wp-cron.php để dự phòng. Khoá theo bài không cho hai lượt cùng làm một bước.
+     */
+    private function request_next_run(int $post_id, int $delay = 0): void
+    {
+        add_action('shutdown', static function () use ($post_id, $delay): void {
+            wp_remote_post(admin_url('admin-ajax.php'), [
+                'timeout' => 0.01,
+                'blocking' => false,
+                'sslverify' => apply_filters('https_local_ssl_verify', false),
+                'body' => ['action' => 'pg_continue_article', 'post_id' => $post_id, 'delay' => $delay, 'token' => wp_hash('pg_continue_article|' . $post_id . '|' . $delay)],
+            ]);
+        }, 19, 0);
+        // Đang chờ thử lại thì không gọi cron ngay, nếu không bài lại chạy liền.
+        if (!$delay) {
             $this->request_cron_run();
         }
     }
@@ -1314,6 +1383,34 @@ trait SOCPostGenerationAdminUiTrait
         }, 20, 0);
     }
 
+    /** Nhận lời gọi từ request_next_run(). Chỉ viết tiếp bài đang chạy, không nhận dữ liệu nào khác. */
+    public function continue_article_request(): void
+    {
+        $post_id = absint($_POST['post_id'] ?? 0);
+        $token = is_string($_POST['token'] ?? null) ? $_POST['token'] : '';
+        $delay = absint($_POST['delay'] ?? 0);
+        if (!$post_id || !hash_equals(wp_hash('pg_continue_article|' . $post_id . '|' . $delay), $token) || get_post_type($post_id) !== 'post_generation_item') {
+            wp_die('', '', ['response' => 403]);
+        }
+
+        ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
+        if ($delay) {
+            sleep(min(30, $delay));
+            // Tính giờ chạy nối tiếp từ lúc hết chờ, và đọc lại trạng thái mới nhất của bài.
+            $_SERVER['REQUEST_TIME_FLOAT'] = microtime(true);
+            clean_post_cache($post_id);
+        }
+        if ((int) get_post_meta($post_id, 'pg_crawl_status', true) === 1) {
+            $this->handle_article_by_post_id($post_id);
+        }
+        wp_die('', '', ['response' => 200]);
+    }
+
     private function generator_step_map()
     {
         return [
@@ -1324,10 +1421,6 @@ trait SOCPostGenerationAdminUiTrait
             ['handle_article_outline', __('Lên outline', 'spg')],
             ['handle_article_content', __('Tạo bài viết', 'spg')],
             ['handle_article_main_fix', __('Kiểm tra và chỉnh sửa', 'spg')],
-            ['handle_article_analytic_source', __('Phân tích nội dung cần dẫn nguồn', 'spg')],
-            ['handle_article_listing_source_allow', __('Thống kê tất cả nguồn được cho phép', 'spg')],
-            ['handle_article_find_source', __('Tìm nguồn đã phân tích', 'spg')],
-            ['handle_article_add_source', __('Thêm nguồn vào nội dung', 'spg')],
             ['handle_article_meta', __('Tạo Meta Tags và mô tả ngắn', 'spg')],
             ['handle_article_quanlity_content', __('Kiểm tra nội dung lần 1', 'spg')],
             ['handle_article_fix_content', __('Chỉnh sửa bài viết', 'spg')],

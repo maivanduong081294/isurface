@@ -22,6 +22,7 @@ require_once __DIR__ . '/includes/gemini-trait.php';
 require_once __DIR__ . '/includes/video-trait.php';
 require_once __DIR__ . '/includes/manual-video-trait.php';
 require_once __DIR__ . '/includes/admin-ui-trait.php';
+require_once __DIR__ . '/includes/research-trait.php';
 require_once __DIR__ . '/includes/article-trait.php';
 require_once __DIR__ . '/includes/image-trait.php';
 require_once __DIR__ . '/includes/publishing-trait.php';
@@ -39,7 +40,12 @@ require_once __DIR__ . '/includes/guide-trait.php';
 require_once __DIR__ . '/includes/image-look-trait.php';
 require_once __DIR__ . '/includes/image-design-trait.php';
 require_once __DIR__ . '/includes/image-template-trait.php';
+require_once __DIR__ . '/includes/image-product-card-trait.php';
+require_once __DIR__ . '/includes/image-dimension-card-trait.php';
 require_once __DIR__ . '/includes/blog-template-trait.php';
+require_once __DIR__ . '/includes/api-key-import-trait.php';
+require_once __DIR__ . '/includes/ai-model-trait.php';
+require_once __DIR__ . '/includes/config-layout-trait.php';
 
 class SOCPostGeneration
 {
@@ -98,6 +104,7 @@ class SOCPostGeneration
     use SOCPostGenerationVideoTrait;
     use SOCPostGenerationManualVideoTrait;
     use SOCPostGenerationAdminUiTrait;
+    use SOCPostGenerationResearchTrait;
     use SOCPostGenerationArticleTrait;
     use SOCPostGenerationImageTrait;
     use SOCPostGenerationPublishingTrait;
@@ -115,7 +122,12 @@ class SOCPostGeneration
     use SOCPostGenerationImageLookTrait;
     use SOCPostGenerationImageDesignTrait;
     use SOCPostGenerationImageTemplateTrait;
+    use SOCPostGenerationImageProductCardTrait;
+    use SOCPostGenerationImageDimensionCardTrait;
     use SOCPostGenerationBlogTemplateTrait;
+    use SOCPostGenerationApiKeyImportTrait;
+    use SOCPostGenerationAiModelTrait;
+    use SOCPostGenerationConfigLayoutTrait;
 
     private static function css_uri(): string
     {

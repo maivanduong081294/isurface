@@ -12,7 +12,9 @@
   opener.type = "button";
   opener.className = "page-title-action pg-guide-open";
   opener.textContent = "Hướng dẫn";
-  const addNew = document.querySelector(".wrap > .page-title-action");
+  const addNew = [
+    ...document.querySelectorAll(".wrap > .page-title-action"),
+  ].pop();
   (addNew || heading).after(opener);
   opener.addEventListener("click", () => dialog.showModal());
 

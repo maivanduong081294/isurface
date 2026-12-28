@@ -490,7 +490,9 @@ trait SOCPostGenerationProductSourceTrait
     private function product_cutout(int $attachment_id, int $partner_id): array
     {
         $file = (string) get_attached_file($attachment_id);
-        $version = is_file($file) ? md5($file . '|' . filesize($file) . '|' . filemtime($file)) : md5((string) wp_get_attachment_url($attachment_id));
+        // "nen-mau": cách tách trên nền màu; ảnh tách theo cách cũ (nền trắng) được tách lại một lần.
+        $version = md5('nen-mau|' . (is_file($file) ? $file . '|' . filesize($file) . '|' . filemtime($file) : (string) wp_get_attachment_url($attachment_id)));
+        $old_version = is_file($file) ? md5($file . '|' . filesize($file) . '|' . filemtime($file)) : md5((string) wp_get_attachment_url($attachment_id));
         $upload = wp_upload_dir();
         $lock = 'pg_cutout_lock_' . $attachment_id;
         // Ảnh đã tách dùng chung cho mọi hình và mọi bài. Đang có lượt khác tách thì chờ lượt đó xong (tối đa ~2 phút),
@@ -520,26 +522,43 @@ trait SOCPostGenerationProductSourceTrait
         $png = '';
         $photo = $this->read_product_photo($attachment_id);
         if ($photo) {
+            // Nền màu thay vì nền trắng: phần trắng của sản phẩm và bóng đổ không lẫn với nền.
+            $shares = $this->cutout_key_shares((string) base64_decode((string) $photo['data'], true));
+            // AI làm theo nền xanh lá đều nhất; ảnh rất nhiều xanh lá thì thử hồng tím trước.
+            $keys = [$shares['green'] > 0.1 && $shares['green'] > $shares['magenta'] ? 'magenta' : 'green', 'green'];
+            $colors = ['green' => 'xanh lá thuần #00FF00 (pure green screen)', 'magenta' => 'hồng tím thuần #FF00FF (pure magenta screen)'];
             $system = <<<'SYSTEM'
             Tách sản phẩm trong ảnh đính kèm ra khỏi mọi thứ xung quanh.
             - Ảnh kết quả chỉ có đúng một sản phẩm chính, nguyên vẹn, không bị cắt mép. Ảnh gốc có nhiều góc chụp hoặc nhiều sản phẩm giống nhau thì chỉ lấy một sản phẩm rõ nhất, chụp chính diện.
             - Giữ đúng hình dáng, tỷ lệ, màu sắc, chất liệu, nhãn và logo in trên chính thân hoặc bao bì sản phẩm. Không vẽ lại kiểu khác, không thêm chi tiết.
             - Bỏ hết những gì nằm ngoài thân sản phẩm: chữ, tiêu đề, khẩu hiệu, logo shop, icon, khung, bảng, nền, đạo cụ, tay người, bóng đổ, phản chiếu.
-            - Nền trắng tinh #FFFFFF đồng nhất khắp ảnh, không vân, không đổ bóng.
+            - Nền {color} đồng nhất khắp ảnh, không vân, không đổ bóng, kể cả phần nhìn xuyên qua khe hở của sản phẩm. Màu nền không hắt lên sản phẩm; phần trắng, xám của sản phẩm giữ đúng màu trắng, xám.
             - Sản phẩm nằm giữa ảnh, chiếm khoảng 80% chiều cao hoặc chiều rộng.
             SYSTEM;
             $gemini = new SOCGemini();
-            $key = $this->getImageProviderKey($partner_id);
-            if ($key) {
-                $gemini->setDefaultAPIKey($key);
+            $api_key = $this->getImageProviderKey($partner_id);
+            if ($api_key) {
+                $gemini->setDefaultAPIKey($api_key);
             }
             $gemini->setImageSize('1K');
-            $result = $gemini->generator_image_AI_raw_v3([
-                ['type' => 'image', 'mime_type' => $photo['mimeType'], 'data' => $photo['data']],
-                ['type' => 'text', 'text' => 'Tách sản phẩm trong ảnh này ra nền trắng.'],
-            ], '1:1', $system);
-            if ($this->is_valid_response_v3($result) && !empty($result[0]['data'])) {
-                $png = $this->white_to_transparent((string) base64_decode((string) $result[0]['data'], true));
+            $drawn = '';
+            // AI đôi khi vẫn trả nền trắng: vẽ lại một lần, vẫn vậy thì mới lọc theo nền trắng.
+            foreach ($keys as $try => $key) {
+                $result = $gemini->generator_image_AI_raw_v3([
+                    ['type' => 'image', 'mime_type' => $photo['mimeType'], 'data' => $photo['data']],
+                    ['type' => 'text', 'text' => "Tách sản phẩm trong ảnh này ra nền {$colors[$key]}." . ($try ? ' Toàn bộ nền phải là đúng màu này, tuyệt đối không dùng nền trắng.' : '')],
+                ], '1:1', str_replace('{color}', $colors[$key], $system));
+                if (!$this->is_valid_response_v3($result) || empty($result[0]['data'])) {
+                    break;
+                }
+                $drawn = (string) base64_decode((string) $result[0]['data'], true);
+                $png = $this->key_to_transparent($drawn, $key, $shares[$key] >= 0.002);
+                if ($png !== '') {
+                    break;
+                }
+            }
+            if ($png === '' && $drawn !== '') {
+                $png = $this->white_to_transparent($drawn);
             }
         }
 
@@ -547,6 +566,10 @@ trait SOCPostGenerationProductSourceTrait
         $path = path_join($upload['basedir'], $relative);
         if ($png !== '' && wp_mkdir_p(dirname($path)) && file_put_contents($path, $png) !== false) {
             update_post_meta($attachment_id, '_pg_cutout', ['version' => $version, 'file' => $relative]);
+        } elseif (is_array($saved) && !empty($saved['file']) && is_file(path_join($upload['basedir'], (string) $saved['file'])) && ($saved['version'] ?? '') === $old_version) {
+            // Tách lại không được mà ảnh gốc không đổi: dùng tiếp ảnh tách theo cách cũ.
+            $png = (string) file_get_contents(path_join($upload['basedir'], (string) $saved['file']));
+            update_post_meta($attachment_id, '_pg_cutout', ['version' => $version, 'file' => (string) $saved['file']]);
         } else {
             update_post_meta($attachment_id, '_pg_cutout', ['version' => $version, 'failed' => time()]);
             $png = '';
@@ -554,6 +577,262 @@ trait SOCPostGenerationProductSourceTrait
         delete_transient($lock);
 
         return $png !== '' ? ['mimeType' => 'image/png', 'data' => base64_encode($png)] : [];
+    }
+
+    /**
+     * Phần ảnh gốc có tông xanh lá và tông hồng tím, để chọn màu nền tách.
+     *
+     * @return array{green: float, magenta: float}
+     */
+    private function cutout_key_shares(string $binary): array
+    {
+        $source = $binary !== '' ? @imagecreatefromstring($binary) : false;
+        if (!$source) {
+            return ['green' => 1.0, 'magenta' => 1.0];
+        }
+        $small = imagescale($source, 120, -1, IMG_BILINEAR_FIXED);
+        imagedestroy($source);
+        if (!$small) {
+            return ['green' => 1.0, 'magenta' => 1.0];
+        }
+        $green = $magenta = 0;
+        for ($y = 0, $h = imagesy($small); $y < $h; $y++) {
+            for ($x = 0; $x < 120; $x++) {
+                $rgb = imagecolorat($small, $x, $y);
+                [$r, $g, $b] = [($rgb >> 16) & 255, ($rgb >> 8) & 255, $rgb & 255];
+                $green += (int) ($g - max($r, $b) > 18);
+                $magenta += (int) (min($r, $b) - $g > 18);
+            }
+        }
+        imagedestroy($small);
+
+        return ['green' => $green / (120 * $h), 'magenta' => $magenta / (120 * $h)];
+    }
+
+    /**
+     * Đổi nền xanh lá hoặc hồng tím thành trong suốt, rồi cắt sát sản phẩm.
+     * - Nền và bóng đổ trên nền: loang từ mép ảnh qua mọi điểm còn sắc của nền, kể cả chỗ tối.
+     * - Khe hở nằm giữa sản phẩm: chỉ xoá khi màu gần trùng nền, để không đục mất chữ, logo cùng tông.
+     * - Viền sản phẩm: trong suốt dần và bỏ màu nền hắt lên.
+     * - Ảnh gốc cũng có tông màu nền ($same_tone, ví dụ lá cây, logo xanh): chỉ coi là nền khi màu gần như thuần.
+     * - Ảnh gốc không có tông đó mà sản phẩm vẫn ám màu nền là thuỷ tinh, nhựa trong: đổi phần ám thành độ trong suốt.
+     * Trả về PNG, hoặc chuỗi rỗng nếu mép ảnh không phải màu nền đã yêu cầu.
+     */
+    private function key_to_transparent(string $binary, string $key, bool $same_tone = false): string
+    {
+        $source = $binary !== '' ? @imagecreatefromstring($binary) : false;
+        if (!$source) {
+            return '';
+        }
+        $scale = min(1, 1024 / max(imagesx($source), imagesy($source)));
+        [$w, $h] = [max(1, (int) round(imagesx($source) * $scale)), max(1, (int) round(imagesy($source) * $scale))];
+        $image = imagecreatetruecolor($w, $h);
+        imagecopyresampled($image, $source, 0, 0, 0, 0, $w, $h, imagesx($source), imagesy($source));
+        imagedestroy($source);
+
+        $is_green = $key === 'green';
+        // Phần sắc nền trong một điểm màu: [chênh lệch, tỷ lệ so với độ sáng của điểm đó].
+        $tint = static function (int $rgb) use ($is_green): array {
+            [$r, $g, $b] = [($rgb >> 16) & 255, ($rgb >> 8) & 255, $rgb & 255];
+            [$high, $low] = $is_green ? [$g, max($r, $b)] : [min($r, $b), $g];
+
+            return [$high - $low, $high > 0 ? ($high - $low) / $high : 0];
+        };
+        $border = [];
+        for ($x = 0; $x < $w; $x += 4) {
+            array_push($border, $x, ($h - 1) * $w + $x);
+        }
+        for ($y = 0; $y < $h; $y += 4) {
+            array_push($border, $y * $w, $y * $w + $w - 1);
+        }
+        $sum = [0, 0, 0];
+        $match = 0;
+        foreach ($border as $i) {
+            $rgb = imagecolorat($image, $i % $w, intdiv($i, $w));
+            [$diff, $ratio] = $tint($rgb);
+            if ($diff > 90 && $ratio > 0.6) {
+                $match++;
+                $sum = [$sum[0] + (($rgb >> 16) & 255), $sum[1] + (($rgb >> 8) & 255), $sum[2] + ($rgb & 255)];
+            }
+        }
+        if ($match < count($border) * 0.8) {
+            imagedestroy($image);
+            return '';
+        }
+        $back = array_map(static fn(int $value): float => $value / $match, $sum);
+
+        $min_ratio = $same_tone ? 0.84 : 0.55;
+        // Sản phẩm cùng tông nền: chỗ rất tối chỉ là bóng đổ khi tối dần đều; đổi màu đột ngột là mép sản phẩm (lá tối).
+        $bright = $same_tone ? 0.4 * ($is_green ? $back[1] : min($back[0], $back[2])) : 0;
+        // 0: sản phẩm, 1: nền.
+        $clear = str_repeat("\0", $w * $h);
+        $queue = $border;
+        while ($queue) {
+            $i = array_pop($queue);
+            if ($clear[$i] === "\1") {
+                continue;
+            }
+            [$x, $y] = [$i % $w, intdiv($i, $w)];
+            [$diff, $ratio] = $tint(imagecolorat($image, $x, $y));
+            if ($diff < 22 || $ratio < $min_ratio) {
+                continue;
+            }
+            if ($diff < $bright) {
+                $smooth = false;
+                foreach ([[-2, 0], [2, 0], [0, -2], [0, 2]] as [$dx, $dy]) {
+                    [$nx, $ny] = [$x + $dx, $y + $dy];
+                    if ($nx >= 0 && $ny >= 0 && $nx < $w && $ny < $h && $clear[$ny * $w + $nx] === "\1") {
+                        $step = $tint(imagecolorat($image, $nx, $ny))[0] - $diff;
+                        if ($step > 16) {
+                            $smooth = false;
+                            break;
+                        }
+                        $smooth = true;
+                    }
+                }
+                if (!$smooth) {
+                    continue;
+                }
+            }
+            $clear[$i] = "\1";
+            if ($x > 0) $queue[] = $i - 1;
+            if ($x < $w - 1) $queue[] = $i + 1;
+            if ($y > 0) $queue[] = $i - $w;
+            if ($y < $h - 1) $queue[] = $i + $w;
+        }
+        for ($i = 0, $n = $w * $h; $i < $n; $i++) {
+            if ($clear[$i] === "\0") {
+                $rgb = imagecolorat($image, $i % $w, intdiv($i, $w));
+                if (abs((($rgb >> 16) & 255) - $back[0]) + abs((($rgb >> 8) & 255) - $back[1]) + abs(($rgb & 255) - $back[2]) < 70) {
+                    $clear[$i] = "\1";
+                }
+            }
+        }
+        $share = substr_count($clear, "\1") / ($w * $h);
+        if ($share < 0.05 || $share > 0.985) {
+            imagedestroy($image);
+            return '';
+        }
+
+        [$left, $top, $right, $bottom] = [$w, $h, 0, 0];
+        for ($y = 0; $y < $h; $y++) {
+            $row = substr($clear, $y * $w, $w);
+            // Bụi lẻ một hai điểm không tính vào khung sản phẩm.
+            if (substr_count($row, "\0") > 2) {
+                [$left, $right] = [min($left, (int) strpos($row, "\0")), max($right, (int) strrpos($row, "\0"))];
+                [$top, $bottom] = [min($top, $y), max($bottom, $y)];
+            }
+        }
+        $glass = false;
+        if (!$same_tone) {
+            // Ám màu nền trên hơn 4% sản phẩm mới là vật trong suốt; ít hơn chỉ là màu hắt nhẹ ở viền.
+            $tinted = $solid = 0;
+            for ($i = 0, $n = $w * $h; $i < $n; $i += 3) {
+                if ($clear[$i] === "\0") {
+                    [$diff, $ratio] = $tint(imagecolorat($image, $i % $w, intdiv($i, $w)));
+                    $solid++;
+                    $tinted += (int) ($diff > 40 && $ratio > 0.3);
+                }
+            }
+            $glass = $tinted > $solid * 0.04;
+        }
+        $back_diff = $is_green ? $back[1] - max($back[0], $back[2]) : min($back[0], $back[2]) - $back[1];
+        $pad = (int) round(max($right - $left, $bottom - $top) * 0.04);
+        [$left, $top] = [max(0, $left - $pad), max(0, $top - $pad)];
+        [$right, $bottom] = [min($w - 1, $right + $pad), min($h - 1, $bottom + $pad)];
+
+        $out = imagecreatetruecolor($right - $left + 1, $bottom - $top + 1);
+        imagealphablending($out, false);
+        imagesavealpha($out, true);
+        $transparent = imagecolorallocatealpha($out, 255, 255, 255, 127);
+        for ($y = $top; $y <= $bottom; $y++) {
+            for ($x = $left; $x <= $right; $x++) {
+                $i = $y * $w + $x;
+                // Vật trong suốt: độ trong tính theo từng điểm ở dưới, không cắt cứng thành từng mảng.
+                if (!$glass && $clear[$i] === "\1") {
+                    imagesetpixel($out, $x - $left, $y - $top, $transparent);
+                    continue;
+                }
+                $rgb = imagecolorat($image, $x, $y);
+                [$diff, $ratio] = $tint($rgb);
+                if ($glass && $diff > 0) {
+                    // Điểm màu = màu thật × độ đặc + màu nền × phần nhìn xuyên: giải ngược ra màu thật.
+                    $through = $diff / $back_diff;
+                    // 6% cuối là độ lệch màu tự nhiên của nền.
+                    $solid = max(0, (1 - $through - 0.06) / 0.94);
+                    if ($solid <= 0) {
+                        imagesetpixel($out, $x - $left, $y - $top, $transparent);
+                        continue;
+                    }
+                    $real = [];
+                    foreach ([16, 8, 0] as $channel => $shift) {
+                        $real[] = (int) max(0, min(255, round(((($rgb >> $shift) & 255) - $back[$channel] * $through) / (1 - $through))));
+                    }
+                    imagesetpixel($out, $x - $left, $y - $top, ((int) round(127 * (1 - $solid)) << 24) | ($real[0] << 16) | ($real[1] << 8) | $real[2]);
+                    continue;
+                }
+                if ($same_tone) {
+                    $rgb = $this->cutout_edge_pixel($image, $clear, $x, $y, $w, $h, $back);
+                    imagesetpixel($out, $x - $left, $y - $top, $rgb);
+                    continue;
+                }
+                $edge = false;
+                // Ba điểm sát nền mới là viền; phần trong giữ nguyên màu thật.
+                for ($step = 1; $diff > 0 && !$edge && $step <= 3; $step++) {
+                    $edge = $x >= $step && $clear[$i - $step] === "\1" || $x + $step < $w && $clear[$i + $step] === "\1"
+                        || $y >= $step && $clear[$i - $step * $w] === "\1" || $y + $step < $h && $clear[$i + $step * $w] === "\1";
+                }
+                if ($edge) {
+                    [$r, $g, $b] = [($rgb >> 16) & 255, ($rgb >> 8) & 255, $rgb & 255];
+                    [$r, $g, $b] = $is_green ? [$r, $g - $diff, $b] : [$r - $diff, $g, $b - $diff];
+                    $alpha = (int) round(127 * min(1, max(0, ($ratio - 0.12) / 0.5)));
+                    $rgb = ($alpha << 24) | ($r << 16) | ($g << 8) | $b;
+                }
+                imagesetpixel($out, $x - $left, $y - $top, $rgb);
+            }
+        }
+        imagedestroy($image);
+        ob_start();
+        imagepng($out);
+        imagedestroy($out);
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Điểm ở viền sản phẩm cùng tông với nền: so với màu bên trong ngay cạnh để biết nền lẫn vào bao nhiêu,
+     * nhờ vậy viền lá cây vẫn xanh còn viền chậu trắng không ám xanh. Điểm không ở viền giữ nguyên.
+     *
+     * @param array<int, float> $back Màu nền.
+     */
+    private function cutout_edge_pixel(\GdImage $image, string $clear, int $x, int $y, int $w, int $h, array $back): int
+    {
+        $rgb = imagecolorat($image, $x, $y);
+        for ($step = 1; $step <= 3; $step++) {
+            foreach ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [$dx, $dy]) {
+                [$bx, $by] = [$x + $dx * $step, $y + $dy * $step];
+                if ($bx < 0 || $by < 0 || $bx >= $w || $by >= $h || $clear[$by * $w + $bx] !== "\1") {
+                    continue;
+                }
+                $depth = 5 - $step;
+                [$ix, $iy] = [$x - $dx * $depth, $y - $dy * $depth];
+                if ($ix < 0 || $iy < 0 || $ix >= $w || $iy >= $h || $clear[$iy * $w + $ix] === "\1") {
+                    continue;
+                }
+                $inner = imagecolorat($image, $ix, $iy);
+                $dot = $length = 0.0;
+                foreach ([16, 8, 0] as $channel => $shift) {
+                    $toward = $back[$channel] - (($inner >> $shift) & 255);
+                    $dot += ((($rgb >> $shift) & 255) - (($inner >> $shift) & 255)) * $toward;
+                    $length += $toward * $toward;
+                }
+                $through = $length > 0 ? min(1, max(0, $dot / $length)) : 0;
+
+                return $through > 0.06 ? ((int) round(127 * $through) << 24) | ($inner & 0xFFFFFF) : $rgb;
+            }
+        }
+
+        return $rgb;
     }
 
     /**

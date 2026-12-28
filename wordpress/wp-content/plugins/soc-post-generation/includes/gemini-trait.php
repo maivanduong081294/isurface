@@ -4,12 +4,22 @@ trait SOCGeminiTrait
     public $apiKey;
     public $getAPI;
     public $apiKeyID = 0;
+    /** Thời gian chờ mặc định của lượt gọi kế tiếp, tính bằng giây. */
+    private int $requestTimeout = 600;
+
+    /** Bật khi lượt gọi được phép đổi key: quá $hedgeAfter giây chưa có trả lời thì hỏi thêm key khác song song. */
+    private bool $hedge = false;
+
+    /** Ba phần tư lượt gọi thành công xong trước mốc này (đo trên 375 lượt); chậm hơn thường là bị kẹt tới lúc quá giờ. */
+    private static int $hedgeAfter = 130;
     public $default_model = '';
     /** Độ phân giải ảnh AI tạo: 1K hoặc 2K. */
     public $imageSize = '1K';
     private $apiURL = 'https://generativelanguage.googleapis.com/v1beta';
     private $geminiQuotaPostId = 0;
     private $geminiQuotaKeyHash = '';
+    /** Việc viết và sửa bài khi chia việc cho hai AI: thà chờ model khác có lượt còn hơn dùng model yếu nhất. */
+    private $skipWeakestModel = false;
 
     public function __construct($getApi = true)
     {
@@ -21,7 +31,7 @@ trait SOCGeminiTrait
         $args = [
             'post_type' => 'gemini_api',
             'post_status' => 'publish',
-            'posts_per_page' => 1,
+            'posts_per_page' => 50,
             'suppress_filters' => false,
             'orderby' => [
                 'gemini_limit_clause' => 'ASC',
@@ -55,13 +65,29 @@ trait SOCGeminiTrait
         $posts = get_posts($args);
 
         if (!empty($posts)) {
-            $post = $posts[0];
+            // Mỗi key có hạn mức riêng theo model: chọn key còn model tốt nhất, ngang nhau thì theo thứ tự lâu chưa dùng.
+            $rank = array_map(fn($item): int => $this->bestModelRank((int) $item->ID), $posts);
+            $post = $posts[array_search(min($rank), $rank, true)];
             $this->apiKey = trim(get_post_meta($post->ID, 'pg_gemini_api_key', true));
             $this->apiKeyID = $post->ID;
             $this->setLimitApi(60, 'Get API');
         } else {
             $this->apiKey = '';
         }
+    }
+
+    /** Vị trí của model tốt nhất còn lượt của một key trong list_model(); hết sạch thì xếp cuối. */
+    private function bestModelRank(int $key_id): int
+    {
+        $limits = get_post_meta($key_id, 'gemini_model_limits', true);
+        $models = $this->list_model();
+        foreach ($models as $rank => $model) {
+            if ((int) (is_array($limits) ? ($limits[$model] ?? 0) : 0) <= time()) {
+                return $rank;
+            }
+        }
+
+        return count($models);
     }
 
     private function resetApi($apiKey)
@@ -116,11 +142,29 @@ trait SOCGeminiTrait
         return $this->apiKey;
     }
 
+    /** Key còn model viết nào dùng được ngay không, không tính model vừa hết lượt. */
+    private function has_open_model(string $apiKey, string $spent): bool
+    {
+        $limits = $this->getGeminiModelLimits($apiKey);
+        foreach ($this->list_model() as $model) {
+            if ($model !== $spent && (int) ($limits[$model] ?? 0) <= time()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function setLimitApi($seconds = 10, $model = '', $apiKey = '', $status_code = 0)
     {
         if ($this->apiKeyID > 0) {
             $dt = new DateTime();
             $dt->modify("+{$seconds} seconds");
+
+            // Hạn mức tính riêng từng model: hết lượt một model mà model khác còn thì key chỉ nghỉ một lát, không nghỉ cả ngày.
+            if ((int) $status_code === 429 && $apiKey && $this->has_open_model((string) $apiKey, (string) $model)) {
+                $dt = new DateTime('+10 seconds');
+            }
 
             if (isset($status_code) && $status_code && in_array($status_code, [403, 400, 429], true)) {
                 update_post_meta($this->apiKeyID, 'gemini_limit', $dt->format('Y-m-d H:i:s'));
@@ -233,7 +277,7 @@ trait SOCGeminiTrait
             ? (int) apply_filters('spg_gemini_connect_timeout', 10, $model, $url)
             : 10;
         $model_name = strtolower((string) $model);
-        $default_request_timeout = 600;
+        $default_request_timeout = $this->requestTimeout;
         $request_timeout = function_exists('apply_filters')
             ? (int) apply_filters('spg_gemini_request_timeout', $default_request_timeout, $model, $url)
             : $default_request_timeout;
@@ -254,9 +298,14 @@ trait SOCGeminiTrait
 
         // curl_setopt($ch, CURLOPT_PROXY, 'http://31.59.20.176:6754');
 
-        $rawResponse = curl_exec($ch);
-        $error = curl_error($ch);
-        $curl_errno = curl_errno($ch);
+        $own_key = (string) $this->apiKey;
+        if ($this->hedge && $request_timeout > self::$hedgeAfter) {
+            [$ch, $rawResponse, $error, $curl_errno] = $this->first_answer($ch, (string) $url, $model, $post_id);
+        } else {
+            $rawResponse = curl_exec($ch);
+            $error = curl_error($ch);
+            $curl_errno = curl_errno($ch);
+        }
         $curl_info = curl_getinfo($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
@@ -295,19 +344,134 @@ trait SOCGeminiTrait
 
         if ($httpCode === 429 && $model !== '') {
             $retryAfter = $this->getGeminiRetryDelay($headerText ?? '', $responseBody, 60);
-            $this->updateGeminiModelLimit($this->apiKey, $model, time() + $retryAfter);
+            // Model này không có lượt nào cho key: nghỉ riêng model đó một ngày, model khác vẫn dùng được.
+            $model_off = preg_match('/"quota_limit_value"\s*:\s*"0"/', (string) $responseBody) === 1;
+            $this->updateGeminiModelLimit($this->apiKey, $model, time() + ($model_off ? DAY_IN_SECONDS : $retryAfter));
             $this->setLimitApi($retryAfter, $model, $this->apiKey, 429);
         }
 
         $this->recordApiCall($this->apiKeyID, $model, $error === '' ? (int) $httpCode : 0, $error !== '' ? $error : (string) $responseBody, (string) $this->apiKey);
+
+        $result = ['response' => $responseBody, 'error' => $error, 'http_code' => $httpCode];
+        $timed_out = $curl_errno === 28 && (float) ($curl_info['connect_time'] ?? 0) > 0;
+        if ($this->is_gemini_key_invalid($result)) {
+            $this->disable_invalid_key((int) $this->apiKeyID, (string) $this->apiKey, $httpCode === 429 ? 'no_quota' : '');
+        }
 
         return [
             'success' => $rawResponse !== false && $error === '' && $httpCode === 200,
             'response' => $responseBody,
             'error' => $error,
             'http_code' => $httpCode,
+            'timed_out' => $timed_out,
+            'key' => $own_key !== (string) $this->apiKey ? (string) $this->apiKey : '', // Key gọi song song trả lời trước.
             'quota' => $quotaInfo // Trả về kèm thông tin Quota bóc tách được
         ];
+    }
+
+    /**
+     * Gửi request; lâu quá thì gửi thêm bằng key khác và lấy bên trả lời trước. Lượt đầu vẫn chạy tiếp nên không mất cơ hội.
+     * Key gọi thêm thắng thì trở thành key đang dùng, vì các bước sau nối tiếp hội thoại của chính key đó.
+     *
+     * @return array{0: CurlHandle, 1: string|false, 2: string, 3: int} Handle thắng, trả lời thô, lỗi, mã lỗi cURL.
+     */
+    private function first_answer(CurlHandle $main, string $url, string $model, int $post_id): array
+    {
+        $multi = curl_multi_init();
+        curl_multi_add_handle($multi, $main);
+        $started = microtime(true);
+        $last = null; // Kết quả của lượt đầu khi nó lỗi mà lượt gọi thêm còn đang chạy.
+        $extra = null;
+        $tries = 0;
+        $used = [(int) $this->apiKeyID => true];
+        $won = null;
+        do {
+            curl_multi_exec($multi, $running);
+            while ($done = curl_multi_info_read($multi)) {
+                $handle = $done['handle'];
+                $raw = $done['result'] === CURLE_OK ? curl_multi_getcontent($handle) : false;
+                $answer = [$handle, $raw, $done['result'] === CURLE_OK ? '' : (curl_error($handle) ?: curl_strerror($done['result'])), (int) $done['result']];
+                curl_multi_remove_handle($multi, $handle);
+                $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+                if ($handle === $main) {
+                    $last = $answer;
+                    if (($answer[3] === CURLE_OK && $status === 200) || !$extra) {
+                        $won = $answer;
+                    }
+                } elseif ($answer[3] === CURLE_OK && $status === 200) {
+                    $this->apiKey = $extra['key'];
+                    $this->apiKeyID = $extra['id'];
+                    $won = $answer;
+                    error_log("Gemini - {$post_id} - key gọi song song {$extra['id']} trả lời trước, sau " . round(microtime(true) - $started) . ' giây.');
+                } else {
+                    $body = $raw === false ? '' : substr($raw, (int) curl_getinfo($handle, CURLINFO_HEADER_SIZE));
+                    $failed = ['response' => $body, 'error' => $answer[2], 'http_code' => $status];
+                    $this->recordApiCall($extra['id'], $model, $status, $answer[2] ?: $body, $extra['key']);
+                    $this->updateGeminiModelLimit($extra['key'], $model, time() + ($status === 429 ? $this->quota_wait($failed, 60) : 60));
+                    curl_close($handle);
+                    if ($status === 503) {
+                        // Cả model đang quá tải: đổi thêm key cũng gặp đúng lỗi này, chỉ tốn lượt. Chờ tiếp lượt đầu.
+                        $tries = 4;
+                        error_log("Gemini - {$post_id} - {$model} báo quá tải ở key gọi song song {$extra['id']}, không hỏi thêm key nữa.");
+                    }
+                    $extra = null;
+                    if ($last) {
+                        $won = $last;
+                    }
+                }
+                if ($won) {
+                    break 2;
+                }
+            }
+            if (!$extra && !$last && $tries < 4 && microtime(true) - $started >= self::$hedgeAfter) {
+                $tries++;
+                $extra = $this->hedge_key($model, $used);
+                if ($extra) {
+                    $used[$extra['id']] = true;
+                    $extra['handle'] = curl_copy_handle($main);
+                    curl_setopt($extra['handle'], CURLOPT_URL, str_replace('key=' . $this->apiKey, 'key=' . $extra['key'], $url));
+                    curl_multi_add_handle($multi, $extra['handle']);
+                    error_log("Gemini - {$post_id} - {$model} chưa trả lời sau " . round(microtime(true) - $started) . " giây, hỏi thêm key {$extra['id']} song song.");
+                    $this->keep_article_step_alive();
+                } else {
+                    $tries = 4;
+                }
+            }
+            if (curl_multi_select($multi, 0.5) === -1) {
+                usleep(100000);
+            }
+        } while (true);
+
+        // Bỏ lượt còn đang chạy.
+        foreach ([$main, $extra['handle'] ?? null] as $handle) {
+            if ($handle && $handle !== $won[0]) {
+                curl_multi_remove_handle($multi, $handle);
+                curl_close($handle);
+            }
+        }
+        curl_multi_close($multi);
+
+        return $won;
+    }
+
+    /** Key khác còn lượt cho đúng model này, lâu chưa dùng nhất. @param array<int, bool> $used @return array{id: int, key: string}|null */
+    private function hedge_key(string $model, array $used): ?array
+    {
+        $found = null;
+        $oldest = '9999';
+        foreach (get_posts(['post_type' => 'gemini_api', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true, 'no_found_rows' => true]) as $id) {
+            $key = trim((string) get_post_meta($id, 'pg_gemini_api_key', true));
+            $limits = get_post_meta($id, 'gemini_model_limits', true);
+            $rest = (string) get_post_meta($id, 'gemini_limit', true);
+            if (isset($used[$id]) || $key === '' || (get_post_meta($id, 'pg_api_provider', true) ?: 'gemini') !== 'gemini'
+                || (int) (is_array($limits) ? ($limits[$model] ?? 0) : 0) > time() || $rest > gmdate('Y-m-d H:i:s') || $rest >= $oldest) {
+                continue;
+            }
+            $oldest = $rest;
+            $found = ['id' => (int) $id, 'key' => $key];
+        }
+
+        return $found;
     }
 
     /** @return array{0: string, 1: int} Tên hàm đang cần AI (nhãn ở apiPurposeLabels) và bài liên quan, 0 nếu không rõ. */
@@ -343,20 +507,17 @@ trait SOCGeminiTrait
             'extract_product_specs' => __('Lập bảng thông số', 'spg'),
             'handle_article_keywords' => __('Phân tích từ khoá', 'spg'),
             'handle_article_example' => __('Phân tích bài mẫu', 'spg'),
+            'research_article_facts' => __('Tra dữ kiện có nguồn', 'spg'),
             'handle_article_outline' => __('Lên outline', 'spg'),
             'handle_article_content' => __('Viết bài', 'spg'),
             'handle_article_main_fix' => __('Biên tập toàn bài', 'spg'),
-            'handle_article_analytic_source' => __('Tìm ý cần dẫn nguồn', 'spg'),
-            'handle_article_listing_source_allow' => __('Lập danh sách nguồn', 'spg'),
-            'handle_article_find_source' => __('Tìm nguồn', 'spg'),
-            'handle_article_find_source_v2' => __('Tìm nguồn', 'spg'),
-            'handle_article_add_source' => __('Chèn nguồn vào bài', 'spg'),
             'handle_article_meta' => __('Viết meta', 'spg'),
             'meta_generate_and_save' => __('Viết meta', 'spg'),
             'request_length_variants' => __('Chỉnh độ dài tiêu đề, mô tả', 'spg'),
             'quality_run_checklist' => __('Chấm checklist', 'spg'),
             'review_article_criteria' => __('Soát từng tiêu chí', 'spg'),
             'fix_review_findings' => __('Sửa các lỗi đã soát', 'spg'),
+            'settle_claims' => __('Chốt lại từng câu', 'spg'),
             'handle_article_fix_content' => __('Sửa lỗi theo checklist', 'spg'),
             'blog_brand_from_text' => __('Đọc nhận diện thương hiệu', 'spg'),
             'blog_proofread_positions' => __('Soát chữ trên ảnh', 'spg'),
@@ -417,6 +578,254 @@ trait SOCGeminiTrait
         ]));
     }
 
+    /**
+     * Hỏi model Gemini Decision: chỉ chấm và chọn, không viết chữ. Hạn mức free riêng và rất rộng, nên không
+     * đụng tới lượt của các model viết. Rỗng khi không hỏi được: nơi gọi phải chạy tiếp như không có bước này.
+     *
+     * @param array<string, array<string, mixed>> $questions Khoá => câu hỏi theo Decisions API (type, instructions, criteria).
+     * @return array<string, array<string, mixed>>
+     */
+    public function decide(string $input, array $questions): array
+    {
+        if (trim($input) === '' || !$questions) {
+            return [];
+        }
+        $model = 'gemini-decision-2';
+        $answers = $this->askWithSpareKey($model, 'https://generativelanguage.googleapis.com/v1beta/decisions', ['model' => $model, 'input' => $input, 'questions' => $questions], 25)['answers'] ?? null;
+
+        return is_array($answers) ? $answers : [];
+    }
+
+    /** Các bản Lite theo thứ tự dùng: bản đầu hết lượt ở mọi key thì sang bản sau. @return string[] */
+    private function lite_models(): array
+    {
+        return array_values((array) apply_filters('spg_gemini_lite_models', self::aiModels('lite')));
+    }
+
+    /**
+     * Hỏi Gemini bản Lite: nhanh, có hạn mức riêng, hợp việc phân tích, soát và viết ngắn. Hết lượt thì xoay key rồi xoay model.
+     * Chuỗi rỗng khi mọi bản Lite đều lỗi hoặc hết lượt, để nơi gọi dùng AI khác.
+     */
+    public function askLite(array $texts, string $system = '', string $own_key = ''): string
+    {
+        foreach ($this->lite_models() as $model) {
+            $text = $this->lite_text($this->askWithSpareKey($model, $this->lite_url($model), $this->lite_body($model, $texts, $system), 90, $own_key));
+            if ($text !== '') {
+                return $text;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Gửi nhiều câu hỏi độc lập tới Gemini Lite cùng lúc, mỗi câu một key. Câu lỗi được hỏi lại một lần, ưu tiên bản Lite khác.
+     * Câu nào vẫn lỗi thì không có trong kết quả, để nơi gọi tự hỏi lại lần lượt.
+     *
+     * @param array<string, string[]> $jobs Mỗi việc là các đoạn prompt.
+     * @param callable $before_batch Gọi trước mỗi nhóm, để làm mới mốc thời gian của bài.
+     * @return array<string, string>
+     */
+    private function askLiteTogether(array $jobs, string $system, callable $before_batch, int $size, string $own_key = ''): array
+    {
+        $answers = [];
+        $retry = [];
+        $first_pass = true;
+        $models = $this->lite_models();
+        $size = max(1, $size);
+        while ($jobs || ($first_pass && $retry)) {
+            if (!$jobs) {
+                $first_pass = false;
+                $jobs = $retry;
+                $models[] = array_shift($models);
+            }
+            $slots = [];
+            foreach ($models as $model) {
+                foreach ($this->spare_keys($model, $own_key) as $item) {
+                    $slots[] = $item + ['model' => $model];
+                    if (count($slots) >= $size) {
+                        break 2;
+                    }
+                }
+            }
+            if (!$slots) {
+                break;
+            }
+
+            $before_batch();
+            $batch = array_slice($jobs, 0, count($slots), true);
+            $jobs = array_diff_key($jobs, $batch);
+            $requests = [];
+            $used = [];
+            foreach ($batch as $id => $texts) {
+                $slot = $slots[count($used)];
+                $body = wp_json_encode($this->lite_body($slot['model'], $texts, $system), JSON_UNESCAPED_UNICODE);
+                if ($body === false) {
+                    continue;
+                }
+                $used[$id] = $slot;
+                $requests[$id] = [
+                    'url' => $this->lite_url($slot['model']),
+                    'type' => 'POST',
+                    'headers' => ['Content-Type' => 'application/json', 'x-goog-api-key' => $slot['key']],
+                    'data' => $body,
+                ];
+            }
+            if (!$requests) {
+                break;
+            }
+
+            $responses = \WpOrg\Requests\Requests::request_multiple($requests, [
+                'timeout' => 90,
+                'connect_timeout' => 15,
+                'verify' => ABSPATH . WPINC . '/certificates/ca-bundle.crt',
+            ]);
+            foreach ($used as $id => $slot) {
+                $response = $responses[$id] ?? null;
+                $ok = $response instanceof \WpOrg\Requests\Response;
+                $request = [
+                    'http_code' => $ok ? (int) $response->status_code : 0,
+                    'response' => $ok ? (string) $response->body : '',
+                    'error' => $ok ? '' : ($response instanceof Throwable ? $response->getMessage() : 'No response'),
+                ];
+                $text = $this->lite_text($this->read_spare_answer($slot['id'], $slot['key'], $slot['model'], $request));
+                if ($text !== '') {
+                    $answers[$id] = $text;
+                } elseif ($request['http_code'] !== 400) {
+                    $retry[$id] = $batch[$id];
+                }
+            }
+        }
+
+        return $answers;
+    }
+
+    private function lite_url(string $model): string
+    {
+        return "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+    }
+
+    private function lite_body(string $model, array $texts, string $system): array
+    {
+        $texts = array_filter(array_map('strval', array_values($texts)), static fn(string $text): bool => trim($text) !== '');
+        $data = [
+            'contents' => [['role' => 'user', 'parts' => array_map(fn(string $text): array => ['text' => $this->normalizeText($text)], array_values($texts))]],
+        ];
+        // Đời 2.x không nhận mức suy nghĩ kiểu này và trả lỗi 400.
+        if (!preg_match('/gemini-[12]\b/', $model)) {
+            $data['generationConfig'] = ['thinkingConfig' => ['thinkingLevel' => 'HIGH']];
+        }
+        if (trim($system) !== '') {
+            $data['system_instruction'] = ['parts' => [['text' => trim($system)]]];
+        }
+
+        return $data;
+    }
+
+    /** Phần chữ trong trả lời. Rỗng khi không có trả lời hoặc bị cắt giữa chừng. */
+    private function lite_text(array $result): string
+    {
+        if (($result['candidates'][0]['finishReason'] ?? '') === 'MAX_TOKENS') {
+            return '';
+        }
+        $text = '';
+        foreach ((array) ($result['candidates'][0]['content']['parts'] ?? []) as $part) {
+            $text .= empty($part['thought']) ? (string) ($part['text'] ?? '') : '';
+        }
+
+        return trim($text);
+    }
+
+    /** Key Gemini còn lượt cho model này, xáo trộn để chia đều; key riêng của cấu hình đứng đầu. @return array<int, array{id: int, key: string}> */
+    private function spare_keys(string $model, string $own_key = ''): array
+    {
+        $ids = get_posts([
+            'post_type' => 'gemini_api',
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'suppress_filters' => true,
+            'no_found_rows' => true,
+        ]);
+        shuffle($ids);
+        $keys = $own_key !== '' && !get_transient($this->own_key_wait($own_key, $model)) ? [['id' => 0, 'key' => $own_key]] : [];
+        foreach ($ids as $id) {
+            $key = trim((string) get_post_meta($id, 'pg_gemini_api_key', true));
+            if ($key !== '' && $key !== $own_key && (get_post_meta($id, 'pg_api_provider', true) ?: 'gemini') === 'gemini' && ($this->getGeminiModelLimits($key)[$model] ?? 0) <= time()) {
+                $keys[] = ['id' => (int) $id, 'key' => $key];
+            }
+        }
+
+        return $keys;
+    }
+
+    private function own_key_wait(string $key, string $model): string
+    {
+        return 'spg_lite_wait_' . md5($key . '|' . $model);
+    }
+
+    /** Gửi bằng một key Gemini còn lượt cho model này. Key hết lượt thì thử key khác; lỗi khác thì thử tối đa 4 lần. @return array Rỗng khi không có trả lời. */
+    private function askWithSpareKey(string $model, string $url, array $data, int $timeout, string $own_key = ''): array
+    {
+        $body = wp_json_encode($data, JSON_UNESCAPED_UNICODE);
+        if ($body === false) {
+            return [];
+        }
+        $failed = 0;
+        $limited = 0;
+        foreach ($this->spare_keys($model, $own_key) as ['id' => $id, 'key' => $key]) {
+            $response = wp_remote_post($url, [
+                'timeout' => $timeout,
+                'headers' => ['Content-Type' => 'application/json', 'x-goog-api-key' => $key],
+                'body' => $body,
+            ]);
+            $request = [
+                'http_code' => (int) wp_remote_retrieve_response_code($response),
+                'response' => wp_remote_retrieve_body($response),
+                'error' => is_wp_error($response) ? $response->get_error_message() : '',
+            ];
+            $answer = $this->read_spare_answer($id, $key, $model, $request);
+            if ($answer) {
+                return $answer;
+            }
+            $request['http_code'] === 429 ? $limited++ : $failed++;
+            if ($failed >= 4 || $limited >= 12 || $this->is_gemini_model_missing($request) || ($request['http_code'] === 400 && !$this->is_gemini_key_invalid($request))) {
+                break; // Model không còn hoặc lỗi 400 nằm ở nội dung gửi đi: đổi key cũng vậy.
+            }
+        }
+
+        return [];
+    }
+
+    /** Đọc trả lời, ghi trạng thái key và cho key nghỉ đúng model vừa hết lượt. @return array Rỗng khi lỗi. */
+    private function read_spare_answer(int $id, string $key, string $model, array $request): array
+    {
+        $this->recordApiCall($id, $model, $request['http_code'], $request['error'] ?: $request['response'], $key);
+        $answer = $request['http_code'] === 200 ? json_decode($request['response'], true) : null;
+        if (is_array($answer) && (isset($answer['answers']) || isset($answer['candidates'][0]['content']['parts']))) {
+            return $answer;
+        }
+        $this->log_gemini_request_error($model, $request);
+        if ($id > 0 && $this->is_gemini_key_invalid($request)) {
+            $this->disable_invalid_key($id, $key, $request['http_code'] === 429 ? 'no_quota' : '');
+        } elseif ($request['http_code'] === 429) {
+            $wait = $this->quota_wait($request, 60);
+            $id > 0
+                ? $this->updateGeminiModelLimit($key, $model, time() + $wait)
+                : set_transient($this->own_key_wait($key, $model), 1, $wait);
+        }
+
+        return [];
+    }
+
+    /** Số giây nghỉ khi hết lượt. Hết lượt của cả ngày thì nghỉ tới lúc Google tính ngày mới (nửa đêm giờ Thái Bình Dương), không thử lại mỗi phút. */
+    private function quota_wait(array $request, int $default): int
+    {
+        return preg_match('/per ?day/i', (string) ($request['response'] ?? ''))
+            ? (new DateTime('tomorrow', new DateTimeZone('America/Los_Angeles')))->getTimestamp() - time()
+            : $this->getGeminiRetryDelay('', $request['response'] ?? '', $default);
+    }
+
     private function gemini_request_error(array $request): array
     {
         $decoded = json_decode((string) ($request['response'] ?? ''));
@@ -458,11 +867,53 @@ trait SOCGeminiTrait
             || in_array(strtolower($error['code']), ['503', 'service_unavailable', 'unavailable'], true);
     }
 
+    /** Google đã bỏ model này hoặc tên model gõ sai. Khác với 404 do không tìm thấy hội thoại cũ. */
+    private function is_gemini_model_missing(array $request): bool
+    {
+        $error = $this->gemini_request_error($request);
+
+        return $error['status'] === 404 && preg_match('/^\s*(?:this )?models?\b/i', $error['message']) === 1;
+    }
+
+    /** Chuyển key bị Google từ chối sang riêng tư để không dùng nữa. Sửa key rồi đăng lại là dùng tiếp. */
+    private function disable_invalid_key(int $key_id, string $key, string $reason = ''): void
+    {
+        // Chỉ tắt đúng mục đang chứa key vừa bị từ chối: có thể người dùng đã thay key khác trong lúc chờ.
+        if ($key_id <= 0 || $key === '' || get_post_type($key_id) !== 'gemini_api' || get_post_status($key_id) !== 'publish'
+            || trim((string) get_post_meta($key_id, 'pg_gemini_api_key', true)) !== $key) {
+            return;
+        }
+        wp_update_post(['ID' => $key_id, 'post_status' => 'private']);
+        delete_post_meta($key_id, 'gemini_limit');
+        update_post_meta($key_id, 'pg_api_off_reason', $reason);
+        error_log("API Gemini - key ID: {$key_id} không dùng được, đã chuyển sang riêng tư.");
+    }
+
+    /** Key bị từ chối ở mọi model: key sai, dự án không có gói miễn phí hoặc được cấp 0 lượt. Không phải do nội dung yêu cầu. */
+    private function is_gemini_key_invalid(array $request): bool
+    {
+        $error = $this->gemini_request_error($request);
+        if ($error['status'] === 429) {
+            return $this->is_gemini_quota_zero((string) ($request['response'] ?? ''));
+        }
+
+        return in_array($error['status'], [400, 401, 403], true)
+            && preg_match('/api[ _]key (?:not valid|not found|expired|invalid)|API_KEY_INVALID|reported as leaked|free tier is not available/i', $error['message'] . ' ' . (string) ($request['response'] ?? '')) === 1;
+    }
+
+    /** Cả dự án của key được cấp 0 lượt, khác với hết lượt tạm thời hoặc chỉ một model không có lượt. */
+    private function is_gemini_quota_zero(string $response): bool
+    {
+        return preg_match('/"quota_limit_value"\s*:\s*"0"/', $response) === 1
+            && preg_match('/"quota_limit"\s*:\s*"[^"]*PerProject[^"]*"/', $response) === 1
+            && stripos($response, 'PerModel') === false;
+    }
+
     private function send_json_request_with_model_rotation(
         string $url,
         array $data,
-        string $apiKey,
-        string $apiModel,
+        string &$apiKey,
+        string &$apiModel,
         int $maxRotations = 2
     ): array {
         $models       = $this->list_model();
@@ -473,15 +924,80 @@ trait SOCGeminiTrait
         }
         $currentIndex = (int) $currentIndex;
         $attempt       = 0;
+        $badKeys       = 0;
+        $busyKeys      = 0;
+        $wantedModel   = $apiModel;
+        $timeouts      = 0;
+        $missing       = 0;
+        // Đang nối tiếp hội thoại hoặc dùng key riêng thì không đổi được key, nên phải chờ đủ lâu ngay từ đầu.
+        $canSwitchKey  = $this->apiKeyID > 0 && !isset($data['previous_interaction_id']);
 
         while (true) {
-            $request = $this->sendJsonRequest($url, $data);
-            if (!$this->is_gemini_model_unavailable($request) || $attempt >= $maxRotations) {
+            // Hầu hết lượt chạy tốt xong trước mốc này; lâu hơn thì hỏi lại bằng key khác nhanh hơn là chờ tiếp.
+            // Lần cuối chờ đủ lâu, để lúc Gemini chậm toàn bộ thì bài vẫn viết được.
+            $this->requestTimeout = $canSwitchKey && $timeouts < 2 ? 285 : 600;
+            $this->hedge = $canSwitchKey;
+            try {
+                $request = $this->sendJsonRequest($url, $data);
+            } finally {
+                $this->requestTimeout = 600;
+                $this->hedge = false;
+            }
+            if (($request['key'] ?? '') !== '') {
+                $url = str_replace('key=' . $apiKey, 'key=' . $request['key'], $url);
+                $apiKey = $request['key'];
+            }
+            $invalid = $this->is_gemini_key_invalid($request);
+            // Key hết lượt (429), hoặc đã thử đủ model mà vẫn quá tải: key khác có thể còn lượt.
+            $error = $this->gemini_request_error($request);
+            $busy = !$invalid && $busyKeys < 4 && ($error['status'] === 429
+                || ($attempt >= $maxRotations && $busyKeys < 2 && $this->is_gemini_model_unavailable($request)));
+            $timedOut = !$invalid && $canSwitchKey && $timeouts < 2 && !empty($request['timed_out']);
+            if ($timedOut) {
+                $busy = true;
+                $timeouts++;
+                $busyKeys--; // Quá giờ có số lần thử riêng, không trừ vào lượt đổi key vì hết lượt.
+                $this->keep_article_step_alive();
+            }
+            if ($invalid || ($busy && $this->apiKeyID > 0 && !isset($data['previous_interaction_id']))) {
+                // Key sai đã được chuyển sang riêng tư: gửi lại bằng key khác. Đang nối tiếp hội thoại thì không đổi được key.
+                if ($this->apiKeyID <= 0 || isset($data['previous_interaction_id']) || $badKeys >= 20) {
+                    return $request;
+                }
+                if ($busy) {
+                    $this->updateGeminiModelLimit($apiKey, $apiModel, time() + ($error['status'] === 429 ? $this->quota_wait($request, 60) : 60));
+                    $busyKeys++;
+                    $attempt = 0;
+                } else {
+                    $badKeys++;
+                }
+                $this->log_gemini_request_error($apiModel, $request);
+                $this->initApi();
+                $nextKey = (string) $this->apiKey;
+                $nextModel = $nextKey !== '' && $nextKey !== $apiKey ? $this->checkModel($nextKey, $busy ? $wantedModel : $apiModel) : '';
+                if ($nextModel === '') {
+                    return $request;
+                }
+                $url = str_replace(['key=' . $apiKey, '/models/' . $apiModel . ':'], ['key=' . $nextKey, '/models/' . $nextModel . ':'], $url);
+                if (isset($data['model'])) {
+                    $data['model'] = 'models/' . $nextModel;
+                }
+                $apiKey = $nextKey;
+                $apiModel = $nextModel;
+                $currentIndex = (int) array_search($apiModel, $models, true);
+                continue;
+            }
+            // Model không còn thì sang model kế, không trừ vào số lần thử vì quá tải.
+            $gone = $missing < count($models) && $this->is_gemini_model_missing($request);
+            if (!$gone && (!$this->is_gemini_model_unavailable($request) || $attempt >= $maxRotations)) {
                 return $request;
             }
 
             // Tạm tránh model đang quá tải để request kế tiếp không tiếp tục dồn vào đó.
-            $this->updateGeminiModelLimit($apiKey, $apiModel, time() + 60);
+            $this->updateGeminiModelLimit($apiKey, $apiModel, time() + ($gone ? DAY_IN_SECONDS : 60));
+            if ($gone) {
+                $this->log_gemini_request_error($apiModel, $request);
+            }
 
             $nextModel = '';
             for ($i = 1; $i <= count($models); $i++) {
@@ -513,7 +1029,19 @@ trait SOCGeminiTrait
             }
 
             $apiModel = $nextModel;
-            $attempt++;
+            $gone ? $missing++ : $attempt++;
+        }
+    }
+
+    /** Sắp gọi lại sau khi chờ lâu: gia hạn cho bước đang chạy, để cron khác không tưởng bước đã chết mà chạy trùng. */
+    private function keep_article_step_alive(): void
+    {
+        if ((int) ini_get('max_execution_time') > 0 && function_exists('set_time_limit')) {
+            @set_time_limit(660);
+        }
+        $post_id = $this->getGeminiRequestPostId();
+        if ($post_id > 0 && (int) get_post_meta($post_id, 'pg_crawl_progress', true) === 1) {
+            update_post_meta($post_id, 'pg_crawl_progress_datetime', current_time('mysql', true));
         }
     }
 
@@ -614,7 +1142,7 @@ trait SOCGeminiTrait
 
         $this->geminiQuotaPostId = 0;
         $this->geminiQuotaKeyHash = $keyHash;
-        if ($this->apiKeyID > 0 && get_post($this->apiKeyID)) {
+        if ($this->apiKeyID > 0 && $apiKey === (string) $this->apiKey && get_post($this->apiKeyID)) {
             $this->geminiQuotaPostId = (int) $this->apiKeyID;
             return $this->geminiQuotaPostId;
         }
@@ -848,16 +1376,11 @@ trait SOCGeminiTrait
 
     public function list_model($model = -1)
     {
-        $models = [
-            'gemini-helium',
-            'gemini-4-hydrogen',
-            'gemini-3.8-flash',
-            'gemini-3.7-flash',
-            'gemini-3.6-flash',
-            'gemini-3.5-flash',
-            'gemini-3-flash-preview',
-            // 'gemini-2.5-flash',
-        ];
+        $models = self::aiModels('gemini');
+        // Model cuối danh sách mặc định viết dài gần gấp đôi yêu cầu và hay tự thêm số liệu.
+        if ($this->skipWeakestModel && $models === self::defaultAiModels()['gemini']) {
+            array_pop($models);
+        }
 
         if ($model < 0) {
             return $models;
@@ -1963,19 +2486,30 @@ trait SOCGeminiTrait
         return $images;
     }
 
+    /** Gọi lần lượt các model vẽ hình tới khi một model trả lời. @return array{0: string, 1: array} */
+    private function requestImage(callable $path, string $api_key, callable $body): array
+    {
+        $model = '';
+        $request = [];
+        foreach (self::aiModels('gemini_image') as $model) {
+            $request = $this->sendJsonRequest(sprintf('%s/%s?key=%s', $this->apiURL, $path($model), $api_key), $body($model));
+            if ($request['success']) {
+                break;
+            }
+            $this->log_gemini_request_error($model, $request);
+        }
+
+        return [$model, $request];
+    }
+
     public function generator_image_AI(array $prompts, $ratio = '16:9', $imageData = [], $systemInstruction = '')
     {
-        $apiVIPKey = get_option('options_content_ai_api_vip', false);
-        $apiKey = $this->apiKey;
-        $model = $apiVIPKey ? 'gemini-3.1-flash-image-preview' : ($this->default_model ?: 'gemini-2.0-flash-preview-image-generation');
-        $apiKey = $this->checkApi($apiKey);
+        $apiKey = $this->checkApi($this->apiKey);
         if (!$apiKey) {
             error_log('Không còn API Gemini khả dụng' . $this->getOriginLabel());
             return 'No response returned!';
         }
 
-        $model = 'gemini-3.1-flash-lite-image';
-        $url = sprintf('%s/models/%s:generateContent?key=%s', $this->apiURL, $model, $apiKey);
         $contentParts = [];
         if (is_array($imageData) && !empty($imageData) && isset($imageData['mimeType'], $imageData['data'])) {
             $contentParts[] = ['inlineData' => ['mimeType' => $imageData['mimeType'], 'data' => $imageData['data']]];
@@ -2000,13 +2534,10 @@ trait SOCGeminiTrait
             $data['systemInstruction'] = ['parts' => [['text' => $systemInstruction]]];
         }
 
-        if (in_array($model, ['gemini-3.1-flash-image-preview', 'gemini-3.1-flash-lite-image'])) {
-            $data['generationConfig']['imageConfig'] = ['aspectRatio' => $ratio];
-        }
+        $data['generationConfig']['imageConfig'] = ['aspectRatio' => $ratio];
 
-        $request = $this->sendJsonRequest($url, $data);
+        [$model, $request] = $this->requestImage(static fn(string $model): string => "models/{$model}:generateContent", $apiKey, static fn(string $model): array => $data);
         if (!$request['success']) {
-            $this->log_gemini_request_error($model, $request);
             $error = $this->gemini_request_error($request);
             return ['error' => ['code' => $error['code'] !== '' ? $error['code'] : 'fail', 'message' => $error['message']]];
         }
@@ -2037,17 +2568,12 @@ trait SOCGeminiTrait
             return $this->runProviderChain(__FUNCTION__, func_get_args());
         }
 
-        $apiVIPKey = get_option('options_content_ai_api_vip', false);
-        $apiKey = $this->apiKey;
-        $model = $apiVIPKey ? 'gemini-3.1-flash-image-preview' : ($this->default_model ?: 'gemini-2.0-flash-preview-image-generation');
-        $apiKey = $this->checkApi($apiKey);
+        $apiKey = $this->checkApi($this->apiKey);
         if (!$apiKey) {
             error_log('Không còn API Gemini khả dụng' . $this->getOriginLabel());
             return 'No response returned!';
         }
 
-        $model = 'gemini-3.1-flash-lite-image';
-        $url = sprintf('%s/models/%s:generateContent?key=%s', $this->apiURL, $model, $apiKey);
         $data = [
             'contents' => [[
                 'role' => 'user',
@@ -2063,13 +2589,10 @@ trait SOCGeminiTrait
         if ($system) {
             $data['systemInstruction'] = ['parts' => [['text' => $system]]];
         }
-        if (in_array($model, ['gemini-3.1-flash-image-preview', 'gemini-3.1-flash-lite-image'])) {
-            $data['generationConfig']['imageConfig'] = ['aspectRatio' => $ratio];
-        }
+        $data['generationConfig']['imageConfig'] = ['aspectRatio' => $ratio];
 
-        $request = $this->sendJsonRequest($url, $data);
+        [$model, $request] = $this->requestImage(static fn(string $model): string => "models/{$model}:generateContent", $apiKey, static fn(string $model): array => $data);
         if (!$request['success']) {
-            $this->log_gemini_request_error($model, $request);
             $error = $this->gemini_request_error($request);
             return ['error' => ['code' => $error['code'] !== '' ? $error['code'] : 'fail', 'message' => $error['message']]];
         }
@@ -2108,7 +2631,6 @@ trait SOCGeminiTrait
             return ['error' => ['code' => 'api_not_available', 'message' => 'No response returned!']];
         }
 
-        $url = sprintf('%s/interactions/?key=%s', $this->apiURL, $apiKey);
         $generationConfig = [
             'temperature' => 1,
             'thinking_level' => 'high',
@@ -2121,11 +2643,7 @@ trait SOCGeminiTrait
             $generationConfig['image_config']['aspect_ratio'] = $ratio;
         }
 
-        // $model = $pro ? 'models/gemini-3-pro-image' : 'models/gemini-3.1-flash-image';
-        // $model = 'models/gemini-3.1-flash-image';
-        $model = 'models/gemini-3.1-flash-lite-image';
         $data = [
-            'model' => $model,
             'input' => $prompts,
             'generation_config' => $generationConfig,
             'response_modalities' => ['text', 'image'],
@@ -2139,9 +2657,8 @@ trait SOCGeminiTrait
             $data['system_instruction'] = $system;
         }
 
-        $request = $this->sendJsonRequest($url, $data);
+        [$model, $request] = $this->requestImage(static fn(): string => 'interactions/', $apiKey, static fn(string $model): array => ['model' => 'models/' . $model] + $data);
         if (!$request['success']) {
-            $this->log_gemini_request_error($model, $request);
             $error = $this->gemini_request_error($request);
             return ['error' => ['code' => $error['code'] !== '' ? $error['code'] : 'fail', 'message' => $error['message']]];
         }

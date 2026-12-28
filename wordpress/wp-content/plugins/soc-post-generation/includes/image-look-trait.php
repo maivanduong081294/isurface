@@ -708,41 +708,94 @@ trait SOCPostGenerationImageLookTrait
         $system = <<<'SYSTEM'
         Bạn kiểm tra ảnh sản phẩm do AI vẽ trước khi đăng. Ảnh đạt là một ảnh chụp sản phẩm trong một bối cảnh liền mạch, có thể có khoảng trống để in chữ sau.
         Ảnh lỗi khi có một trong các điều sau:
-        - text: có chữ nằm ngoài thân và bao bì sản phẩm, như tiêu đề, khẩu hiệu, đoạn văn, danh sách, bảng, nhãn chú thích, hoặc chữ méo, vô nghĩa.
-        - collage: ảnh ghép nhiều khung, chia đôi, có một phần là banner, poster, trang giấy, trang web, hoặc giao diện.
+        - text: có chữ nằm ngoài thân và bao bì sản phẩm, như tiêu đề, khẩu hiệu, đoạn văn, danh sách, bảng, nhãn chú thích, hoặc chữ méo, vô nghĩa. Chỉ báo text khi chép lại được chữ đó vào reason; hình vẽ, đường nét, ký hiệu không phải là chữ.
+        - collage: ảnh ghép nhiều khung, chia đôi, có banner, poster, trang giấy, trang web hoặc giao diện phẳng dán chồng lên ảnh chụp. Hai, ba sản phẩm khác loại đặt cạnh nhau trong cùng một cảnh chụp liền mạch thì không phải collage. Tờ giấy, bản vẽ, sổ, sách, màn hình là đồ vật thật nằm trong cảnh, nghiêng theo phối cảnh của mặt bàn hay bức tường, cũng không phải collage.
         - label: chữ lớn, dễ đọc trên nhãn hoặc bao bì sản phẩm (tên sản phẩm, tên hãng, tiêu đề nhãn) bị sai chính tả, thiếu hoặc thừa chữ cái, méo thành chữ vô nghĩa, ví dụ "Prodnct", "Produce Nane".
-        Không tính là lỗi: chữ, logo, nhãn in đúng trên chính sản phẩm hoặc bao bì; chữ rất nhỏ trên nhãn bị mờ; một watermark nhỏ ở góc.
-        Chỉ trả về JSON, không giải thích: {"defect": "", "reason": "", "box_2d": [ymin, xmin, ymax, xmax]}.
+        Không tính là lỗi: chữ, logo, nhãn in đúng trên chính sản phẩm hoặc bao bì; chữ rất nhỏ trên nhãn bị mờ; nét vẽ, ký hiệu, chữ nhỏ không đọc được trên đồ vật bày trong cảnh (bản vẽ, sổ, sách, màn hình) hoặc trên nút, bảng điều khiển của sản phẩm; một watermark nhỏ ở góc.
+        Chỉ trả về JSON, không giải thích: {"defect": "", "reason": "", "products": [{"name": "", "box_2d": [ymin, xmin, ymax, xmax]}]}.
         - defect là "text", "collage", "label" hoặc "" nếu ảnh đạt; reason ngắn gọn bằng tiếng Việt.
-        - box_2d là khung bao sát riêng sản phẩm chính (thân, bao bì, nắp), toạ độ từ 0 đến 1000. Không tính đạo cụ, kệ, cây, bàn, bóng đổ hay hậu cảnh. Phần trong suốt của sản phẩm (túi, chai, hộp kính) cũng nằm trong khung. Không có sản phẩm thì để mảng rỗng.
+        - products là các sản phẩm chính trong ảnh, mỗi sản phẩm một phần tử, ảnh so sánh có hai, ba sản phẩm thì hai, ba phần tử. name là tên ngắn gọn; box_2d là khung bao sát riêng sản phẩm đó (thân, bao bì, nắp), toạ độ từ 0 đến 1000. Không tính đạo cụ, chén bát, nguyên liệu bày kèm, kệ, bệ, cây, bàn, bóng đổ hay hậu cảnh. Phần trong suốt của sản phẩm (túi, chai, hộp kính) cũng nằm trong khung. Không có sản phẩm thì để mảng rỗng.
         SYSTEM;
 
+        $ask = fn(): ?array => $this->ask_photo_review($partner_id, base64_encode($jpeg), $system);
+        $review = $ask();
+        if ($review === null) {
+            return $none;
+        }
+        // AI thỉnh thoảng báo lỗi bừa. Hỏi lại một lần rẻ hơn vẽ lại cả ảnh: chỉ tính là lỗi khi cả hai lần đều báo.
+        if ($review['defect'] !== '' && ($again = $ask()) !== null && $again['defect'] === '') {
+            return ['defect' => '', 'box' => $again['box'] ?: $review['box']];
+        }
+
+        return $review;
+    }
+
+    /** @return array{defect: string, box: float[]}|null Một lượt AI xem ảnh; null nếu AI không trả lời được. */
+    private function ask_photo_review(int $partner_id, string $jpeg, string $system): ?array
+    {
         $gemini = new SOCGemini();
         $key = $this->getApiKeyContent($partner_id);
         if ($key) {
             $gemini->setDefaultAPIKey($key);
         }
-        $response = $gemini->generate_content_image_AI(['Kiểm tra ảnh này.'], ['mimeType' => 'image/jpeg', 'data' => base64_encode($jpeg)], $system);
-        if (!is_string($response) || !$this->is_valid_response($response)) {
-            return $none;
-        }
-        $data = $this->handle_gemini_json($response);
+        $response = $gemini->generate_content_image_AI(['Kiểm tra ảnh này.'], ['mimeType' => 'image/jpeg', 'data' => $jpeg], $system);
+        $data = is_string($response) && $this->is_valid_response($response) ? $this->handle_gemini_json($response) : null;
         if (!is_array($data)) {
-            return $none;
+            return null;
         }
         $defect = (string) ($data['defect'] ?? '');
-        // box_2d là [ymin, xmin, ymax, xmax] theo thang 1000; đổi về [trái, trên, phải, dưới] theo tỷ lệ.
-        $box = array_values(array_filter((array) ($data['box_2d'] ?? []), 'is_numeric'));
-        $box = count($box) === 4 && $box[2] > $box[0] && $box[3] > $box[1]
-            ? array_map(static fn($value): float => max(0, min(1, (float) $value / 1000)), [$box[1], $box[0], $box[3], $box[2]])
-            : [];
 
         return [
             'defect' => in_array($defect, ['text', 'collage', 'label'], true)
                 ? trim($defect . ': ' . (is_scalar($data['reason'] ?? null) ? (string) $data['reason'] : ''), ': ')
                 : '',
-            'box' => $box,
+            'box' => self::review_products_box($data),
         ];
+    }
+
+    /**
+     * Gộp khung riêng của từng sản phẩm thành một khung bao trọn. Hỏi từng sản phẩm vì AI khoanh sát hơn hẳn
+     * so với xin một khung chung: khung chung hay lấy cả bệ, khoảng trống hoặc sót một phần sản phẩm.
+     *
+     * @return float[]
+     */
+    private static function review_products_box(array $data): array
+    {
+        $boxes = array_values(array_filter(array_map(
+            static fn($item): array => is_array($item) ? self::review_box($item) : [],
+            is_array($data['products'] ?? null) ? $data['products'] : []
+        )));
+        if (!$boxes) {
+            // AI trả thẳng một khung chung như cách hỏi cũ.
+            return self::review_box($data);
+        }
+
+        return [
+            min(array_column($boxes, 0)),
+            min(array_column($boxes, 1)),
+            max(array_column($boxes, 2)),
+            max(array_column($boxes, 3)),
+        ];
+    }
+
+    /**
+     * Đổi khung AI trả về thang 1000 thành [trái, trên, phải, dưới] theo tỷ lệ 0 đến 1; rỗng nếu khung hỏng.
+     * Gemini trả box_2d [ymin, xmin, ymax, xmax], Agnes trả bbox_2d [x1, y1, x2, y2] (xem agnesBoxPrompt).
+     *
+     * @return float[]
+     */
+    private static function review_box(array $data): array
+    {
+        $xy = isset($data['bbox_2d']);
+        $box = array_values(array_filter((array) ($data[$xy ? 'bbox_2d' : 'box_2d'] ?? []), 'is_numeric'));
+        if (count($box) !== 4 || $box[2] <= $box[0] || $box[3] <= $box[1]) {
+            return [];
+        }
+
+        return array_map(
+            static fn($value): float => max(0, min(1, (float) $value / 1000)),
+            $xy ? $box : [$box[1], $box[0], $box[3], $box[2]]
+        );
     }
 
     /** Lời dặn thêm khi vẽ lại một ảnh bị lỗi. */
@@ -854,6 +907,11 @@ trait SOCPostGenerationImageLookTrait
         - Mỗi label đọc riêng vẫn trọn nghĩa. Không kết thúc bằng động từ thiếu bổ ngữ (sai: "Bệnh nền cần hỏi", "Nên tham khảo"; đúng: "Bệnh nền hỏi bác sĩ").
         - Giữ đúng nghĩa của từng ý. Nội dung có cả nhóm nên và nhóm không nên (phù hợp và không phù hợp, ưu điểm và nhược điểm): mọi ý phải đúng với title. Hoặc chỉ chọn ý của một nhóm và title nêu đúng nhóm đó, hoặc title nói chung và label của ý thuộc nhóm không nên nói rõ điều đó, ví dụ "Bệnh cấp tính không nên dùng". Không để ý thuộc nhóm không nên nằm dưới title nói về nhóm phù hợp.
         - Nếu chủ đề là so sánh: title nêu các bên được so sánh; mỗi label là một điểm khác và có tên bên đó, ví dụ "Bản Pro 6,7 inch"; detail nói bên còn lại hoặc lợi ích, ví dụ "Bản thường 6,1 inch".
+
+        Trường thêm, đặt cùng cấp với title và points. Vẫn viết đủ title và points như trên. Nội dung có sẵn đủ dữ liệu cho trường nào thì phải thêm trường đó, tối đa một trường; chủ đề so sánh thì xét table trước. Tiêu chí nào thiếu dữ liệu của dù chỉ một bên thì bỏ tiêu chí đó; không đủ số dòng tối thiểu thì bỏ hẳn trường, không đoán, không ghi "Không rõ". Chữ trong các trường này cũng theo quy tắc ở trên.
+        - table: nội dung so sánh 2 đến 3 sản phẩm hoặc loại theo cùng các tiêu chí. {"columns": ["Bản Pro", "Bản thường"], "main": "Bản Pro", "rows": [{"name": "Màn hình", "cells": ["6,7 inch", "6,1 inch"]}]}. rows có 3 đến 4 tiêu chí, name tối đa 16 ký tự; mỗi cell tối đa 22 ký tự, đúng thứ tự columns, đúng số liệu của sản phẩm ở cột đó và đúng tiêu chí của dòng đó. main là tên cột của sản phẩm chính mà bài viết về; các bên ngang hàng, không có sản phẩm chính thì để "".
+        - choose: nội dung hướng dẫn chọn loại, cỡ hoặc mức theo từng nhu cầu. [{"when": "3 đến 4 người", "value": "5 lít", "detail": "Nấu bữa chính mỗi ngày"}]. 2 đến 4 dòng; when tối đa 24 ký tự; value là lựa chọn tương ứng, càng ngắn càng tốt, tối đa 18 ký tự.
+        - schedule: nội dung nêu liều lượng hoặc cách dùng theo mốc thời gian. [{"when": "Sáng", "value": "3 giọt", "detail": "Trước kem chống nắng"}]. 2 đến 4 dòng theo thứ tự thời gian; when là mốc như Sáng, Tối, Tuần 1, tối đa 12 ký tự; value tối đa 16 ký tự.
         RULES;
     }
 
@@ -868,7 +926,7 @@ trait SOCPostGenerationImageLookTrait
         $need = $need >= 3 ? $need : 0;
         $flags = [
             'complete' => $need > 0,
-            'warning' => (bool) preg_match('/lưu ý|cảnh báo|chống chỉ định|thận trọng|không nên|không dùng|tác dụng phụ|rủi ro|nguy hiểm|an toàn/iu', $topic . ' ' . ($draft['title'] ?? '')),
+            'warning' => (bool) preg_match('/lưu ý|cảnh báo|chống chỉ định|thận trọng|không nên|không dùng(?! (?:quá )?(?:nhiều|dầu|điện|pin|hóa chất|hoá chất|chất bảo quản|đến|tới)(?!\p{L}))|tác dụng phụ|rủi ro|nguy hiểm|an toàn/iu', $topic . ' ' . ($draft['title'] ?? '')),
             'steps' => (bool) preg_match('/cách |các bước|bước \d|hướng dẫn|quy trình|thao tác|lắp đặt|cài đặt|sử dụng thế nào|làm sao/iu', $topic),
             'compare' => (bool) preg_match('/so sánh|khác nhau|khác biệt|\bvs\b|đời trước|thế hệ trước|thế hệ mới/iu', $topic),
         ];
@@ -897,9 +955,9 @@ trait SOCPostGenerationImageLookTrait
             }
             $data = $this->handle_gemini_json($response);
             $text = $this->clean_image_overlay_text(is_array($data) ? $data : [], $topic, $content);
-            if (count($text['points']) > count($best['points'])) {
-                $best = $text;
-            }
+            // Bảng, lựa chọn hoặc lịch dùng của lượt trước vẫn đúng: lượt hỏi thêm ý không được làm mất.
+            $extras = array_intersect_key($best, ['table' => 1, 'choose' => 1, 'schedule' => 1]);
+            $best = (count($text['points']) > count($best['points']) ? $text : $best) + array_intersect_key($text, ['table' => 1, 'choose' => 1, 'schedule' => 1]) + $extras;
         }
 
         return $this->sort_caution_points($this->topic_image_points($best, $topic) + $flags);
@@ -917,7 +975,7 @@ trait SOCPostGenerationImageLookTrait
             return $text;
         }
         // "Tránh ánh nắng", "tránh va đập" là cách bảo quản, không phải cảnh báo; chỉ "tránh dùng" mới là cảnh báo.
-        $pattern = '/hỏi (?:ý kiến )?(?:bác sĩ|thầy thuốc|dược sĩ|chuyên gia)|tham khảo (?:ý kiến )?(?:bác sĩ|thầy thuốc|y tế|chuyên gia)|không nên|không dùng|không được|không phù hợp|tránh (?:dùng|sử dụng|uống|ăn|bôi|cho)|thận trọng|cân nhắc|chống chỉ định|mang thai|có thai|cho con bú|bệnh nền|dị ứng|lưu ý|cảnh báo|tác dụng phụ/iu';
+        $pattern = '/hỏi (?:ý kiến )?(?:bác sĩ|thầy thuốc|dược sĩ|chuyên gia)|tham khảo (?:ý kiến )?(?:bác sĩ|thầy thuốc|y tế|chuyên gia)|không nên|không dùng(?! (?:quá )?(?:nhiều|dầu|điện|pin|hóa chất|hoá chất|chất bảo quản|đến|tới)(?!\p{L}))|không được|không phù hợp|tránh (?:dùng|sử dụng|uống|ăn|bôi|cho)|thận trọng|cân nhắc|chống chỉ định|mang thai|có thai|cho con bú|bệnh nền|dị ứng|lưu ý|cảnh báo|tác dụng phụ/iu';
         // Nhóm người cần lưu ý: chỉ khi đó mới đổi tiêu đề thành "Ai...".
         $people = '/mang thai|có thai|cho con bú|bệnh nền|trẻ (?:em|nhỏ)|người (?:bệnh|già|cao tuổi|lớn tuổi|có|đang|bị)|dị ứng|cơ địa/iu';
         $plain = $caution = [];
@@ -990,7 +1048,7 @@ trait SOCPostGenerationImageLookTrait
         // Tiêu đề được thêm các từ gọi tên chung: chúng không khẳng định thông tin gì mới. Lọc chặt như các ý thì tiêu đề
         // đúng ("Hiệu năng văn phòng") bị loại và phải cắt cụt chủ đề để thay.
         $plain_known = $known;
-        $known = [...$known, ...$words('công dụng lợi ích đặc điểm ưu điểm điểm nổi bật đối tượng phù hợp hiệu năng tính năng trải nghiệm thiết kế thông số thành phần hướng dẫn cách sử dụng dùng bảo quản lưu ý so sánh khi cần')];
+        $known = [...$known, ...$words('công dụng lợi ích đặc điểm ưu điểm điểm nổi bật đối tượng phù hợp hiệu năng tính năng trải nghiệm thiết kế thông số thành phần hướng dẫn cách sử dụng dùng bảo quản lưu ý so sánh chọn loại khi cần')];
         $title = $clean($data['title'] ?? '', 44) ?: $clean($this->short_image_title($topic), 44);
         $known = $plain_known;
         $used = [mb_strtolower($title)];
@@ -1019,10 +1077,87 @@ trait SOCPostGenerationImageLookTrait
             }
         }
 
+        // Tên tiêu chí của bảng được dùng thêm từ gọi tên chung ("Trọng lượng" cho "nặng 3 kg"); các ô dữ liệu vẫn lọc chặt.
+        $clean_name = static function ($text, int $limit) use ($clean, $words, &$known): string {
+            $keep = $known;
+            $known = [...$keep, ...$words('đối tượng người dùng nhu cầu mục đích trọng lượng khối lượng cân nặng dung tích dung lượng công suất kích thước kích cỡ màu sắc chất liệu thành phần giá bán mức chi phí hương thơm mùi vị chính độ bền độ ồn thời gian thời lượng pin màn hình xuất xứ bảo hành cách dùng pha loại kiểu dáng thiết kế đặc điểm ưu điểm hạn chế phù hợp với tính năng hiệu năng tốc độ số lượng')];
+            $name = $clean($text, $limit);
+            $known = $keep;
+
+            return $name;
+        };
+
         return [
             'title' => $title,
             'points' => $points,
-        ];
+        ] + $this->clean_image_text_extra($data, $clean, $clean_name);
+    }
+
+    /**
+     * Dữ liệu cho các mẫu bảng so sánh, chọn loại và lịch dùng. Từng ô lọc như các ý (chỉ gồm từ và số có trong nội dung);
+     * thiếu hoặc sai một ô thì bỏ dòng đó, còn quá ít dòng thì bỏ cả trường và ảnh dùng mẫu thường.
+     *
+     * @return array{table?: array{columns: string[], main: string, rows: array}, choose?: array, schedule?: array}
+     */
+    private function clean_image_text_extra(array $data, callable $clean, callable $clean_name): array
+    {
+        $out = [];
+        $table = is_array($data['table'] ?? null) ? $data['table'] : [];
+        $columns = array_map(static fn($name): string => $clean($name, 22), array_values((array) ($table['columns'] ?? [])));
+        $size = count($columns);
+        if ($size >= 2 && $size <= 3 && !in_array('', $columns, true) && count(array_unique(array_map('mb_strtolower', $columns))) === $size) {
+            $rows = [];
+            foreach ((array) ($table['rows'] ?? []) as $row) {
+                $name = is_array($row) ? $clean_name($row['name'] ?? '', 18) : '';
+                $cells = $name !== '' && is_array($row['cells'] ?? null) ? array_map(static fn($cell): string => $clean($cell, 24), array_values($row['cells'])) : [];
+                // Dòng mà mọi bên giống nhau không giúp so sánh.
+                if (count($cells) === $size && !in_array('', $cells, true) && count(array_unique(array_map('mb_strtolower', $cells))) > 1) {
+                    $rows[mb_strtolower($name)] ??= ['name' => $name, 'cells' => $cells];
+                }
+            }
+            // Một cột có hai tiêu chí ghi cùng một câu là AI chép nhầm ô: bỏ dòng sau. Từ ngắn như "Có", "Cao" được lặp.
+            $seen = [];
+            foreach ($rows as $key => $row) {
+                foreach ($row['cells'] as $i => $cell) {
+                    $cell = mb_strtolower($cell);
+                    if (mb_strlen($cell) > 5 && isset($seen[$i][$cell])) {
+                        unset($rows[$key]);
+                        continue 2;
+                    }
+                }
+                foreach ($row['cells'] as $i => $cell) {
+                    $seen[$i][mb_strtolower($cell)] = true;
+                }
+            }
+            if (count($rows) >= 3) {
+                $out['table'] = ['columns' => $columns, 'main' => $clean($table['main'] ?? '', 22), 'rows' => array_slice(array_values($rows), 0, 4)];
+            }
+        }
+        $moments = '/^(?:buổi |mỗi )?(?:sáng|trưa|chiều|tối|đêm|trước|sau|khi|tuần|ngày|tháng|năm|giai đoạn|lần|\d+ (?:ngày|tuần|tháng))(?!\p{L})/iu';
+        foreach (['choose' => [26, 20], 'schedule' => [14, 18]] as $field => [$when_max, $value_max]) {
+            $source = is_array($data[$field] ?? null) ? array_values($data[$field]) : [];
+            $rows = [];
+            foreach ($source as $row) {
+                $when = is_array($row) ? $clean($row['when'] ?? '', $when_max) : '';
+                $value = is_array($row) ? $clean($row['value'] ?? '', $value_max) : '';
+                if ($when === '' || $value === '' || $field === 'schedule' && !preg_match($moments, $when)) {
+                    continue;
+                }
+                $rows[mb_strtolower($when)] ??= ['when' => $when, 'value' => $value, 'detail' => $clean($row['detail'] ?? '', 44)];
+            }
+            // Mất một dòng là thiếu một lựa chọn hoặc một mốc: người đọc hiểu sai, nên bỏ cả trường.
+            if (count($rows) < 2 || count($rows) > 4 || count($rows) !== count($source)
+                || $field === 'choose' && count(array_unique(array_map('mb_strtolower', array_column($rows, 'value')))) < 2) {
+                continue;
+            }
+            $rows = array_values($rows);
+            if (in_array('', array_column($rows, 'detail'), true)) {
+                $rows = array_map(static fn(array $row): array => ['detail' => ''] + $row, $rows);
+            }
+            $out[$field] = $rows;
+        }
+
+        return $out;
     }
 
     /**

@@ -12,16 +12,16 @@
   max-height: none;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   color: var(--guide-text);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 24px 64px rgb(24 34 80 / 35%);
 }
 #pg-guide[open] {
   display: grid;
   grid-template: auto minmax(0, 1fr) / 224px minmax(0, 1fr);
 }
 #pg-guide::backdrop {
-  background: rgba(0, 0, 0, 0.6);
+  background: rgb(24 34 80 / 55%);
 }
 #pg-guide [hidden] {
   display: none;
@@ -33,14 +33,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 10px 24px;
-  border-bottom: 1px solid var(--guide-line);
+  padding: 14px 16px 14px 24px;
+  background: var(--guide-navy);
+  color: #fff;
 }
 #pg-guide .pg-guide-header h2 {
   margin: 0;
   padding: 0;
-  font-size: 18px;
-  line-height: 1.4;
+  color: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 #pg-guide .pg-guide-close {
   display: flex;
@@ -48,8 +51,15 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  color: var(--guide-muted);
+  border-radius: 8px;
+  color: #fff;
   text-decoration: none;
+}
+#pg-guide .pg-guide-close:hover {
+  background: rgb(255 255 255 / 14%);
+}
+#pg-guide .pg-guide-close:focus-visible {
+  outline: 2px solid var(--guide-mark);
 }
 .pg-guide-tabs {
   display: flex;
@@ -94,8 +104,7 @@
   color: var(--guide-mark);
 }
 .pg-guide-tabs [role="tab"]:focus-visible,
-.pg-guide-prompt summary:focus-visible,
-#pg-guide .pg-guide-close:focus-visible {
+.pg-guide-prompt summary:focus-visible {
   outline: 2px solid var(--guide-accent);
   outline-offset: 2px;
 }
@@ -167,6 +176,43 @@
   font-weight: 600;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* Nút: cùng kiểu với các hộp thoại ở Danh sách API */
+#pg-guide .button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-color: #b3bbd0;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--guide-navy);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 38px;
+}
+#pg-guide .button:hover {
+  border-color: var(--guide-accent);
+  background: var(--guide-tint);
+}
+#pg-guide .button.button-primary {
+  border-color: var(--guide-accent);
+  background: var(--guide-accent);
+  color: #fff;
+}
+#pg-guide .button.button-primary:hover {
+  border-color: var(--guide-navy);
+  background: var(--guide-navy);
+}
+#pg-guide .button.button-small {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  line-height: 34px;
+}
+#pg-guide .button:focus-visible {
+  outline: 2px solid var(--guide-accent);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 /* Giới thiệu */
@@ -509,6 +555,32 @@
 #pg-guide .pg-guide-prompt h4 {
   flex: 1 1 300px;
   margin: 0;
+}
+/* Số bước trùng với số ở "Prompt theo từng bước" trong trang cấu hình. */
+.pg-guide-num {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--guide-navy);
+  color: #fff;
+  font-size: 13px;
+}
+.pg-guide-num.is-shared {
+  border: 2px solid var(--guide-navy);
+  background: #fff;
+  color: var(--guide-navy);
+}
+.pg-guide-num .dashicons {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+#pg-guide .pg-guide-body .pg-guide-prompt:has(.pg-guide-num) > :is(p, details) {
+  margin-left: 38px;
 }
 .pg-guide-prompt h4 .pg-guide-badge {
   margin-left: 6px;

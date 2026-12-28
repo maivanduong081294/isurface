@@ -161,6 +161,48 @@ trait SOCPostGenerationSitePublishTrait
         return (string) (get_post_status($site_post_id) === 'publish' ? get_permalink($site_post_id) : get_preview_post_link($site_post_id));
     }
 
+    /**
+     * Đường dẫn của bài: theo từ khóa chính, hoặc theo tiêu đề nếu cấu hình chọn vậy.
+     * Bài đã đăng hoặc viết lại từ bài cũ giữ đường dẫn đang có, để không hỏng link đã được lưu.
+     */
+    private function article_slug(int $post_id, string $title): string
+    {
+        $current = (string) get_post_field('post_name', $post_id, 'raw');
+        if ($current !== '' && ($this->get_source_id($post_id) || $this->get_site_post_id($post_id) || get_post_meta($post_id, 'pg_link_cms', true))) {
+            return $current;
+        }
+
+        return $this->keyword_slug($post_id) ?: sanitize_title($title);
+    }
+
+    /** Rỗng khi cấu hình chọn theo tiêu đề, bài không có từ khóa chính, hoặc là sản phẩm (đường dẫn theo tên sản phẩm). */
+    private function keyword_slug(int $post_id): string
+    {
+        $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
+        if (get_post_meta($partner_id, 'pg_url_source', true) === 'title' || $this->is_product_article($post_id)) {
+            return '';
+        }
+        $slug = sanitize_title($this->focus_keyword($post_id));
+        if (strlen($slug) <= 60) {
+            return $slug;
+        }
+        $cut = strrpos(substr($slug, 0, 61), '-');
+
+        return substr($slug, 0, $cut ?: 60);
+    }
+
+    /** Đường dẫn gửi đi khi đăng. Bài trung gian trùng từ khóa bị WordPress thêm "-2", trang đích tự xét trùng nên bỏ đuôi đó. */
+    private function output_slug(int $post_id): string
+    {
+        $slug = (string) get_post_field('post_name', $post_id, 'raw');
+        $base = $this->keyword_slug($post_id);
+        if ($base !== '' && preg_match('/^' . preg_quote($base, '/') . '-\d+$/', $slug) && !get_post_meta($post_id, 'pg_link_cms', true)) {
+            return $base;
+        }
+
+        return $slug ?: ($base ?: sanitize_title((string) get_post_field('post_title', $post_id, 'raw')));
+    }
+
     /** Tạo hoặc cập nhật bài trên website. Trả về link chỉnh sửa. */
     private function publish_article_to_site(int $post_id): string|WP_Error
     {
@@ -200,7 +242,7 @@ trait SOCPostGenerationSitePublishTrait
             $data += [
                 'post_type' => $target['post_type'],
                 'post_status' => in_array($target['post_status'], ['draft', 'pending', 'publish', 'private'], true) ? $target['post_status'] : 'draft',
-                'post_name' => get_post_field('post_name', $post_id, 'raw') ?: sanitize_title($title),
+                'post_name' => $this->output_slug($post_id),
                 'post_author' => (int) get_post_field('post_author', $post_id) ?: (int) get_post_field('post_author', $partner_id),
                 'meta_input' => ['_pg_source_item' => $post_id],
             ];

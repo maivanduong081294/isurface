@@ -50,7 +50,9 @@ trait SOCPostGenerationImageTemplateTrait
     /**
      * Khung bố cục. kind: loại nội dung hợp. min/max: số ý. cover: dựng từ ảnh tách nền, không cần ảnh AI vẽ.
      *
-     * @return array<string, array{kind: string, min: int, max: int, cover?: bool, specs?: bool, mixed?: bool}>
+     * data: mẫu cần dữ liệu riêng (xem image_template_extras), không xét số ý.
+     *
+     * @return array<string, array{kind: string, min: int, max: int, cover?: bool, specs?: bool, mixed?: bool, data?: string, cut?: bool}>
      */
     private function image_template_layouts(): array
     {
@@ -80,7 +82,81 @@ trait SOCPostGenerationImageTemplateTrait
             'compare-rows' => ['kind' => 'compare', 'min' => 2, 'max' => 5],
             'compare-vs' => ['kind' => 'compare', 'min' => 2, 'max' => 4],
             'faq-answer' => ['kind' => 'faq', 'min' => 1, 'max' => 4],
+            'compare-table' => ['kind' => 'compare', 'min' => 0, 'max' => 0, 'data' => 'table'],
+            'choose-list' => ['kind' => 'choose', 'min' => 0, 'max' => 0, 'data' => 'choose'],
+            'schedule-list' => ['kind' => 'schedule', 'min' => 0, 'max' => 0, 'data' => 'schedule'],
+            'big-number' => ['kind' => 'number', 'min' => 0, 'max' => 0, 'data' => 'number'],
+            'size-chart' => ['kind' => 'size', 'min' => 0, 'max' => 0, 'data' => 'size'],
+            'inbox-tray' => ['kind' => 'inbox', 'min' => 0, 'max' => 0, 'data' => 'inbox'],
+            // Chỉ dựng được từ ảnh tách nền (product_card_image), không đặt lên ảnh AI vẽ.
+            'dimension-lines' => ['kind' => 'dims', 'min' => 0, 'max' => 0, 'data' => 'dims', 'cut' => true],
         ];
+    }
+
+    /**
+     * Dữ liệu riêng mà nội dung ảnh này có: bảng so sánh, chọn loại, lịch dùng, bảng size, đồ trong hộp, một con số nổi bật.
+     * Có ý cảnh báo thì không dùng mẫu nào ở đây, vì các mẫu này không in các ý đó.
+     */
+    private function image_template_extras(array $text): array
+    {
+        if (!empty($text['has_caution']) || !empty($text['warning'])) {
+            return [];
+        }
+        $out = array_filter(['table' => $text['table'] ?? [], 'choose' => $text['choose'] ?? [], 'schedule' => $text['schedule'] ?? [], 'size' => $text['size'] ?? [], 'inbox' => $text['inbox'] ?? [], 'dims' => $text['dims'] ?? []]);
+        $points = array_values($text['points'] ?? []);
+        // Danh sách phải in đủ mục: mẫu ít dòng hơn số mục sẽ làm mất nội dung.
+        if (!empty($text['complete'])) {
+            foreach (['choose', 'schedule'] as $field) {
+                if (isset($out[$field]) && count($out[$field]) < count($points)) {
+                    unset($out[$field]);
+                }
+            }
+
+            return $out;
+        }
+        // Một con số lớn: ý đứng đầu (đáng chú ý nhất) là một thông số ngắn có tên và có giải thích.
+        $spec = $points && empty($text['steps']) && empty($text['compare']) ? $this->split_image_spec((string) $points[0]['label']) : null;
+        if ($spec && ($points[0]['detail'] ?? '') !== '' && preg_match('/^(\d[\d.,]{0,5})\s*(\D{1,7})$/u', $spec['value'], $match)) {
+            $out['number'] = ['number' => $match[1], 'unit' => trim($match[2]), 'name' => $spec['name'], 'detail' => (string) $points[0]['detail']];
+        }
+
+        return $out;
+    }
+
+    /** Từ khoá chính của bài (tên sản phẩm bài viết về). */
+    private function image_template_product(int $post_id): string
+    {
+        return $post_id ? trim((string) (array_values(array_filter((array) get_post_meta($post_id, 'pg_crawl_all_kw', true)))[0] ?? '')) : '';
+    }
+
+    /**
+     * Đưa cột của sản phẩm chính lên đầu để tô nổi. Chỉ tô khi AI đánh dấu cột đó VÀ tên cột khớp từ khoá chính của bài,
+     * đồng thời không cột nào khác cũng khớp. Các bên ngang hàng thì không tô cột nào.
+     *
+     * @return array{columns: string[], rows: array, main: bool}
+     */
+    private function image_template_table(array $table, string $product): array
+    {
+        $words = static fn(string $text): array => array_values(array_diff(
+            preg_match_all('/[\p{L}\p{M}\d]+/u', mb_strtolower($text), $found) ? $found[0] : [],
+            ['bản', 'loại', 'dòng', 'mẫu', 'sản', 'phẩm', 'chiếc', 'cái']
+        ));
+        $key = $words($product);
+        $hits = array_keys(array_filter($table['columns'], static function (string $name) use ($words, $key): bool {
+            $own = $words($name);
+
+            return $own && $key && (!array_diff($own, $key) || !array_diff($key, $own));
+        }));
+        $marked = array_search(mb_strtolower((string) ($table['main'] ?? '')), array_map('mb_strtolower', $table['columns']), true);
+        $marked = ($table['main'] ?? '') === '*' ? ($hits[0] ?? false) : $marked;
+        $main = $marked !== false && $hits === [$marked];
+        if ($main && $marked > 0) {
+            $first = static fn(array $list): array => [$list[$marked], ...array_values(array_diff_key($list, [$marked => 1]))];
+            $table['columns'] = $first($table['columns']);
+            $table['rows'] = array_map(static fn(array $row): array => ['cells' => $first($row['cells'])] + $row, $table['rows']);
+        }
+
+        return ['columns' => $table['columns'], 'rows' => $table['rows'], 'main' => $main];
     }
 
     // ─── Chọn mẫu ──────────────────────────────────────────────────────────────
@@ -221,7 +297,16 @@ trait SOCPostGenerationImageTemplateTrait
         $specs = count(array_filter($text['points'] ?? [], fn(array $point): bool => (bool) $this->split_image_spec($point['label'])));
         $mixed = count(array_filter(array_column($text['points'] ?? [], 'caution'))) > 0 && count(array_filter(array_column($text['points'] ?? [], 'caution'))) < $count;
         $candidates = [];
+        $extras = $cover ? [] : $this->image_template_extras($text);
+        $used = $this->image_template_used($post_id, 'pg_image_layouts_used');
         foreach ($layouts as $id => $layout) {
+            if (!empty($layout['data'])) {
+                // Một con số lớn để đổi nhịp: mỗi bài tối đa một ảnh, và chỉ thay cho ảnh lợi ích hoặc thông số.
+                if (empty($layout['cut']) && isset($extras[$layout['data']]) && ($id !== 'big-number' || in_array($kind, ['benefits', 'specs'], true) && !in_array($id, $used, true))) {
+                    $candidates[] = $id;
+                }
+                continue;
+            }
             if (!empty($layout['cover']) !== $cover || ($cover ? false : $layout['kind'] !== $kind)) {
                 continue;
             }
@@ -241,7 +326,12 @@ trait SOCPostGenerationImageTemplateTrait
         if (!$candidates) {
             return '';
         }
-        $used = $this->image_template_used($post_id, 'pg_image_layouts_used');
+        // Nội dung có sẵn bảng, lựa chọn hoặc lịch dùng thì mẫu đúng dạng đó rõ nghĩa hơn; trong bài đã dùng rồi thì xoay mẫu khác.
+        $exact = array_diff(array_intersect(['compare-table', 'choose-list', 'schedule-list'], $candidates), $used);
+        // Bảng size và đồ trong hộp đọc thẳng từ bài: rõ nghĩa nhất, xét trước.
+        $cards = array_diff(array_intersect(array_keys(self::TPL_CARDS), $candidates), $used);
+        $exact = $cards ?: $exact;
+        $candidates = $exact ? array_values($exact) : $candidates;
         $recent = (array) get_option('pg_image_layouts_recent_' . $partner_id, []);
         usort($candidates, static function (string $a, string $b) use ($used, $recent): int {
             $score = static fn(string $id): int => (in_array($id, $used, true) ? 100 : 0) + (int) (array_search($id, array_reverse($recent), true) === false ? 0 : 50 - array_search($id, array_reverse($recent), true));
@@ -314,12 +404,49 @@ trait SOCPostGenerationImageTemplateTrait
         if ($layout === '') {
             return new WP_Error('pg_tpl_none', 'Không có khung hợp với nội dung.');
         }
+        if (isset(self::TPL_CARDS[$layout])) {
+            return $this->render_product_card($photo, false, $box, $layout, $text, $width, $height, (string) ($image['mimeType'] ?? 'image/png'), $post_id, $partner_id, $catalog);
+        }
+        // Mẫu có dữ liệu riêng: chỗ của chữ tính theo các dòng của nó, không theo các ý.
+        $extra = null;
+        $shape = $text;
+        $only = [];
+        if ($need = $this->image_template_layouts()[$layout]['data'] ?? '') {
+            $extra = $this->image_template_extras($text)[$need] ?? null;
+            if (!$extra) {
+                return new WP_Error('pg_tpl_none', 'Nội dung không có dữ liệu cho mẫu ' . $layout . '.');
+            }
+            $kind = $this->image_template_layouts()[$layout]['kind'];
+            $labels = $need === 'number' ? ['', ''] : array_column($need === 'table' ? $extra['rows'] : $extra, $need === 'table' ? 'name' : 'when');
+            $shape['points'] = array_map(static fn(string $label): array => ['label' => $label, 'detail' => ''], $labels);
+            if ($need === 'table') {
+                $extra = $this->image_template_table($extra, $this->image_template_product($post_id));
+                // Bảng 3 cột, hoặc khung chéo có cột chữ hẹp: cần cả bề ngang ảnh. Bảng 2 cột đặt cạnh ảnh thì chữ to hơn.
+                $wide = count($extra['columns']) > 2 || $this->image_template_catalogs()[$catalog]['frame'] === 'diagonal';
+                $only = $wide ? ['bottom', 'top'] : ['left', 'right'];
+            } elseif ($need !== 'number' && count($extra) > 3) {
+                // Bốn dòng đặt cạnh ảnh thì chữ quá nhỏ: chia thành bốn cột dưới hoặc trên ảnh.
+                $only = ['bottom', 'top'];
+            }
+            $text['points'] = [];
+        }
         [$left, , $right] = $box;
         $side = $left >= 1 - $right ? 'left' : 'right';
         $free = max($left, 1 - $right);
         $design_h = (int) round(self::TPL_WIDTH * $height / $width);
         $info = $this->image_template_catalogs()[$catalog];
-        $pos = in_array($pos, self::TPL_POSITIONS, true) ? $pos : $this->pick_image_template_position($text, $side, $post_id, $layout);
+        // Ảnh có hai sản phẩm đứng cạnh nhau: ô dọc (khung vòm hẹp hơn) cắt mất một bên, dùng dải ảnh ngang.
+        $wide = $right - $left > ($info['frame'] === 'arch' ? 0.46 : 0.52);
+        if ($wide && $need && $need !== 'number') {
+            $only = ['bottom', 'top'];
+        }
+        $pos = in_array($pos, self::TPL_POSITIONS, true) ? $pos : $this->pick_image_template_position($shape, $side, $post_id, $layout, $info['frame'], $only, $wide);
+        if ($only && !in_array($pos, $only, true)) {
+            $pos = $only[0];
+        }
+        if ($pos === 'split' && !$this->image_template_can_split($layout, $info['frame'])) {
+            $pos = $side;
+        }
         $geo = $this->image_template_geometry($info['frame'], $box, $side, $free, $design_h, $pos);
         $palette = $this->image_template_palette($photo, $box, $side, $free, $geo['win'] ? ($info['theme'] === 'auto' ? 'light' : $info['theme']) : $info['theme'], false, $catalog, $post_id);
 
@@ -328,6 +455,7 @@ trait SOCPostGenerationImageTemplateTrait
             'title' => (string) ($text['title'] ?? ''),
             'eyebrow' => $this->image_template_eyebrow_for($text, $kind, $post_id),
             'points' => $this->image_template_points($text),
+            'extra' => $extra,
             'side' => $geo['side'],
             'pos' => $geo['pos'],
             'frame' => $info['frame'],
@@ -348,7 +476,17 @@ trait SOCPostGenerationImageTemplateTrait
      * left/right: chữ bên trái/phải. bottom/top: tiêu đề cạnh ảnh ngang (ảnh bên phải/trái), các ý dàn một hàng bên dưới.
      * split: ảnh ở giữa, tiêu đề một bên, nội dung bên kia.
      */
-    private function pick_image_template_position(array $text, string $side, int $post_id, string $layout = ''): string
+    /**
+     * Ảnh ở giữa để hai cột chữ hẹp: chỉ hợp kiểu danh sách một cột.
+     * Khung float (Kính mờ) mất thêm lề trong của thẻ kính nên không dùng; faq-answer cần câu trả lời nằm trọn một dòng.
+     */
+    private function image_template_can_split(string $layout, string $frame): bool
+    {
+        return $frame !== 'float'
+            && in_array($layout, ['benefits-checklist', 'benefits-rows', 'steps-timeline', 'steps-numbers', 'steps-path', 'specs-stats', 'specs-table', 'caution-xlist', 'compare-rows'], true);
+    }
+
+    private function pick_image_template_position(array $text, string $side, int $post_id, string $layout = '', string $frame = '', array $only = [], bool $wide = false): string
     {
         $points = array_values($text['points'] ?? []);
         $count = count($points);
@@ -363,9 +501,15 @@ trait SOCPostGenerationImageTemplateTrait
         if ($count >= 2 && $count <= 4 && $longest <= 34 && mb_strlen((string) ($text['title'] ?? '')) <= 48) {
             array_push($options, 'bottom', 'top');
         }
-        // Ảnh giữa để cột nội dung hẹp: chỉ hợp kiểu danh sách một cột.
-        if ($count >= 2 && $count <= 5 && $longest <= 30 && in_array($layout, ['benefits-checklist', 'benefits-rows', 'steps-timeline', 'steps-numbers', 'steps-path', 'specs-stats', 'specs-table', 'caution-xlist', 'compare-rows', 'faq-answer'], true)) {
+        if ($count >= 2 && $count <= 5 && $longest <= 30 && $this->image_template_can_split($layout, $frame)) {
             $options[] = 'split';
+        }
+        if ($wide && in_array('bottom', $options, true)) {
+            $options = ['bottom', 'top'];
+        }
+        if ($only) {
+            // Giữ thứ tự ưu tiên ở trên: phía trống của ảnh đứng trước.
+            $options = array_values(array_intersect($options, $only)) ?: array_values($only);
         }
         $used = $post_id ? $this->image_template_used($post_id, 'pg_image_positions_used') : [];
         $uses = array_count_values(array_filter($used, 'is_string'));
@@ -426,7 +570,7 @@ trait SOCPostGenerationImageTemplateTrait
             $top = $bleed ? 0 : ($frame === 'sticker' ? 64 : ($frame === 'gallery' ? 68 : 52));
             $h = (int) round($H * ($bleed ? 0.56 : 0.5));
             // Sản phẩm thu vừa chiều cao ô, ảnh chỉ rộng tới hết phần nét (không lấp mép bằng ảnh nhoè).
-            $sc = max($h / $H, min(1.2, ($h - 36) / max(0.2, ($b - $t) * $H)));
+            $sc = max($h / $H, min(1.2, ($h - 36) / max(0.2, ($b - $t) * $H), $W * 0.54 / max(0.2, ($r - $l) * $W)));
             $w = (int) min($W * 0.56, $W * $sc);
             $sc = max($sc, $w / $W);
             $side_x = $bleed ? 0 : $mx;
@@ -452,10 +596,13 @@ trait SOCPostGenerationImageTemplateTrait
         $win_h = $H - 2 * $my;
         $sc = $win_h / $H;
         if ($pos === 'split') {
-            $win_w = (int) max($W * 0.26, min($W * 0.32, ($r - $l) * $W * $sc + 90));
+            // Khung chéo: hai mép nghiêng lấn vào ô mỗi bên 90px, nới ô để không cắt vào sản phẩm.
+            $win_w = (int) ($frame === 'diagonal'
+                ? max($W * 0.28, min($W * 0.36, ($r - $l) * $W * $sc + 200))
+                : max($W * 0.26, min($W * 0.32, ($r - $l) * $W * $sc + 90)));
         } else {
-            // Ô đủ rộng chứa trọn sản phẩm (tối thiểu 36%, tối đa 50% bề ngang).
-            $win_w = (int) min($W * 0.5, max($W * 0.36, ($r - $l) * $W * $sc + 150));
+            // Ô đủ rộng chứa trọn sản phẩm (tối thiểu 36%, tối đa 50% bề ngang; thẻ kính mất thêm lề trong nên ô ảnh nhường 6%).
+            $win_w = (int) min($W * ($frame === 'float' ? 0.44 : 0.5), max($W * 0.36, ($r - $l) * $W * $sc + 150));
         }
         if ($frame === 'arch') {
             $win_w = (int) min($win_w, $win_h * 0.82);
@@ -603,7 +750,7 @@ trait SOCPostGenerationImageTemplateTrait
             return $suffix;
         }
         $title = mb_strtolower((string) ($text['title'] ?? ''));
-        $product = $post_id ? trim((string) (array_values(array_filter((array) get_post_meta($post_id, 'pg_crawl_all_kw', true)))[0] ?? '')) : '';
+        $product = $this->image_template_product($post_id);
         if ($product !== '' && mb_strlen($product) <= 36) {
             // Tiêu đề đã có 2 chữ đầu của tên sản phẩm ("Mật ong...", "Nồi chiên...") thì coi như đã nhắc tới.
             $head = implode(' ', array_slice(preg_split('/\s+/u', mb_strtolower($product)), 0, 2));
@@ -648,7 +795,7 @@ trait SOCPostGenerationImageTemplateTrait
     {
         return [
             'steps' => 'Hướng dẫn',
-            'caution' => 'Trước khi dùng',
+            'caution' => 'Lưu ý',
             'specs' => 'Thông số',
             'compare' => 'So sánh',
             'ingredients' => 'Thành phần',
@@ -1004,7 +1151,7 @@ trait SOCPostGenerationImageTemplateTrait
         $scale = 1;
         $markup = $this->{'tpl_' . str_replace('-', '_', $layout)}($data);
         $classes = 'stage cat-' . $catalog . ' lay-' . $layout . ' scheme-' . $palette['--scheme'] . (isset($data['side']) ? ' side-' . $data['side'] : '') . (isset($data['frame']) ? ' frame-' . $data['frame'] : '') . (isset($data['pos']) ? ' pos-' . $data['pos'] . (in_array($data['pos'], ['top', 'bottom'], true) ? ' pos-band' : '') . (!empty($data['win']) ? ' has-win' : ' full-photo') : '');
-        $css = $this->image_template_css($catalog, $data);
+        $css = isset(self::TPL_CARDS[$layout]) ? $this->product_card_css($layout, $data) : $this->image_template_css($catalog, $data);
 
         return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>' . $fonts
             . ":root{{$vars}--f-title:'T',sans-serif;--f-body:'{$body_family}',sans-serif;--k:1}"
@@ -1043,6 +1190,23 @@ function fit(){
     w.style.display='inline-block';w.style.whiteSpace='nowrap';
     while(w.getBoundingClientRect().width/sc>max&&s>40){s-=4;w.style.fontSize=s+'px';}
   });
+  // Mẫu dựng quanh sản phẩm: chữ một dòng (data-w), cả nhóm cùng cỡ (data-same), tên phụ kiện tối đa n dòng (data-lines).
+  function px(e){return parseFloat(getComputedStyle(e).fontSize);}
+  document.querySelectorAll('[data-w]').forEach(function(e){var s=px(e);while(e.scrollWidth>+e.getAttribute('data-w')&&s>18)e.style.fontSize=(s-=1)+'px';});
+  document.querySelectorAll('[data-same]').forEach(function(g){
+    var all=[].slice.call(g.querySelectorAll(g.getAttribute('data-same')));
+    function over(){return all.some(function(e){var r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect().width/sc>e.clientWidth-(e.tagName==='B'?0:8);});}
+    var s0=all.map(px),k=1;while(over()&&k>.6){k-=.03;all.forEach(function(e,i){e.style.fontSize=(s0[i]*k)+'px';});}
+  });
+  var names=[].slice.call(document.querySelectorAll('[data-lines]'));
+  if(names.length){
+    var s0=px(names[0].parentNode),s=s0;
+    function size(v,wrap){s=v;names.forEach(function(e){e.style.whiteSpace=wrap;e.parentNode.style.fontSize=v+'px';});}
+    function wide(){return names.some(function(e){return e.scrollWidth>e.clientWidth+1;});}
+    // Thu nhẹ mà mọi tên nằm gọn một dòng thì để một dòng; không thì giữ cỡ chữ và cho xuống dòng.
+    size(s0,'nowrap');while(wide()&&s>s0*.86)size(s-1,'nowrap');
+    if(wide())size(s0,'normal');
+    while(s>22&&names.some(function(e){return e.scrollWidth>e.clientWidth+1||e.offsetHeight>parseFloat(getComputedStyle(e).lineHeight)*(+e.getAttribute('data-lines')+.4);}))size(s-1,'normal');}
   document.body.setAttribute('data-ready','1');
 }
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(fit);
@@ -1052,8 +1216,10 @@ JS;
 
     private function tpl_e(string $text): string
     {
-        // Số đi liền đơn vị khi xuống dòng ("240 g", "15 phút").
-        return (string) preg_replace('/(\d)\s+(?=[\p{L}°%][\p{L}\/]{0,5}(?![\p{L}]))/u', "$1\u{00A0}", esc_html($text));
+        // Khoảng số không bị ngắt sau dấu gạch ("3–4 người"); số đi liền đơn vị khi xuống dòng ("240 g", "15 phút").
+        $text = (string) preg_replace('/(?<=\d)([–-])(?=\d)/u', "\u{2060}$1\u{2060}", esc_html($text));
+
+        return (string) preg_replace('/(\d)\s+(?=[\p{L}°%][\p{L}\/]{0,5}(?![\p{L}]))/u', "$1\u{00A0}", $text);
     }
 
     /** Chữ của tiêu đề: tên riêng đi liền con số ("Surface Pro 5") để không bị tách dòng. */
@@ -1064,6 +1230,9 @@ JS;
             static fn(array $m): string => mb_strlen($m[0]) <= 15 ? str_replace(' ', "\u{00A0}", $m[0]) : (string) preg_replace('/ (?=\d+\p{L}*$)/u', "\u{00A0}", $m[0]),
             $text
         );
+
+        // Một chữ cái viết hoa đứng riêng thuộc từ liền trước ("vitamin C"): không để rơi xuống đầu dòng sau.
+        $text = (string) preg_replace('/(?<=\p{Ll}) (?=\p{Lu}(?:\s|$))/u', "\u{00A0}", $text);
 
         // Số thuộc tên riêng thì không dính với chữ đứng sau ("Surface Pro 5 | chuyển đổi").
         return (string) preg_replace('/(\x{00A0}\d+\p{L}{0,3})\x{00A0}(?=\p{L})/u', '$1 ', $this->tpl_e($text));
@@ -1115,6 +1284,12 @@ JS;
                 $html .= '<div class="scrim" style="--reach:' . $reach . '%"></div>';
             } else {
                 $html .= '<div class="slab" style="--reach:' . $reach . '%;--free:' . round(max($l, 1 - $r) * 100 - 1, 2) . '%"></div>';
+            }
+        }
+        if ($frame === 'sticker') {
+            // Xoá chấm bi phía sau chữ để chữ nhỏ không bị chấm xuyên qua.
+            foreach (array_filter([$d['panel'], $d['panel2'] ?? null]) as $p) {
+                $html = '<div class="nodots" style="' . $px($p) . '"></div>' . $html;
             }
         }
         $cls = static fn(array $p): string => ($win ? ' boxed' : '') . ($p['w'] < 580 ? ' narrow' : '');
@@ -1240,7 +1415,12 @@ JS;
             $cols[$p['caution'] ? 'warn' : 'ok'] .= '<li>' . $this->tpl_icon($p['caution'] ? "\u{e5c9}" : "\u{e86c}") . $this->tpl_point_text($p) . '</li>';
         }
 
-        return $this->tpl_photo($d, '<div class="dd"><div class="col ok"><div class="dhead">Nên dùng</div><ul>' . $cols['ok'] . '</ul></div>'
+        // Ý nói về người dùng ("Người ho, đau họng") thì "Nên dùng"; ý là việc làm ("Lau bằng khăn ẩm") thì "Nên làm".
+        $ok = array_filter($d['points'], static fn(array $p): bool => !$p['caution']);
+        $people = array_filter($ok, static fn(array $p): bool => (bool) preg_match('/^(người|trẻ|bé|phụ nữ|mẹ|bà bầu|da|tóc|ai|gia đình)(?!\p{L})/ui', $p['label']));
+        $head = $ok && count($people) * 2 > count($ok) ? 'Nên dùng' : 'Nên làm';
+
+        return $this->tpl_photo($d, '<div class="dd"><div class="col ok"><div class="dhead">' . $head . '</div><ul>' . $cols['ok'] . '</ul></div>'
             . '<div class="col warn"><div class="dhead">Cần tránh</div><ul>' . $cols['warn'] . '</ul></div></div>');
     }
 
@@ -1423,6 +1603,55 @@ JS;
             . ($rest !== '' ? '<ul class="alist">' . $rest . '</ul>' : ''));
     }
 
+    private function tpl_compare_table(array $d): string
+    {
+        ['columns' => $columns, 'rows' => $rows, 'main' => $main] = $d['extra'];
+        $cell = fn(string $tag, string $text, int $i): string => '<' . $tag . ($main && $i === 0 ? ' class="me"' : '') . '>' . $this->tpl_e($text) . '</' . $tag . '>';
+        $head = $body = '';
+        foreach ($columns as $i => $name) {
+            $head .= $cell('th', $name, $i);
+        }
+        foreach ($rows as $row) {
+            $body .= '<tr><th>' . $this->tpl_e($row['name']) . '</th>';
+            foreach ($row['cells'] as $i => $text) {
+                $body .= $cell('td', $text, $i);
+            }
+            $body .= '</tr>';
+        }
+
+        return $this->tpl_photo($d, '<table class="ctab' . (max(array_map(static fn(array $row): int => mb_strlen($row['name']), $rows)) <= 14 ? ' short' : '') . '"><thead><tr><th class="crit"></th>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table>');
+    }
+
+    private function tpl_choose_list(array $d): string
+    {
+        $items = '';
+        foreach ($d['extra'] as $row) {
+            $items .= '<li>' . $this->tpl_point_text(['label' => $row['when'], 'detail' => $row['detail']]) . '<b class="ans">' . $this->tpl_e($row['value']) . '</b></li>';
+        }
+
+        return $this->tpl_photo($d, '<ul class="pick' . (max(array_map(static fn(array $row): int => mb_strlen($row['value']), $d['extra'])) > 9 ? ' long' : '') . '">' . $items . '</ul>');
+    }
+
+    private function tpl_schedule_list(array $d): string
+    {
+        $items = '';
+        foreach ($d['extra'] as $row) {
+            $items .= '<li><div class="when">' . $this->tpl_e($row['when']) . '</div>' . $this->tpl_point_text(['label' => $row['value'], 'detail' => $row['detail']]) . '</li>';
+        }
+
+        return $this->tpl_photo($d, '<ol class="sched">' . $items . '</ol>');
+    }
+
+    private function tpl_big_number(array $d): string
+    {
+        $n = $d['extra'];
+        // Bề ngang tối đa của con số: hết khối chữ (trừ lề trong của thẻ kính), hoặc 60% khi nằm cạnh phần giải thích.
+        $width = (int) (empty($d['panel2']) ? $d['panel']['w'] - (($d['frame'] ?? '') === 'float' ? 100 : 0) : $d['panel2']['w'] * 0.6);
+
+        return $this->tpl_photo($d, '<div class="big1"><div class="bn"><span data-fit-word="' . $width . '">' . $this->tpl_e($n['number']) . '<span class="bu">' . $this->tpl_e($n['unit']) . '</span></span></div>'
+            . $this->tpl_point_text(['label' => $n['name'], 'detail' => $n['detail']]) . '</div>');
+    }
+
     private function tpl_faq_answer(array $d): string
     {
         $items = '';
@@ -1459,11 +1688,13 @@ ul,ol{list-style:none;margin:0;padding:0}h1{margin:0;font-weight:inherit}
 .checks{display:flex;flex-direction:column;gap:2.2em}.checks li{display:flex;gap:1.4em;align-items:flex-start}.checks .ico{font-size:4em;margin-top:-.04em}
 /* bento */
 .bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6em}.bento .card{padding:2.4em 2.4em 2.6em;display:flex;flex-direction:column;gap:1.2em;justify-content:flex-end;min-height:16em}.bento .wide{grid-column:span 2;min-height:0}
-.bento .hero{background:var(--accent);border-color:transparent;color:var(--on-accent)}.bento .hero .ico,.bento .hero .detail{color:var(--on-accent)}.bento .hero .detail{opacity:.8}.bento .ico{font-size:4.2em}
+.bento .hero{background:var(--accent);border-color:transparent;color:var(--on-accent)}.bento .hero .ico,.bento .hero .detail{color:var(--on-accent)}.bento .ico{font-size:4.2em}
 /* thẻ icon 2x2 */
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6em}.grid2 .card{padding:2.6em 2.4em;display:flex;flex-direction:column;gap:1.6em}
 .grid2 .card:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center}
 .ico-wrap{width:7.2em;height:7.2em;border-radius:50%;background:var(--accent-soft);display:flex;align-items:center;justify-content:center}.ico-wrap .ico{font-size:4em}
+.stage:not(.pos-band) .grid2{grid-template-columns:minmax(0,1fr);gap:.9em}
+.stage:not(.pos-band) .grid2 .card{flex-direction:row;align-items:center;gap:1.6em;padding:1em 1.8em}.stage:not(.pos-band) .grid2 .ico-wrap{width:5.8em;height:5.8em}.stage:not(.pos-band) .grid2 .ico{font-size:3.4em}
 /* số lớn */
 .steps{display:flex;flex-direction:column;gap:2.6em}.steps.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3em 3.6em}
 .num{display:block;font-family:var(--f-title);font-weight:700;font-size:10em;line-height:1.1;letter-spacing:-.03em;color:var(--accent);margin-bottom:.12em}
@@ -1496,6 +1727,12 @@ ul,ol{list-style:none;margin:0;padding:0}h1{margin:0;font-weight:inherit}
 .side-right.frame-diagonal .slab{width:min(calc(var(--reach) + 5%),var(--free));clip-path:polygon(140px 0,100% 0,100% 100%,0 100%)}
 .frame-diagonal .panel{--ink:var(--on-accent-orig);--accent:var(--on-accent-orig);--on-accent:var(--accent-orig);--soft:color-mix(in srgb,var(--ink) 90%,transparent);--card:color-mix(in srgb,var(--ink) 12%,transparent);--line:color-mix(in srgb,var(--ink) 30%,transparent);--accent-soft:color-mix(in srgb,var(--ink) 20%,transparent);--warn:var(--ink);--warn-soft:rgba(0,0,0,.14);color:var(--ink)}
 .frame-diagonal .panel .card{background:var(--card)}.frame-diagonal .panel .bento .hero{background:var(--accent);color:var(--on-accent)}.frame-diagonal .panel .bento .hero .ico,.frame-diagonal .panel .bento .hero .detail{color:var(--on-accent)}
+/* mảng màu đậm: phần cảnh báo đặt trên thẻ trắng, chữ và dấu đỏ, tách hẳn khỏi phần nên làm */
+.frame-diagonal .panel :is(.group.warn,.dd .col.warn,.alert){--ink:#1d1611;--soft:rgba(29,22,17,.8);--warn:#b3261e;background:#fff;color:var(--ink)}
+.frame-diagonal .dd{border:0;gap:1.8em}.frame-diagonal .dd .col,.frame-diagonal .dd .col.warn{padding:2.2em 2.4em;margin:0;border:0;border-radius:var(--r)}.frame-diagonal .dd .col.ok{background:var(--card)}
+.frame-diagonal .xlist .warn .xi{background:#fff}.frame-diagonal .xlist .warn .ico{color:#b3261e}.frame-diagonal .alist .warn .ico{color:#b3261e;background:#fff;border-radius:50%}
+/* khối chữ hẹp cạnh ảnh: nên / tránh xếp dọc để chữ không gãy vụn */
+:is(.frame-float,.frame-block):not(.pos-band) .dd,.frame-float:not(.pos-band) .groups{grid-template-columns:minmax(0,1fr)}:is(.frame-float,.frame-block):not(.pos-band) .dd .col{padding-right:0}:is(.frame-float,.frame-block):not(.pos-band) .dd .col.warn{border-left:0;padding-left:0;border-top:.25em solid var(--line);margin-top:2.2em}.frame-float:not(.pos-band) .group{padding:2em 2.4em}
 .frame-float .scrim{opacity:.3}.frame-float .fit{padding:4.6em 4.4em;border-radius:5em;background:color-mix(in srgb,var(--surface) 66%,transparent);backdrop-filter:blur(30px) saturate(1.4);border:1px solid rgba(255,255,255,.42);box-shadow:0 3em 8em rgba(0,0,0,.2)}
 .frame-hud .bgimg{filter:saturate(.85) brightness(.78)}.reticle{position:absolute;z-index:2}
 .reticle i{position:absolute;width:48px;height:48px;border:0 solid var(--accent)}.reticle i:nth-child(1){left:-16px;top:-16px;border-width:3px 0 0 3px}.reticle i:nth-child(2){right:-16px;top:-16px;border-width:3px 3px 0 0}
@@ -1537,24 +1774,47 @@ ul,ol{list-style:none;margin:0;padding:0}h1{margin:0;font-weight:inherit}
 .srow{display:flex;align-items:baseline;gap:.8em;padding:.7em 0;font-size:3.2em}.sname:only-child{white-space:normal;color:var(--ink);font-weight:600}.sname{color:var(--soft);font-weight:500;white-space:nowrap}.sdots{flex:1;min-width:1em;border-bottom:.09em dotted var(--soft);opacity:.6}
 .sval{font-family:var(--f-title);font-weight:700;white-space:nowrap;font-size:1.15em}
 .shero{margin-bottom:2.4em}.shero .num{font-size:15em;color:var(--accent);margin-bottom:.06em}.shero .label{font-size:3em;color:var(--soft);font-weight:600}
-.igrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3.2em 2em;text-align:center}.narrow .igrid,.igrid:has(.ing:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
-.ing{display:flex;flex-direction:column;align-items:center;gap:1.2em}.ring{width:9.4em;height:9.4em;border-radius:50%;border:.22em solid var(--accent);background:var(--accent-soft);display:flex;align-items:center;justify-content:center}.ring .ico{font-size:4.6em}
-.ing .label{font-size:2.9em}.ing .detail{font-size:2.2em}
-.ichips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6em}.ichip{padding:2em 2.2em}.ichip .label{font-size:2.9em}
+.igrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.6em 2em;text-align:center}.narrow .igrid,.igrid:has(.ing:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.ing{display:flex;flex-direction:column;align-items:center;gap:1.2em}.ring{width:8em;height:8em;border-radius:50%;border:.22em solid var(--accent);background:var(--accent-soft);display:flex;align-items:center;justify-content:center}.ring .ico{font-size:4.2em}
+.ing .label{font-size:2.9em}.ing .detail{font-size:2.5em;margin-top:.1em}
+.ichips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6em}.ichip{padding:2em 2.2em}.ichip .label{font-size:2.9em}.narrow .ichips:not(:has(.ichip:nth-child(5))){grid-template-columns:minmax(0,1fr);gap:1.2em}.narrow .ichips:not(:has(.ichip:nth-child(5))) .ichip{padding:1.5em 2.2em}
 .crows{display:flex;flex-direction:column;gap:1.8em}.crow{padding-top:1.6em;border-top:.25em solid var(--line)}.crow .label{font-size:3.4em}
-.vsbox{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1.4em;align-items:stretch}.vsbox .card{padding:2.6em 2.4em}
-.vsmark{align-self:center;width:2.2em;height:2.2em;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:var(--f-title);font-weight:800;font-size:2.8em}
-.narrow .vsbox{grid-template-columns:1fr}.narrow .vsmark{justify-self:center}
+.vsbox{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6em;align-items:stretch}.vsbox .card{padding:2.4em 1.8em}
+.vsmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;width:2.2em;height:2.2em;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:var(--f-title);font-weight:800;font-size:2.8em}
+.vsbox .card:last-child{padding-left:3.2em}.narrow .vsbox{grid-template-columns:1fr;grid-auto-rows:1fr}.narrow .vsbox .card:last-child{padding-left:1.8em}
 .fit{position:relative}.qmark{position:absolute;right:-.05em;top:-.2em;font-family:var(--f-title);font-weight:800;font-size:24em;line-height:1;color:var(--accent);opacity:.16;pointer-events:none}
 .answer{display:flex;flex-direction:column;gap:2.2em}.answer .label{font-size:3.2em;font-weight:600}.answer li:first-child .label{font-family:var(--f-title);font-size:4.4em;line-height:1.24;color:var(--accent)}
-.pos-band .rows,.pos-band .xlist,.pos-band .path,.pos-band .igrid,.pos-band .scards,.pos-band .ichips,.pos-band .crows,.pos-band .answer{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3em}
+.pos-band .rows,.pos-band .xlist,.pos-band .path,.pos-band .igrid,.pos-band .scards,.pos-band .ichips,.pos-band .crows{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3em}
+.pos-band .answer{flex-direction:row;flex-wrap:wrap;gap:2em 4em}.pos-band .answer li{flex:1 1 0;min-width:0;border-top:.2em solid var(--line);padding-top:1.4em}.pos-band .answer li:first-child{flex:0 0 100%;border:0;padding:0}.pos-band .answer li:first-child .label{font-size:6em}
 .pos-band .rows .row{border:0;padding:0;flex-direction:column;align-items:flex-start;gap:1em}.pos-band .path li{padding:0;flex-direction:column;align-items:flex-start;gap:1em}
 .pos-band .xlist li{border:0;padding:0;flex-direction:column;align-items:flex-start;gap:1em}.pos-band .stable{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:7em}.pos-band .srow{padding:.42em 0;font-size:3.3em}
+.pos-band .body>.stable:first-child:has(.srow:nth-child(odd):last-child){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);column-gap:2.6em}
+.pos-band .body>.stable:first-child:has(.srow:nth-child(odd):last-child) .srow{flex-direction:column;gap:.35em;padding:0 0 0 .7em;border-left:.09em solid var(--line);font-size:2.9em}.pos-band .body>.stable:first-child:has(.srow:nth-child(odd):last-child) .sdots{display:none}.pos-band .body>.stable:first-child:has(.srow:nth-child(odd):last-child) .sname{white-space:normal}.pos-band .body>.stable:first-child:has(.srow:nth-child(odd):last-child) .sval{font-size:1.5em}
 .pos-band .body:has(.alert),.pos-band .body:has(.shero),.pos-band .body:has(.hero1){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4em;align-items:center}.pos-band .body:has(.vsbox){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:4em;align-items:center}.pos-band .body>:only-child{grid-column:1/-1}.pos-band .alist{margin:0}.pos-band .shero{margin:0}.pos-band .shero~.stable{display:block}
 .pos-band .minor{margin:0;padding:0;border:0;flex-direction:column}.pos-band .qmark{display:none}
+/* bảng so sánh nhiều tiêu chí: cột .me là sản phẩm chính của bài */
+.ctab{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}.ctab th,.ctab td{text-align:left;vertical-align:middle;font-size:2.9em;line-height:1.3;padding:.72em .7em;border-bottom:1px solid var(--line);font-weight:600}.ctab .crit{width:24%}.pos-left .ctab.short,.pos-right .ctab.short{table-layout:auto}.pos-left .ctab.short .crit,.pos-right .ctab.short .crit{width:auto}.ctab.short tbody th{white-space:nowrap}
+.ctab tbody th{color:var(--soft);font-weight:500;padding-left:0}.ctab thead th{font-family:var(--f-title);font-weight:700;font-size:3.2em}.ctab tbody tr:last-child>*{border-bottom:0}
+.ctab .me{background:var(--accent-soft)}.ctab thead .me{background:var(--accent);color:var(--on-accent);border-radius:.35em .35em 0 0}.ctab tbody tr:last-child .me{border-radius:0 0 .35em .35em}
+.cat-editorial .ctab .me,.cat-luxury .ctab .me,.cat-bold .ctab .me{border-radius:0!important}
+.pos-band .ctab th,.pos-band .ctab td{padding:.4em .9em;font-size:2.8em}.pos-band .ctab thead th{font-size:3.2em}.pos-band .ctab tbody th{padding-left:0}.pos-band .ctab .crit{width:18%}.frame-float.pos-band .ctab :is(th,td){padding-top:.2em;padding-bottom:.2em;line-height:1.2}
+/* chọn loại nào: nhu cầu bên trái, lựa chọn lớn bên phải */
+.pick li{display:flex;align-items:center;justify-content:space-between;gap:2em;padding:1.9em 0;border-top:1px solid var(--line)}.pick li:last-child{border-bottom:1px solid var(--line)}.pick .label{font-size:3.3em}
+.ans{flex:none;font-family:var(--f-title);font-weight:700;font-size:6.4em;line-height:1.2;color:var(--accent);white-space:nowrap;letter-spacing:-.02em}.pick.long .ans{font-size:4.2em;white-space:normal;max-width:52%;text-align:right}
+.pos-band .pick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3.4em}.pos-band .pick li{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:.8em;border:0;border-top:.3em solid var(--accent);padding:1.4em 0 0}.pos-band .ans{order:-1}.pos-band .pick.long .ans{font-size:4em;max-width:none;text-align:left}
+/* lịch dùng: mốc thời gian là một cột riêng */
+.sched li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:3em;align-items:center;padding:1.9em 0;border-top:1px solid var(--line)}.sched li:last-child{border-bottom:1px solid var(--line)}.sched{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:3em}.sched li{grid-column:1/-1;grid-template-columns:subgrid}
+.when{font-family:var(--f-title);font-weight:700;font-size:3.2em;color:var(--accent);white-space:nowrap}.sched .label{font-size:4.2em;line-height:1.25}.sched .detail{font-size:2.7em}
+.pos-band .sched{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);column-gap:0}.pos-band .sched li{display:block;grid-column:auto;border:0;padding:0 2.6em 0 0}.pos-band .when{border-bottom:.1em solid var(--accent);padding-bottom:.35em;margin:0 -.82em .5em 0}.pos-band .sched li:last-child{padding-right:0}.pos-band .sched li:last-child .when{margin-right:0}
+/* một con số lớn */
+.fit:has(.big1) .title{font-size:4.2em;margin-bottom:.3em}.bn{font-family:var(--f-title);font-weight:700;color:var(--accent);line-height:1;letter-spacing:-.045em;white-space:nowrap;margin-bottom:1.6em}.bn>span{display:inline-block;font-size:36em;line-height:1.02}.bu{font-size:.3em;letter-spacing:-.01em;margin-left:.22em}
+.big1 .label{font-size:4.2em;line-height:1.25}.big1 .detail{font-size:2.9em;margin-top:.4em}
+.pos-band .big1{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5em;align-items:center}.pos-band .bn{margin:0}.pos-band .bn>span{font-size:24em}.frame-sticker.pos-band .bn>span{font-size:19em}.pos-band .big1 .label{font-size:4.8em}.pos-band .big1 .detail{font-size:3.1em}.frame-float.pos-band .bn>span{font-size:19em}
+.cat-luxury :is(.ans,.bn,.when,.ctab td){font-weight:500}.cat-luxury .ctab thead th{font-weight:600}.cat-editorial :is(.ans,.bn),.cat-organic :is(.ans,.bn){font-style:italic;font-weight:600}
 /* vị trí chữ và ảnh */
-.blurbg{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(46px) saturate(1.25)}
-.blurveil{position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 38%,transparent)}
+.blurbg{position:absolute;inset:-160px;background-size:cover;background-position:center;filter:blur(110px)}
+.blurveil{position:absolute;inset:0;background:linear-gradient(150deg,color-mix(in srgb,var(--seed-tint) 90%,transparent),color-mix(in srgb,var(--seed-light) 80%,transparent))}.scheme-dark .blurveil{background:color-mix(in srgb,var(--surface) 72%,transparent)}
+.nodots{position:absolute;background:var(--seed-tint);box-shadow:0 0 24px 26px var(--seed-tint)}
 .pos-band .checks,.pos-band .steps,.pos-band .timeline,.pos-band .stats,.pos-band .grid2,.pos-band .bento{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3.2em}
 .pos-band .checks li{flex-direction:column;gap:.8em}
 .pos-band .timeline:before{display:none}.pos-band .timeline li{flex-direction:column;align-items:flex-start;gap:1.2em}
@@ -1634,6 +1894,7 @@ CSS,
 .card{backdrop-filter:none;background:#fff;color:#1b1712;border:.3em solid #1b1712;box-shadow:.6em .6em 0 #1b1712}.card .detail{color:rgba(27,23,18,.66)}.label{font-weight:800}
 .num{color:var(--accent);font-weight:800}.dot{border:.12em solid #1b1712}.word{font-weight:800;letter-spacing:-.02em}
 .cover-bg,.split-r{background:var(--surface) radial-gradient(color-mix(in srgb,var(--seed-deep) 22%,transparent) 2.5px,transparent 3px) 0 0/30px 30px}.word{color:#fff;-webkit-text-stroke:18px #1b1712;paint-order:stroke fill}.cv-tag{font-weight:800}.cv-list li{border-top:4px solid #1b1712;font-weight:700}
+.cv-tag,.cv-list,.pod-text .fit{background:var(--surface);box-shadow:0 0 18px 18px var(--surface)}
 .disc{border-radius:60px;border:7px solid #1b1712;width:600px;height:660px;margin:-330px 0 0 -300px;transform:rotate(-4deg);background:#fff}.panel .fit>.eyebrow,.split-l .eyebrow,.pod-text .eyebrow{width:fit-content}.split-l .eyebrow{color:var(--accent);opacity:1}
 .eyebrow,.split-l .eyebrow{color:#1b1712}.pod-bg{background:radial-gradient(color-mix(in srgb,var(--seed-deep) 22%,transparent) 2.5px,transparent 3px) 0 0/30px 30px,linear-gradient(180deg,var(--surface) 82%,var(--accent-orig) 82%)}.pod-disc{background:#fff;border:7px solid #1b1712;box-shadow:none}
 CSS,

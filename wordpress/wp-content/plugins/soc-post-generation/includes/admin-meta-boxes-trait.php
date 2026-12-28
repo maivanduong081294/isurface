@@ -7,16 +7,16 @@ trait SOCPostGenerationMetaBoxesTrait
             'post_generation' => [
                 [
                     'id'    => 'admin-config',
-                    'title' => __('Admin - Config', 'spg'),
+                    'title' => __('AI và nội dung cần tạo', 'spg'),
                     'cap'   => 'manage_options',
                 ],
                 [
                     'id'    => 'publish',
-                    'title' => __('Config - Nơi đăng bài', 'spg'),
+                    'title' => __('Nơi đăng bài', 'spg'),
                 ],
                 [
                     'id'    => 'webhook',
-                    'title' => __('Config - Webhook', 'spg'),
+                    'title' => __('Webhook', 'spg'),
                     'condition' => [
                         'field' => 'pg_publish_target',
                         'value' => 'webhook',
@@ -25,11 +25,11 @@ trait SOCPostGenerationMetaBoxesTrait
                 ],
                 [
                     'id'    => 'article',
-                    'title' => __('Config - Generated Post', 'spg'),
+                    'title' => __('Bài viết', 'spg'),
                 ],
                 [
                     'id'    => 'media',
-                    'title' => __('Config - Generated Image', 'spg'),
+                    'title' => __('Cài đặt chung cho ảnh', 'spg'),
                     'condition' => [
                         'any' => [
                             [
@@ -47,7 +47,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 ],
                 [
                     'id'    => 'thumbnail',
-                    'title' => __('Config - Generated Thumbnail', 'spg'),
+                    'title' => __('Ảnh đại diện', 'spg'),
                     'condition' => [
                         'field' => 'pg_article_thumbnail_allow',
                         'value' => '1',
@@ -56,7 +56,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 ],
                 [
                     'id'    => 'image',
-                    'title' => __('Config - Images in Post', 'spg'),
+                    'title' => __('Ảnh trong bài', 'spg'),
                     'condition' => [
                         'field' => 'pg_article_image_allow',
                         'value' => '1',
@@ -65,7 +65,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 ],
                 [
                     'id'    => 'gallery',
-                    'title' => __('Config - Gallery', 'spg'),
+                    'title' => __('Thư viện ảnh', 'spg'),
                     'condition' => [
                         'field' => 'pg_article_gallery_allow',
                         'value' => '1',
@@ -74,7 +74,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 ],
                 [
                     'id'    => 'audio',
-                    'title' => __('Config - Generated Audio', 'spg'),
+                    'title' => __('Audio', 'spg'),
                     'condition' => [
                         'field' => 'pg_article_audio_allow',
                         'value' => '1',
@@ -83,7 +83,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 ],
                 [
                     'id'    => 'video',
-                    'title' => __('Config - Generated Video', 'spg'),
+                    'title' => __('Video', 'spg'),
                     'condition' => [
                         'field' => 'pg_article_video_allow',
                         'value' => '1',
@@ -182,9 +182,7 @@ trait SOCPostGenerationMetaBoxesTrait
             return;
         }
 
-        echo '<table class="form-table">';
-        $this->render_layout_post_fields($post->ID, $layout);
-        echo '</table>';
+        $this->render_layout_post_fields($post->ID, $layout, 0, true);
     }
 
     public function register_srcset_token_meta_box(WP_Post $post): void
@@ -478,8 +476,9 @@ trait SOCPostGenerationMetaBoxesTrait
         return $this->resolve_meta_fields($source);
     }
 
-    public function render_layout_post_fields($post_id, $source, int $field_layout = 1)
+    public function render_layout_post_fields($post_id, $source, int $field_layout = 1, bool $arrange = false)
     {
+        $rendered = [];
         $fields = $this->resolve_meta_fields_for_post($source, (int) $post_id);
         if (!empty($fields)) {
             $fields['pg_layouts'] = [
@@ -604,8 +603,9 @@ trait SOCPostGenerationMetaBoxesTrait
                     'default' => $value,
                     'required' => $required
                 ]);
-                $this->e_render_field($field_args, $field_layout);
+                $rendered[$key] = $this->render_field($field_args, $field_layout);
             }
+            echo $arrange ? $this->arrange_config_fields((string) $source, array_filter($rendered), $fields) : implode('', $rendered);
         }
     }
 
@@ -769,7 +769,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 'options' => [
                     'auto'   => __('Cả hai: Gemini trước, lỗi hoặc hết lượt thì Agnes', 'spg'),
                     'split'  => __('Gemini viết và sửa bài, Agnes phân tích và soát lỗi (tiết kiệm lượt Gemini)', 'spg'),
-                    'gemini' => __('Chỉ Gemini', 'spg'),
+                    'gemini' => __('Chỉ Gemini: bản thường viết và sửa bài, bản Lite phân tích và soát lỗi', 'spg'),
                     'agnes'  => __('Chỉ Agnes', 'spg'),
                 ],
             ],
@@ -785,17 +785,17 @@ trait SOCPostGenerationMetaBoxesTrait
             ],
             'pg_api_key_content' => [
                 'type'     => 'password',
-                'title'    => __('Key Gemini free - viết nội dung (để trống sẽ dùng các key Gemini trong Danh sách API)', 'spg'),
+                'title'    => __('Key Gemini miễn phí (dùng khi viết nội dung)', 'spg'),
                 'sanitize' => 'sanitize_text_field',
             ],
             'pg_api_key_image' => [
                 'type'     => 'password',
-                'title'    => __('Key Gemini - tạo ảnh và video (không bắt buộc)', 'spg'),
+                'title'    => __('Key Gemini cho ảnh và video', 'spg'),
                 'sanitize' => 'sanitize_text_field',
             ],
             'pg_api_key_agnes' => [
                 'type'     => 'password',
-                'title'    => __('Key Agnes free - viết nội dung và tạo ảnh (không bắt buộc: luôn dùng thêm các key Agnes trong Danh sách API, key này được thử trước)', 'spg'),
+                'title'    => __('Key Agnes miễn phí (được thử trước các key Agnes trong Danh sách API)', 'spg'),
                 'sanitize' => 'sanitize_text_field',
             ],
             'pg_api_key_gemini_paid' => [
@@ -832,9 +832,14 @@ trait SOCPostGenerationMetaBoxesTrait
                     return max(1, min(20, intval($v)));
                 },
             ],
+            'pg_article_research_allow' => [
+                'type'    => 'true/false',
+                'title'   => __('Tra nguồn bằng Tavily trước khi viết: tốn khoảng 4–5 credit mỗi bài (cần key Tavily, và AI viết nội dung là "Gemini viết và sửa bài, Agnes phân tích và soát lỗi" hoặc "Chỉ Gemini"). Tắt thì cấu hình này không dùng key Tavily', 'spg'),
+                'default' => 1,
+            ],
             'pg_article_source_allow' => [
                 'type'  => 'true/false',
-                'title' => __('Cho phép truy nguồn bài viết', 'spg'),
+                'title' => __('Hiện mục Nguồn tham khảo cuối bài: chỉ có khi đang bật tra nguồn. Tắt thì vẫn tra nguồn để viết, chỉ không ghi ra', 'spg'),
             ],
             'pg_article_image_allow' => [
                 'type'  => 'true/false',
@@ -869,6 +874,15 @@ trait SOCPostGenerationMetaBoxesTrait
                 'options' => [
                     'site'    => __('Website này', 'spg'),
                     'webhook' => __('CMS khác qua webhook (lưu để hiện phần cấu hình)', 'spg'),
+                ],
+            ],
+            'pg_url_source' => [
+                'type'    => 'select',
+                'title'   => __('Đường dẫn (URL) bài mới lấy theo (không đổi bài đã đăng và sản phẩm)', 'spg'),
+                'default' => 'keyword',
+                'options' => [
+                    'keyword' => __('Từ khóa chính (ngắn hơn)', 'spg'),
+                    'title'   => __('Tiêu đề bài', 'spg'),
                 ],
             ],
             'pg_webhook_auto_push' => [
@@ -1093,13 +1107,10 @@ trait SOCPostGenerationMetaBoxesTrait
             'pg_sources_prompt_content' => [
                 'type'  => 'group',
                 'title' => __('Mặc định - Truy nguồn', 'spg'),
-                'condition' => [
-                    'field' => 'pg_article_source_allow',
-                    'operator' => 'checked',
-                ],
                 'fields' => [
-                    'sources' => ['type' => 'textarea', 'title' => __('Nguồn', 'spg')],
-                    'format' => ['type' => 'textarea', 'title' => __('Định dạng nguồn', 'spg')],
+                    'sources' => ['type' => 'textarea', 'title' => __('Nguồn được phép dùng: tên miền cách nhau bằng dấu phẩy, mỗi dòng một nhóm, nhóm tin cậy nhất ở trên (để trống: tìm trên mọi trang, ưu tiên trang của hãng và cơ quan chuyên môn)', 'spg')],
+                    'hidden' => ['type' => 'textarea', 'title' => __('Trang dùng nhưng không ghi nguồn: vẫn lấy dữ kiện, không liệt kê ở mục Nguồn tham khảo', 'spg')],
+                    'exclude' => ['type' => 'textarea', 'title' => __('Trang không lấy: tên miền cách nhau bằng dấu phẩy hoặc xuống dòng, không tìm và không dùng dữ kiện của các trang này', 'spg')],
                 ],
             ],
             'pg_qc_prompt_content' => [
@@ -1154,8 +1165,7 @@ trait SOCPostGenerationMetaBoxesTrait
                     ],
                     'keyword_prompt' => [
                         'type'  => 'textarea',
-                        'title' => __('Prompt - Phân tích từ khoá', 'spg'),
-                        'required' => true,
+                        'title' => __('Prompt - Phân tích từ khoá (để trống: dùng prompt mặc định)', 'spg'),
                     ],
                     'outline_prompt' => [
                         'type'  => 'textarea',
@@ -1163,8 +1173,7 @@ trait SOCPostGenerationMetaBoxesTrait
                     ],
                     'article_prompt' => [
                         'type'  => 'textarea',
-                        'title' => __('Prompt - Viết bài theo outline AI', 'spg'),
-                        'required' => true,
+                        'title' => __('Prompt - Viết bài theo outline AI (để trống: dùng prompt mặc định)', 'spg'),
                     ],
                     'main_check_prompt' => [
                         'type'  => 'textarea',
@@ -1176,14 +1185,11 @@ trait SOCPostGenerationMetaBoxesTrait
                     ],
                     'pg_sources_prompt_content' => [
                         'type'  => 'group',
-                        'title' => __('Mặc định - Truy nguồn', 'spg'),
-                        'condition' => [
-                            'field' => 'pg_article_source_allow',
-                            'operator' => 'checked',
-                        ],
+                        'title' => __('Truy nguồn', 'spg'),
                         'fields' => [
-                            'sources' => ['type' => 'textarea', 'title' => __('Nguồn', 'spg')],
-                            'format' => ['type' => 'textarea', 'title' => __('Định dạng nguồn', 'spg')],
+                            'sources' => ['type' => 'textarea', 'title' => __('Nguồn được phép dùng: tên miền cách nhau bằng dấu phẩy, mỗi dòng một nhóm, nhóm tin cậy nhất ở trên (để trống: tìm trên mọi trang, ưu tiên trang của hãng và cơ quan chuyên môn)', 'spg')],
+                            'hidden' => ['type' => 'textarea', 'title' => __('Trang dùng nhưng không ghi nguồn: vẫn lấy dữ kiện, không liệt kê ở mục Nguồn tham khảo', 'spg')],
+                            'exclude' => ['type' => 'textarea', 'title' => __('Trang không lấy: tên miền cách nhau bằng dấu phẩy hoặc xuống dòng, không tìm và không dùng dữ kiện của các trang này', 'spg')],
                         ],
                     ],
                     'qc_content' => [
@@ -1586,20 +1592,6 @@ trait SOCPostGenerationMetaBoxesTrait
         ];
     }
 
-    public function post_generation_sources_meta_fields(): array
-    {
-        return [
-            'pg_sources_prompt' => [
-                'type'  => 'textarea',
-                'title' => __('Nguồn', 'spg'),
-            ],
-            'pg_sources_prompt_format' => [
-                'type'  => 'textarea',
-                'title' => __('Định dạng', 'spg'),
-            ],
-        ];
-    }
-
     public function gemini_api_config_meta_fields(): array
     {
         return [
@@ -1622,6 +1614,7 @@ trait SOCPostGenerationMetaBoxesTrait
         return [
             'gemini' => 'Gemini',
             'agnes'  => 'Agnes',
+            'tavily' => __('Tavily (tìm nguồn)', 'spg'),
         ];
     }
 

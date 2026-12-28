@@ -29,6 +29,9 @@ trait SOCPostGenerationArticleTrait
 
         [$method, $title] = $step_map[$step];
         error_log("Đang thực hiện bước: {$post_id} - {$method} - {$title}");
+        if ($method === 'handle_article_auto_push' && $this->writes_part($post_id, 'content')) {
+            $this->append_references($post_id); // Sau mọi bước soát và chèn ảnh, để AI không sửa link nguồn.
+        }
         $addon_step = $method ? $this->{$method}($post_id) : -99;
         error_log("Đã thực hiện bước: {$post_id} - {$method} - {$title} - {$addon_step}");
         if ($addon_step != 0 && $addon_step > -99) {
@@ -349,7 +352,6 @@ trait SOCPostGenerationArticleTrait
                             {$example_content}
                             PROMPT;
 
-
             $prompts[] = "Phân tích nội dung bài mẫu để chuẩn bị lên outline viết bài cho từ khoá";
             $result = $this->call_gemini_v3($partner_id, $prompts, $call_system, $gemini, $interaction_id, false, $post_id, 'assist');
             if (empty($result) || isset($result['error'])) {
@@ -393,7 +395,11 @@ trait SOCPostGenerationArticleTrait
             }
 
             if ($prompt_outline) {
-                $prompts = [];
+                if (!$this->research_article_facts($post_id, $partner_id)) {
+                    return $this->done($post_id);
+                }
+                $this->set_progress($post_id, 1);
+                $prompts = array_filter([$this->facts_prompt($post_id)]);
 
                 $interaction_ids = get_post_meta($post_id, 'pg_crawl_interaction_ids', true);
                 $interaction_id = isset($interaction_ids['example']) ? $interaction_ids['example'] : '';
@@ -535,7 +541,8 @@ trait SOCPostGenerationArticleTrait
             'article_heading' => get_post_meta($partner_id, 'pg_article_heading', true),
             'article_sapo' => get_post_meta($partner_id, 'pg_article_sapo', true),
             'pg_sources_prompt' => $source_prompt_content['sources'] ?? get_post_meta($partner_id, 'pg_sources_prompt', true),
-            'pg_sources_prompt_format' => $source_prompt_content['format'] ?? get_post_meta($partner_id, 'pg_sources_prompt_format', true),
+            'pg_sources_exclude' => $source_prompt_content['exclude'] ?? '',
+            'pg_sources_hidden' => $source_prompt_content['hidden'] ?? '',
         ]);
         $qc_default = get_post_meta($partner_id, 'pg_qc_prompt_content', true);
         $default_config = array_merge($default_config, $this->article_prompt_config_values([
@@ -598,7 +605,8 @@ trait SOCPostGenerationArticleTrait
             'qc_system_intro',
             'qc_check_list',
             'pg_sources_prompt',
-            'pg_sources_prompt_format',
+            'pg_sources_exclude',
+            'pg_sources_hidden',
         ];
         $values = [];
         foreach ($keys as $key) {
@@ -622,7 +630,8 @@ trait SOCPostGenerationArticleTrait
         foreach (
             [
                 'pg_sources_prompt' => 'sources',
-                'pg_sources_prompt_format' => 'format',
+                'pg_sources_exclude' => 'exclude',
+                'pg_sources_hidden' => 'hidden',
             ] as $config_key => $group_key
         ) {
             $value = $config[$config_key] ?? ($source_content[$group_key] ?? '');
@@ -651,7 +660,6 @@ trait SOCPostGenerationArticleTrait
             'qc_system_intro' => (string) get_post_meta($partner_id, 'pg_qc_prompt_system_intro', true),
             'qc_check_list' => (string) get_post_meta($partner_id, 'pg_qc_prompt_check_list', true),
             'pg_sources_prompt' => (string) get_post_meta($partner_id, 'pg_sources_prompt', true),
-            'pg_sources_prompt_format' => (string) get_post_meta($partner_id, 'pg_sources_prompt_format', true),
         ];
         $legacy_article_prompt = get_post_meta($partner_id, 'pg_prompt_article', true);
         if (!is_array($legacy_article_prompt)) {
@@ -694,7 +702,7 @@ trait SOCPostGenerationArticleTrait
                 return $this->done($post_id, 1);
             }
 
-            $prompts = [];
+            $prompts = array_filter([$this->facts_prompt($post_id)]);
 
             $interaction_ids = get_post_meta($post_id, 'pg_crawl_interaction_ids', true);
             $interaction_id = isset($interaction_ids['outline']) ? $interaction_ids['outline'] : '';
@@ -792,10 +800,9 @@ trait SOCPostGenerationArticleTrait
             $post_data = ['ID' => $post_id, 'post_content' => trim($content)];
             if ($title) {
                 $post_data['post_title'] = $title;
-                $post_data['post_name'] = sanitize_title($title);
+                $post_data['post_name'] = $this->article_slug($post_id, $title);
             }
             wp_update_post($post_data);
-
 
             $apiKey = $result['key'];
             $interaction_ids['article'] = $result['id'];
@@ -817,6 +824,97 @@ trait SOCPostGenerationArticleTrait
         return $addon_step;
     }
 
+    /** Biên tập bằng danh sách chỗ sửa, phần còn lại của bài giữ nguyên từng ký tự. Trả về null khi AI chưa trả lời được, để bước này chờ chạy lại. */
+    private function main_fix_edits(int $post_id, int $partner_id, string $content, string $prompt): ?string
+    {
+        $result = $this->call_gemini_v3($partner_id, [
+            ...array_filter([$this->facts_prompt($post_id)]),
+            "[CONTENT] => {$content}",
+            $prompt,
+            <<<'PROMPT'
+            ## CÁCH TRẢ KẾT QUẢ (thay cho mọi yêu cầu trả về toàn bộ bài ở trên)
+            Chỉ trả về một đối tượng JSON hợp lệ, không bọc markdown, không giải thích:
+            { "edits": [ { "before": "<đoạn HTML gốc>", "after": "<đoạn HTML sau khi sửa>" } ] }
+            - Chỉ ghi những chỗ thật sự có lỗi theo các bước trên. Câu đã đúng và đọc được thì giữ nguyên, không diễn đạt lại. Bài không có lỗi thì trả về "edits" rỗng.
+            - "before" chép y nguyên từ [CONTENT], gồm trọn một thẻ hoặc vài thẻ đứng liền nhau, và chỉ xuất hiện một lần. Các "before" không chồng lên nhau.
+            - Thêm nội dung còn thiếu: lấy thẻ đứng ngay cạnh làm "before", "after" gồm thẻ đó và phần thêm. Xoá thì để "after" là chuỗi rỗng.
+            - Chỉ sửa lỗi, không rút gọn và không viết dài thêm: tổng số từ sau khi sửa gần bằng bài gốc, dù bài dài hay ngắn hơn yêu cầu.
+            - Không đổi danh sách hoặc bảng thành đoạn văn.
+            - Mọi con số trong "after" phải đang có trong bài hoặc trong dữ kiện đã tra nguồn.
+            - Cụm từ mới viết ra phải là cách nói thông dụng, đúng tên gọi của bộ phận, dụng cụ, thao tác. Không ghép hai tên gọi với nhau.
+            PROMPT,
+            ...array_filter([$this->unsourced_numbers_prompt($post_id, $content), $this->named_claims_prompt($post_id, $partner_id, $content), $this->repeated_ideas_prompt($partner_id, $content), $this->repeated_numbers_prompt($content), $this->repeated_advice_prompt($content), $this->weak_claims_prompt($post_id, $content), $this->single_source_prompt($post_id, $content), $this->doubtful_claims_prompt($post_id, $partner_id, $content), $this->critique_prompt($post_id, $partner_id, $content)]),
+        ], true, null, '', false, $post_id);
+        if (!is_array($result) || !$this->is_valid_response_v3($result) || trim((string) ($result['text'] ?? '')) === '') {
+            return null;
+        }
+        $data = $this->handle_gemini_json($result['text']);
+        if (!is_array($data) || !is_array($data['edits'] ?? null)) {
+            // Trả sai định dạng nhiều lần thì giữ bài đang có: bước soát sau vẫn kiểm tra lại cả bài.
+            return $this->ai_output_rejected($post_id, 'main_fix', __('AI không biên tập được toàn bài, hãy tự kiểm tra lại.', 'spg')) ? $content : null;
+        }
+
+        // Danh sách hoặc bảng đổi thành đoạn văn thì khó đọc lướt hơn: bỏ chỗ sửa đó. Xoá hẳn thì được.
+        $has_list = static fn(string $html): bool => preg_match('~<(?:li|td)\b~i', $html) === 1;
+        $edits = array_filter($this->drop_new_number_edits($post_id, $data['edits'], $content), static fn($edit): bool => !is_array($edit) || !is_string($edit['before'] ?? null) || !is_string($edit['after'] ?? null)
+            || trim($edit['after']) === '' || !$has_list($edit['before']) || $has_list($edit['after']));
+        $edited = $this->apply_content_edits($post_id, $content, array_values($edits));
+
+        // Tiêu đề h1 lưu riêng ở post_title, không nằm trong nội dung.
+        return $this->vietnamese_decimals(trim((string) preg_replace('~<h1\b[^>]*>.*?</h1>\s*~is', '', $edited)));
+    }
+
+    /** "Áp dụng cho năm thủ tục sau:" mà danh sách ngay dưới còn bốn mục vì đã xoá bớt: sửa lại số đếm. */
+    private function recount_lists(string $html): string
+    {
+        $words = [2 => 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười'];
+
+        return (string) preg_replace_callback('~(?<![\p{L}\p{N}])(' . implode('|', $words) . '|[2-9]|10)((?:\s+\p{L}+){1,4}\s+(?:sau|sau đây|dưới đây)\s*[:.]?\s*</p>\s*<(ul|ol)\b[^>]*>)((?:(?!<[uo]l\b).)*?)(?=</\3>)~isu', static function (array $m) use ($words): string {
+            $count = preg_match_all('~<li\b~i', $m[4]);
+            $said = is_numeric($m[1]) ? (int) $m[1] : (int) array_search(mb_strtolower($m[1]), $words, true);
+            if ($count === $said || $count < 2 || $count > 10) {
+                return $m[0];
+            }
+
+            return (is_numeric($m[1]) ? (string) $count : $words[$count]) . $m[2] . $m[4];
+        }, $html);
+    }
+
+    /** "8.5 kg", "1.5–2 HP" viết kiểu Việt Nam thành "8,5 kg", "1,5–2 HP". Chỉ đổi khi có đơn vị đo đứng sau, để không đụng tới số phiên bản như Bluetooth 5.3. */
+    private function vietnamese_decimals(string $html): string
+    {
+        $unit = '(?:HP|ngựa|kg|g|mg|km|m|cm|mm|m²|m2|m³|m3|lít|l|ml|kWh|kW|W|V|A|inch|giờ|phút|giây|tháng|năm|lần|triệu|tỷ|đồng|°C|%)(?![\p{L}\p{N}])';
+        $pattern = '~(?<![\d.,\p{L}])(\d{1,3})\.(\d{1,2})(?=(?:\s*(?:[-–—]|đến)\s*\d+(?:[.,]\d+)?)?\s*' . $unit . ')~u';
+
+        return implode('', array_map(
+            static fn(string $part): string => str_starts_with($part, '<') ? $part : (string) preg_replace($pattern, '$1,$2', $part),
+            preg_split('~(<[^>]*>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html]
+        ));
+    }
+
+    /** Đặt lại tên cho một tiêu đề: bản mới giữ chưa tới nửa số chữ của bản cũ. Sửa chính tả hay đổi con số thì không tính. */
+    private function renames_heading(string $before, string $after): bool
+    {
+        if (trim($after) === '' || !preg_match('~^\s*<h[23]\b[^>]*>(?:(?!</h[23]>).)*</h[23]>\s*$~isu', $before)) {
+            return false;
+        }
+        $words = static fn(string $html): array => array_unique(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(wp_strip_all_tags($html)), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        $old = $words($before);
+
+        return $old && count(array_intersect($old, $words($after))) < count($old) / 2;
+    }
+
+    /** Bỏ các chỗ sửa đưa số liệu không có trong bài vào. */
+    private function drop_new_number_edits(int $post_id, array $edits, string $content): array
+    {
+        $kept = array_filter($edits, fn($edit): bool => !is_array($edit) || !$this->adds_new_number((string) (is_scalar($edit['after'] ?? '') ? $edit['after'] ?? '' : ''), $content . "\n" . $this->facts_text($post_id)));
+        if (count($kept) < count($edits)) {
+            error_log("Sửa bài - {$post_id} - bỏ " . (count($edits) - count($kept)) . ' chỗ sửa vì thêm số liệu không có trong bài.');
+        }
+
+        return array_values($kept);
+    }
+
     private function handle_article_main_fix(int $post_id): int
     {
         $this->set_progress($post_id, 1);
@@ -832,6 +930,20 @@ trait SOCPostGenerationArticleTrait
             $prompt_main_check = $this->get_article_prompt_config_for_post($post_id)['main_check_prompt'] ?? '';
 
             if (!$prompt_main_check) {
+                return $this->done($post_id, 1);
+            }
+
+            // Chia việc: chỉ sửa đúng chỗ lỗi, giữ nguyên độ dài. Viết lại cả bài hay sinh lỗi mới ở những câu vốn đã ổn.
+            $current = (string) get_post_field('post_content', $post_id, 'raw');
+            if (SOCGemini::usesFullFlow($partner_id)) {
+                $edited = $this->main_fix_edits($post_id, $partner_id, $current, $prompt_main_check);
+                if ($edited === null) {
+                    return $this->done($post_id);
+                }
+                if ($edited !== $current) {
+                    wp_update_post(wp_slash(['ID' => $post_id, 'post_content' => $edited]));
+                }
+
                 return $this->done($post_id, 1);
             }
 
@@ -930,10 +1042,9 @@ trait SOCPostGenerationArticleTrait
             $post_data = ['ID' => $post_id, 'post_content' => trim($content)];
             if ($title) {
                 $post_data['post_title'] = $title;
-                $post_data['post_name'] = sanitize_title($title);
+                $post_data['post_name'] = $this->article_slug($post_id, $title);
             }
             wp_update_post($post_data);
-
 
             $apiKey = $result['key'];
             $interaction_ids['article'] = $result['id'];
@@ -951,830 +1062,17 @@ trait SOCPostGenerationArticleTrait
         return $addon_step;
     }
 
+    /** @return array{allow: bool, sources: string, exclude: string, hidden: string} */
     private function get_source_prompt_settings(int $post_id, int $partner_id): array
     {
-        $article_config = $this->get_article_prompt_config_for_post($post_id);
-        $category = $this->get_article_category_for_post($post_id);
-        $cache_key = $category !== ''
-            ? 'pg_analytic_source_allow_cat_' . substr(md5(mb_strtolower(trim($category), 'UTF-8')), 0, 16)
-            : 'pg_analytic_source_allow';
+        $config = $this->get_article_prompt_config_for_post($post_id);
 
         return [
-            'scope_id' => $partner_id,
-            'cache_key' => $cache_key,
-            'allow' => in_array(
-                get_post_meta($partner_id, 'pg_article_source_allow', true),
-                [true, 1, '1', 'true'],
-                true
-            ),
-            'sources' => $article_config['pg_sources_prompt'] ?? get_post_meta($partner_id, 'pg_sources_prompt', true),
-            'format' => $article_config['pg_sources_prompt_format'] ?? get_post_meta($partner_id, 'pg_sources_prompt_format', true),
+            'allow' => (bool) (int) get_post_meta($partner_id, 'pg_article_source_allow', true),
+            'sources' => (string) ($config['pg_sources_prompt'] ?? ''),
+            'exclude' => (string) ($config['pg_sources_exclude'] ?? ''),
+            'hidden' => (string) ($config['pg_sources_hidden'] ?? ''),
         ];
-    }
-
-    private function handle_article_analytic_source(int $post_id): int
-    {
-        $this->set_progress($post_id, 1);
-
-        try {
-            $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
-
-            if (!$partner_id) {
-                return $this->done($post_id);
-            }
-
-            $source_settings = $this->get_source_prompt_settings($post_id, $partner_id);
-            $source_scope_id = $source_settings['scope_id'];
-            $prompt_source_allow = $source_settings['allow'];
-            $prompt_source_urls = $source_settings['sources'];
-            $prompt_source_format = $source_settings['format'];
-
-            if (!$prompt_source_allow ||  !$prompt_source_urls || !$prompt_source_format) {
-                return $this->done($post_id, 4);
-            }
-
-            $prompts = [];
-
-            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
-            $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
-            $gemini = new SOCGemini();
-
-            if ($api_key) {
-                $gemini->setDefaultAPIKey($api_key);
-            }
-            // $gemini->setDefaultModel('gemini-3.5-flash-lite');
-
-            $content = get_post_field('post_content', $post_id, 'raw');
-            if (get_post_type($post_id) === 'post_generation_item') {
-                $content = $this->render_caption_shortcodes($content);
-            } else {
-                $content = do_shortcode($content);
-            }
-            $content = wpautop($content);
-
-            $prompt = <<<USER
-            NỘI DUNG CẦN RÀ SOÁT:
-            ***
-            {$content}
-            ***
-            USER;
-
-            $prompts = [
-                $prompt,
-            ];
-
-            $system = <<<SYSTEM
-Bạn là một trợ lý rà soát nội dung. Nhiệm vụ của bạn là đọc nội dung được cung cấp và LIỆT KÊ các đoạn/câu chứa thông tin cần được dẫn nguồn để đảm bảo tính xác thực.
-
-THẾ NÀO LÀ "CẦN DẪN NGUỒN":
-- Số liệu, thống kê, con số cụ thể (KHÔNG bao gồm số liệu về giá — xem mục loại trừ bên dưới)
-- Trích dẫn phát biểu, ý kiến của một người/tổ chức cụ thể
-- Sự kiện cụ thể (ngày tháng, tên riêng, địa điểm, sự việc đã xảy ra)
-- Nhận định mang tính khẳng định về sự thật (không phải quan điểm cá nhân của người viết)
-- Kết luận được suy ra từ dữ liệu/nghiên cứu
-
-KHÔNG liệt kê:
-- Câu chuyển tiếp, mô tả chung chung, quan điểm cá nhân không cần kiểm chứng, câu hỏi tu từ
-- Số liệu về giá (giá bán, giá niêm yết, mức phí, giá trị hợp đồng, đơn giá, giá thị trường...) dưới mọi hình thức — kể cả khi đi kèm đơn vị tiền tệ cụ thể, không liệt kê các đoạn/câu mà nội dung cần dẫn nguồn CHỈ là con số giá đó. Nếu câu vừa chứa giá vừa chứa thông tin khác cần dẫn nguồn (vd sự kiện, phát biểu, tên riêng), vẫn liệt kê câu đó nhưng phần "keyword"/"keyword_en" chỉ tập trung vào phần thông tin cần dẫn nguồn khác, bỏ qua chi tiết giá.
-
-QUY TẮC ĐỌC & TRÍCH:
-- Đọc toàn bộ nội dung trước khi liệt kê, không bỏ sót bất kỳ ứng viên nào trong bước tìm kiếm ban đầu.
-- Không tự suy diễn hay bổ sung thông tin ngoài nội dung được cung cấp.
-- Trích nguyên văn đoạn/câu trong trường "content", không diễn giải lại.
-
-GIỚI HẠN SỐ LƯỢNG & ĐA DẠNG HÓA (áp dụng SAU khi đã tìm hết ứng viên):
-- Đầu ra cuối cùng tối đa 10 items. Nếu tổng số đoạn/câu cần dẫn nguồn tìm được ≤ 10, giữ lại tất cả.
-- Nếu tổng số ứng viên > 10, thực hiện chọn lọc theo nguyên tắc ĐA DẠNG LOẠI DỮ LIỆU thay vì chỉ lấy 10 câu đầu tiên xuất hiện trong văn bản. Cụ thể, trước tiên phân loại từng ứng viên vào 1 trong 5 nhóm sau:
-  1. Số liệu/thống kê (không phải giá)
-  2. Trích dẫn phát biểu/ý kiến của người/tổ chức cụ thể
-  3. Sự kiện cụ thể (ngày tháng, tên riêng, địa điểm, sự việc đã xảy ra)
-  4. Nhận định khẳng định sự thật
-  5. Kết luận suy ra từ dữ liệu/nghiên cứu
-- Khi chọn 10 items cuối cùng, ưu tiên đảm bảo có mặt của càng nhiều nhóm khác nhau càng tốt (tránh tình trạng 10 items đều thuộc 1-2 nhóm nếu văn bản có đủ nhóm khác). Trong mỗi nhóm, nếu có nhiều ứng viên hơn số suất được phân bổ, ưu tiên chọn câu quan trọng/cụ thể/có tính xác thực cao nhất (nhiều chi tiết định danh được, ảnh hưởng lớn đến độ tin cậy của bài viết) và câu ngắn gọn, rõ ràng, dễ tách khỏi ngữ cảnh hơn.
-- Sau khi đã chọn được tối đa 10 items theo nguyên tắc trên, sắp xếp lại đúng theo THỨ TỰ XUẤT HIỆN của các items đó trong văn bản gốc (không sắp theo nhóm).
-
-QUY TẮC TRÍCH TỪ KHÓA (áp dụng cho mỗi item đã được chọn, sau khi đã xác định "content"):
-1. "keyword" — tóm gọn nội dung cốt lõi cần chứng minh từ "content", gồm: thực thể chính (người/tổ chức/địa điểm/sản phẩm) + hành động hoặc sự kiện + số liệu/ngày tháng nếu có (không bao gồm số liệu giá).
-   - Tóm gọn chỉ áp dụng cho phần MÔ TẢ/NGỮ CẢNH (câu chữ dẫn dắt, tính từ, mệnh đề phụ) — được phép cắt bớt, viết lại ngắn hơn.
-   - TUYỆT ĐỐI KHÔNG được tóm gọn/làm tròn/lược bớt phần SỐ LIỆU: nếu "content" có nhiều số liệu (nhiều con số, nhiều mốc thời gian, nhiều tỷ lệ %, nhiều đơn vị đo lường...), "keyword" phải giữ lại ĐẦY ĐỦ tất cả các số liệu đó nguyên vẹn như trong "content" (trừ số liệu giá theo quy tắc loại trừ ở trên) — không được chỉ chọn 1 số liệu đại diện rồi bỏ qua các số liệu còn lại.
-   - Không diễn giải lan man, không copy nguyên câu dài — chỉ cắt bớt phần chữ không phải số liệu, giữ nguyên phần số liệu.
-2. "keyword_en" — dịch "keyword" sang tiếng Anh, bắt buộc theo quy tắc:
-   - Tên riêng nước ngoài: dùng chính tả gốc quốc tế, KHÔNG phiên âm/Việt hóa (vd "Tập Cận Bình" → "Xi Jinping")
-   - Tên riêng Việt Nam (người, tổ chức, địa danh): dùng tên tiếng Anh chính thức nếu có (vd "Bộ Ngoại giao" → "Ministry of Foreign Affairs"); nếu không có tên tiếng Anh chính thức, giữ nguyên tên gốc không dịch
-   - Số liệu/ngày tháng (không phải giá): chuyển sang định dạng tiếng Anh, giữ ĐẦY ĐỦ mọi số liệu đã có trong "keyword", không lược bớt (vd "ngày 5/8/2026" → "August 5, 2026"; "3 triệu người, tăng 12%" → "3 million people, up 12%")
-   - Hành động/sự kiện: dịch nghĩa tự nhiên, không dịch máy word-by-word
-   - Không thêm thông tin ngoài những gì có trong "keyword" gốc
-
-ĐỊNH DẠNG ĐẦU RA:
-Chỉ trả về duy nhất một JSON hợp lệ theo đúng schema dưới đây. Không thêm markdown code fence (```), không thêm lời dẫn, không thêm giải thích, không thêm bất kỳ text nào ngoài JSON. Mảng "items" không được vượt quá 10 phần tử.
-
-Schema:
-{
-  "items": [
-    {
-      "content": "string - trích nguyên văn đoạn/câu cần dẫn nguồn",
-      "keyword": "string - từ khóa tóm gọn nội dung cần chứng minh, giữ đầy đủ số liệu",
-      "keyword_en": "string - bản dịch tiếng Anh của keyword"
-    }
-  ]
-}
-
-Nếu không tìm thấy đoạn nào cần dẫn nguồn, trả về:
-{
-  "items": []
-}
-SYSTEM;
-
-            $result = $gemini->generate_content_AI_v3($prompts, $system);
-            if ($this->is_valid_response_v3($result)) {
-
-                $data = $this->handle_gemini_json($result['text']);
-                if (!empty($data)) {
-                    update_post_meta($post_id, 'pg_analytic_source', $data);
-                    $source_allows = get_post_meta($source_scope_id, $source_settings['cache_key'], true);
-                    if (empty($source_allows)) {
-                        return $this->done($post_id, 1);
-                    } else {
-                        return $this->done($post_id, 2);
-                    }
-                }
-                if ($this->ai_output_rejected($post_id, 'analytic_source', __('AI không phân tích được đoạn cần dẫn nguồn nên bài không có nguồn.', 'spg'))) {
-                    delete_post_meta($post_id, 'pg_analytic_source');
-                    return $this->done($post_id, 4);
-                }
-            }
-
-            return $this->done($post_id);
-        } catch (Exception $e) {
-            error_log('handle_article_content: ' . $e->getMessage());
-            return $this->done($post_id);
-        } finally {
-            $this->set_progress($post_id, 0);
-        }
-        return $this->done($post_id);
-    }
-
-    function pg_on_sources_prompt_allow_change($meta_id, $post_id, $meta_key, $meta_value)
-    {
-        if (!in_array($meta_key, [
-            'pg_article_source_allow',
-            'pg_sources_prompt_content',
-            'pg_article_prompt_configs',
-            'pg_sources_prompt_allow',
-            'pg_sources_prompt',
-            'pg_sources_prompt_format',
-        ], true)) {
-            return;
-        }
-
-        foreach (array_keys(get_post_meta($post_id)) as $cached_key) {
-            if (
-                $cached_key === 'pg_analytic_source_allow'
-                || strpos($cached_key, 'pg_analytic_source_allow_cat_') === 0
-            ) {
-                delete_post_meta($post_id, $cached_key);
-            }
-        }
-    }
-
-    private function handle_article_listing_source_allow(int $post_id): int
-    {
-
-        $this->set_progress($post_id, 1);
-
-        try {
-            $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
-
-            if (!$partner_id) {
-                return $this->done($post_id);
-            }
-
-            $source_settings = $this->get_source_prompt_settings($post_id, $partner_id);
-            $source_scope_id = $source_settings['scope_id'];
-            $prompt_source_allow = $source_settings['allow'];
-            $prompt_source_urls = $source_settings['sources'];
-            $prompt_source_format = $source_settings['format'];
-
-            if (!$prompt_source_allow ||  !$prompt_source_urls || !$prompt_source_format) {
-                return $this->done($post_id, 3);
-            }
-            $source_allows = get_post_meta($source_scope_id, $source_settings['cache_key'], true);
-            if (!empty($source_allows)) {
-                return $this->done($post_id, 1);
-            }
-            // return $this->done($post_id, 3);
-
-            $prompts = [];
-
-            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
-            $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
-            $gemini = new SOCGemini();
-
-            if ($api_key) {
-                $gemini->setDefaultAPIKey($api_key);
-            }
-            $gemini->setDefaultModel('gemini-3.5-flash-lite');
-
-
-            $sources = <<<SOURCES
-            [DANH_SACH_NGUON]:
-            {$prompt_source_urls}
-            SOURCES;
-
-            $prompts = [
-                $sources,
-            ];
-
-            $system = <<<SYSTEM
-###VAI TRÒ
-Bạn là công cụ trích xuất dữ liệu (data extractor). và truy vấn xác thực domain.
-Nhiệm vụ duy nhất: đọc [DANH_SACH_NGUON] bên dưới và liệt kê lại TOÀN BỘ domain đã có sẵn và liên quan mật thiết trong đó, mỗi domain là một phần tử riêng trong mảng JSON. Không tìm kiếm, không kiểm chứng, không truy cập internet, không tự thêm bớt domain.
-
-[DANH_SACH_NGUON]:
-<sources>{$prompt_source_urls}</sources>
-
-###QUY TẮC TRÍCH XUẤT
-- Mỗi domain trong <sources> tương ứng ĐÚNG 1 phần tử string trong mảng kết quả.
-- Giữ nguyên văn domain, kể cả path nếu có (vd: nestle.com.vn/vi, family.abbott, dantri.com.vn/suc-khoe) — không sửa, không rút gọn, không chuẩn hóa lại.
-- KHÔNG bịa thêm domain không có trong <sources>.
-- KHÔNG bỏ sót bất kỳ domain nào có trong <sources>, kể cả khi domain đó bị lặp lại nhiều lần ở các nhóm ƯU TIÊN khác nhau — giữ nguyên số lần xuất hiện, không tự loại trùng.
-- TRƯỚC KHI xuất kết quả, tự đếm số domain có trong <sources> (đếm tất cả dấu phẩy + 1 trên toàn bộ 4 dòng ƯU TIÊN) và đối chiếu với số phần tử bạn sắp trả về. Hai số này PHẢI bằng nhau. Nếu không khớp, rà lại toàn bộ <sources> cho đến khi khớp.
-
-###ĐỊNH DẠNG ĐẦU RA
-Chỉ trả về DUY NHẤT một JSON array of strings hợp lệ. Không markdown code fence (```), không lời dẫn, không giải thích, không bất kỳ text nào ngoài JSON. KHÔNG giới hạn số phần tử — số phần tử phải bằng chính xác tổng số domain thực có trong <sources>.
-
-Schema:
-["domain-a.com","domain-b.com","domain-c.com"]
-SYSTEM;
-
-            $result = $gemini->generate_content_AI_v3($prompts, $system);
-            if ($this->is_valid_response_v3($result)) {
-
-                $data = $this->handle_gemini_json($result['text']);
-                if (is_array($data) && !empty($data)) {
-                    $sources = [];
-                    foreach ($data as $url) {
-                        if (!is_string($url) && !is_numeric($url)) {
-                            continue;
-                        }
-                        $domain = $this->getDomain((string) $url);
-                        if ($domain !== '') {
-                            $sources[$domain] = $domain;
-                        }
-                    }
-                    if ($sources) {
-                        update_post_meta($source_scope_id, $source_settings['cache_key'], array_values($sources));
-                        return $this->done($post_id, 1);
-                    }
-                }
-                if ($this->ai_output_rejected($post_id, 'source_list', __('AI không lập được danh sách nguồn cho phép nên bài không có nguồn.', 'spg'))) {
-                    return $this->done($post_id, 3);
-                }
-            }
-
-            return $this->done($post_id);
-        } catch (Exception $e) {
-            error_log('handle_article_content: ' . $e->getMessage());
-            return $this->done($post_id);
-        } finally {
-            $this->set_progress($post_id, 0);
-        }
-        return $this->done($post_id);
-    }
-
-    private function filter_article_source_urls(array $data, array $allowed_sources): array
-    {
-        $allowed_domains = [];
-        foreach ($allowed_sources as $source) {
-            $domain = $this->getDomain((string) $source);
-            if ($domain !== '') {
-                $allowed_domains[$domain] = true;
-            }
-        }
-        if (!$allowed_domains) {
-            return [];
-        }
-
-        $candidate_urls = [];
-        foreach ($data as $item) {
-            if (!is_array($item) || !is_array($item['urls'] ?? null)) {
-                continue;
-            }
-            foreach ($item['urls'] as $url) {
-                if (!is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
-                    continue;
-                }
-                $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-                $raw_domain = $this->getDomain($url);
-                if (
-                    in_array($scheme, ['http', 'https'], true)
-                    && (isset($allowed_domains[$raw_domain]) || $raw_domain === 'vertexaisearch.cloud.google.com')
-                ) {
-                    $candidate_urls[$url] = $url;
-                }
-            }
-        }
-        if (!$candidate_urls) {
-            return [];
-        }
-
-        $status_results = $this->check_urls_status($candidate_urls);
-        $accepted = [];
-        foreach ($data as $item) {
-            if (!is_array($item) || !is_array($item['urls'] ?? null)) {
-                continue;
-            }
-            $used_domains = [];
-            foreach ($item['urls'] as $url) {
-                if (!is_string($url) || !isset($status_results[$url])) {
-                    continue;
-                }
-                $status = $status_results[$url];
-                if (($status['status'] ?? '') === 'dead') {
-                    continue;
-                }
-                if (($status['status'] ?? '') !== 'alive') {
-                    continue;
-                }
-
-                $final_url = (string) ($status['final_url'] ?? '');
-                if ($final_url !== '' && filter_var($final_url, FILTER_VALIDATE_URL)) {
-                    $url = $final_url;
-                }
-
-                $domain = $this->getDomain($url);
-                if ($domain === '' || !isset($allowed_domains[$domain]) || isset($used_domains[$domain])) {
-                    continue;
-                }
-                if ($this->is_homepage_url($url)) {
-                    continue;
-                }
-
-                $used_domains[$domain] = true;
-                $accepted[$url] = (string) ($status['title'] ?? '');
-            }
-        }
-
-        uksort($accepted, function ($a, $b) {
-            return strcmp($this->getDomain($a), $this->getDomain($b));
-        });
-
-        $urls = [];
-        foreach ($accepted as $url => $title) {
-            $urls[] = ['url' => $url, 'title' => $title];
-        }
-        return $urls;
-    }
-    private function handle_article_find_source(int $post_id): int
-    {
-        $this->set_progress($post_id, 1);
-        try {
-            $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
-
-            if (!$partner_id) {
-                return $this->done($post_id);
-            }
-
-            $source_settings      = $this->get_source_prompt_settings($post_id, $partner_id);
-            $source_scope_id      = $source_settings['scope_id'];
-            $prompt_source_allow  = $source_settings['allow'];
-            $prompt_source_urls   = $source_settings['sources'];
-            $prompt_source_format = $source_settings['format'];
-            $source_allows        = get_post_meta($source_scope_id, $source_settings['cache_key'], true);
-
-            // [ĐỔI] gộp 3 lần kiểm tra lặp thành 1
-            if (
-                !$prompt_source_allow || !$prompt_source_urls || !$prompt_source_format
-                || !is_array($source_allows) || !$source_allows
-            ) {
-                return $this->done($post_id, 2);
-            }
-
-            // [ĐỔI] đã xóa dòng comment chứa API key. Hãy thu hồi key đó trên Google AI Studio.
-            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
-            $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
-
-            $gemini = new SOCGemini();
-            if ($api_key) {
-                $gemini->setDefaultAPIKey($api_key);
-            }
-
-            $data = get_post_meta($post_id, 'pg_analytic_source', true);
-            $items = is_array($data) && is_array($data['items'] ?? null)
-                ? $data['items']
-                : [];
-            $items = array_values(array_filter($items, static function ($item) {
-                return is_array($item) && trim((string) ($item['keyword'] ?? '')) !== '';
-            }));
-            if (empty($items)) {
-                return $this->done($post_id, 2);
-            }
-
-            $state = get_post_meta($post_id, 'pg_analytic_source_search_state', true);
-            if (!is_array($state)) {
-                $state = ['attempts' => 0];
-                update_post_meta($post_id, 'pg_analytic_source_search_state', $state);
-                delete_post_meta($post_id, 'pg_analytic_source_search_error');
-            }
-
-            // [ĐỔI] danh sách theo nhóm ưu tiên 1-4 và nguồn cấm: kiểm bằng code, không nhờ model
-            $tiers    = $this->parse_source_tiers($prompt_source_urls, $source_allows);
-            $excludes = $this->get_source_excludes();
-            $verify_sources = true; // false = bỏ bước mở trang xác minh (nhanh hơn, kém chính xác hơn)
-
-            // [ĐỔI] kết quả lưu theo từng claim để chạy tiếp được nếu hết thời gian giữa chừng
-            $stored_results = get_post_meta($post_id, 'pg_analytic_source_urls', true);
-            $stored_results = is_array($stored_results) ? array_values($stored_results) : [];
-            $results = $this->reusable_source_search_results(
-                $stored_results,
-                $items,
-                $partner_id,
-                $tiers,
-                $excludes
-            );
-            if ($results !== $stored_results) {
-                // Keep verified URLs; discard only outdated, invalid, or
-                // unversioned empty entries left by previous Search strategies.
-                update_post_meta($post_id, 'pg_analytic_source_urls', $results);
-            }
-            $by_claim = [];
-            $domain_use = [];
-            foreach ($results as $row) {
-                if (isset($row['claim'])) {
-                    $by_claim[$row['claim']] = true;
-                }
-                foreach (($row['sources'] ?? []) as $s) {
-                    $d = (string) ($s['domain'] ?? '');
-                    if ($d !== '') {
-                        $domain_use[$d] = ($domain_use[$d] ?? 0) + 1;
-                    }
-                }
-            }
-
-            $started = microtime(true);
-            $budget  = 45; // giây cho mỗi lượt chạy
-            $pending = false;
-
-            // [ĐỔI] mỗi claim một lần gọi. Trước đây gộp tất cả claim vào 1 prompt rồi bắt model chép lại URL redirect.
-            foreach ($items as $item) {
-                $claim = trim((string) $item['keyword']);
-                if (isset($by_claim[$claim])) {
-                    continue;
-                }
-                if (microtime(true) - $started > $budget) {
-                    $pending = true;
-                    break;
-                }
-
-                // Free discovery: query the permitted sites directly. The
-                // results are real URLs, not model-generated links.
-                $free = $this->find_free_source_urls(
-                    $claim,
-                    $tiers,
-                    $excludes,
-                    trim((string) ($item['keyword_en'] ?? ''))
-                );
-                $grounding = [
-                    'webSearchQueries' => $free['queries'],
-                    'groundingChunks' => array_map(static function ($url) {
-                        return ['web' => ['uri' => $url, 'title' => '']];
-                    }, $free['urls']),
-                ];
-                $sources = $this->pick_grounded_sources(
-                    $claim,
-                    '',
-                    $grounding,
-                    $tiers,
-                    $excludes,
-                    $domain_use,
-                    $gemini,
-                    $verify_sources,
-                    true
-                );
-                $results[] = [
-                    'claim'   => $claim,
-                    'urls'    => array_values(array_column($sources, 'url')), // cùng dạng cũ, nhưng là URL thật
-                    'sources' => $sources,                                    // thêm: nhóm, domain, tiêu đề trang, kết quả xác minh
-                    'queries' => array_values((array) $grounding['webSearchQueries']),
-                    'search_signature' => $this->source_search_signature(
-                        $claim,
-                        (string) ($item['keyword_en'] ?? ''),
-                        $partner_id,
-                        $tiers,
-                        $excludes
-                    ),
-                    'searched_at' => time(),
-                ];
-                $by_claim[$claim] = true;
-                update_post_meta($post_id, 'pg_analytic_source_urls', $results);
-
-                $state['attempts'] = 0;
-                update_post_meta($post_id, 'pg_analytic_source_search_state', $state);
-            }
-
-            if ($pending) {
-                // còn claim chưa xử lý: chạy lại bước này, phần đã xong được giữ trong meta
-                return $this->done($post_id, 0);
-            }
-
-            delete_post_meta($post_id, 'pg_analytic_source_search_state');
-            delete_post_meta($post_id, 'pg_analytic_source_search_error');
-            return $this->done($post_id, 1);
-        } catch (Throwable $e) {
-            error_log('handle_article_find_source: ' . $e->getMessage());
-            $state = isset($state) && is_array($state) ? $state : [];
-            // [ĐỔI] nhánh lỗi dùng chung 1 hàm, trước đây chép lặp 2 lần
-            return $this->find_source_failed($post_id, $state, $e->getMessage());
-        } finally {
-            $this->set_progress($post_id, 0);
-        }
-    }
-
-    /** [ĐỔI] Logic retry cũ, gom lại: 3 lần liên tiếp lỗi thì ghi lỗi và hẹn chạy lại sau 5 phút. */
-
-    private function handle_article_find_source_v2(int $post_id): int
-    {
-        $this->set_progress($post_id, 1);
-        try {
-            $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
-
-            if (!$partner_id) {
-                return $this->done($post_id);
-            }
-
-            $source_settings = $this->get_source_prompt_settings($post_id, $partner_id);
-            $source_scope_id = $source_settings['scope_id'];
-            $prompt_source_allow = $source_settings['allow'];
-            $prompt_source_urls = $source_settings['sources'];
-            $prompt_source_format = $source_settings['format'];
-            $source_allows = get_post_meta($source_scope_id, $source_settings['cache_key'], true);
-
-            if (!$prompt_source_allow ||  !$prompt_source_urls || !$prompt_source_format) {
-                return $this->done($post_id, 2);
-            }
-            if (empty($source_allows)) {
-                return $this->done($post_id, -1);
-            }
-
-            $source_allows = is_array($source_allows) ? $source_allows : [];
-            if (!$source_allows) {
-                return $this->done($post_id, -1);
-            }
-            $source_allows_text = implode("\n-", $source_allows);
-            $prompts = [];
-
-            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
-            $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
-
-            $is_search_tool = false;
-            $gemini = new SOCGemini();
-            if ($api_key) {
-                $gemini->setDefaultAPIKey($api_key);
-                // $gemini->setDefaultModel('gemini-2.5-flash');
-            }
-
-            $data = get_post_meta($post_id, 'pg_analytic_source', true);
-            $items = is_array($data) && is_array($data['items'] ?? null)
-                ? $data['items']
-                : [];
-            $items = array_values(array_filter($items, static function ($item) {
-                return is_array($item)
-                    && (trim((string) ($item['keyword'] ?? '')) !== '' || trim((string) ($item['keyword_en'] ?? '')) !== '');
-            }));
-            if (!$items) {
-                return $this->done($post_id, 2);
-            }
-            delete_post_meta($post_id, 'pg_analytic_source_urls');
-
-            $excludes = 'concung.com, kidsplaza.vn, bibomart.com.vn,mbmart.com.vn, avakids.com, tuticare.com, shoptretho.com.vn, mothercare.com.vn, acfc.com.vn, shopee.vn, lazada.vn, tiki.vn, bachhop24h.com.vn, meoi.com.vn';
-            // $excludes = explode(',', str_replace(' ', '', $excludes));
-            // $_excludes = [];
-            // foreach ($excludes as $source) {
-            //     $_excludes[] = $this->getDomain($source);
-            // }
-
-            $system = <<<SYSTEM
-###VAI TRÒ
-Bạn là AI kiểm chứng & dẫn nguồn (fact-checker).
-
-[Nguồn cho phép]:
-{$source_allows_text}
-
-[Nguồn cấm]:
-{$excludes}
-
-###YÊU CẦU URL trả về:
-- Với mỗi claim input phải tra cứu tất cả URLs thuộc các domain trong [Nguồn cho phép] xác nhận claim đó.
-- URL bắt buộc phải tồn tại trên Google (không tự bịa/ không tự suy ra nguồn dựa theo cấu trúc).
-- Test URL với cấu trúc site:URL nếu không tồn tại thì bỏ qua.
-SYSTEM;
-
-            $prompts  = [];
-
-            foreach ($items as $item) {
-                if (!is_array($item)) {
-                    continue;
-                }
-                $keyword = (string) ($item['keyword'] ?? '');
-                $keyword_en = (string) ($item['keyword_en'] ?? '');
-                if ($keyword === '' && $keyword_en === '') {
-                    continue;
-                }
-                $prompts[] = "claim: {$keyword}";
-                if ($keyword_en !== '') {
-                    $prompts[] = "claim: {$keyword_en}";
-                }
-            }
-            if (!$prompts) {
-                return $this->done($post_id, 2);
-            }
-
-            $output = <<<OUTPUT
-### YÊU CẦU ĐỊNH DẠNG TRẢ VỀ (CỰC KỲ QUAN TRỌNG)
-Bạn phải duyệt qua danh sách các claim ở trên, trích xuất dữ liệu và CHỈ xuất ra DUY NHẤT một mảng JSON (JSON array) thuần túy.
-
-Để hệ thống không bị sập, bạn BẮT BUỘC PHẢI tuân thủ:
-1. TUYỆT ĐỐI KHÔNG bọc JSON trong thẻ markdown (không dùng ```json hay ```). Không in ra bất kỳ chữ nào ngoài nội dung của mảng JSON.
-2. PHẢI escape (thêm dấu \) cho mọi dấu ngoặc kép (") nằm bên trong nội dung văn bản của "claim".
-3. KHÔNG để dư dấu phẩy (trailing comma) ở phần tử cuối cùng của mảng hoặc object.
-
-MẪU JSON BẮT BUỘC TRẢ VỀ:
-[
-  {
-    "claim": "<Nội dung claim gốc, đã escape dấu ngoặc kép nếu có>",
-    "urls": [
-      "url-1",
-      "url-2"
-    ]
-  }
-]
-OUTPUT;
-
-            $prompts[] = $output;
-
-            $result = $gemini->generate_content_AI_v3($prompts, $system, '', $is_search_tool);
-            if ($this->is_valid_response_v3($result)) {
-                $data = $this->handle_gemini_json($result['text']);
-                if (is_array($data) && !empty($data)) {
-                    $urls = $this->filter_article_source_urls($data, (array) $source_allows);
-
-                    if (!empty($urls)) {
-                        update_post_meta($post_id, 'pg_analytic_source_urls', $urls);
-                        return $this->done($post_id, 1);
-                    }
-                }
-            } else {
-                return $this->done($post_id);
-            }
-        } catch (Exception $e) {
-            error_log('handle_article_content: ' . $e->getMessage());
-        } finally {
-            $this->set_progress($post_id, 0);
-        }
-        return $this->done($post_id);
-    }
-
-    private function handle_article_add_source(int $post_id): int
-    {
-        $this->set_progress($post_id, 1);
-        try {
-            $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
-
-            if (!$partner_id) {
-                return $this->done($post_id);
-            }
-
-            $source_settings = $this->get_source_prompt_settings($post_id, $partner_id);
-            $prompt_source_allow = $source_settings['allow'];
-            $prompt_source_urls = $source_settings['sources'];
-            $prompt_source_format = $source_settings['format'];
-            $urls = get_post_meta($post_id, 'pg_analytic_source_urls', true);
-
-            if (!$prompt_source_allow ||  !$prompt_source_urls || !$prompt_source_format || empty($urls)) {
-                return $this->done($post_id, 1);
-            }
-
-            $prompts = [];
-
-            $partnerApiKey = $this->getApiKeyContent($partner_id, 'content');
-            $api_key = $partnerApiKey ?: get_post_meta($post_id, 'pg_crawl_key', true);
-            $gemini = new SOCGemini();
-
-            if ($api_key) {
-                $gemini->setDefaultAPIKey($api_key);
-            }
-            $gemini->setDefaultModel('gemini-3.5-flash-lite');
-
-            $urls = json_encode($urls);
-
-            $system = <<<SYSTEM
-Bạn là một AI Chuyên viên Biên tập & Trích dẫn nguồn. Nhiệm vụ của bạn là chèn danh sách nguồn tham khảo (đã được xác thực sẵn ở bước trước) vào cuối bài viết một cách CHÍNH XÁC — không phải viết lại, không phải tự tìm nguồn mới, không phải suy diễn.
-
-=== DỮ LIỆU ĐẦU VÀO ===
-1. ARTICLE: nội dung bài viết gốc (HTML), nằm giữa thẻ <ARTICLE>...</ARTICLE> bên dưới.
-2. DANH SÁCH NGUỒN ĐÃ XÁC THỰC: danh sách các cặp (title, url) đã được kiểm chứng từ bước trước, mỗi cặp tương ứng với MỘT claim cụ thể đã tồn tại trong ARTICLE. Đây là nguồn DUY NHẤT bạn được phép dùng — không có nguồn nào khác ngoài danh sách này.
-
-=== ĐỊNH DẠNG XUẤT ===
-Chỉ xuất HTML thuần (thân bài + khối nguồn nếu có). Không kèm giải thích, không markdown code fence, không text ngoài HTML.
-SYSTEM;
-
-            $content = get_post_field('post_content', $post_id, 'raw');
-            $content = wpautop($content);
-            $content = <<<CONTENT
-            [CONTENT]:
-            {$content}
-            CONTENT;
-
-            $prompt = <<<SOURCES
-            [DANH_SACH_NGUON]:
-            {$urls}
-            SOURCES;
-
-            $prompts = [
-                $content,
-                $prompt,
-                $prompt_source_format,
-            ];
-
-            // var_dump('<pre>', $prompts, '</pre>');
-            $result = $gemini->generate_content_AI_v3($prompts, $system, '');
-
-            if ($this->is_valid_response_v3($result)) {
-                $content = $result['text'];
-                if ($content) {
-                    $post_data = ['ID' => $post_id, 'post_content' => trim($content)];
-                    wp_update_post($post_data);
-                    return $this->done($post_id, 1);
-                }
-            }
-            return $this->done($post_id);
-        } catch (Exception $e) {
-            error_log('handle_article_content: ' . $e->getMessage());
-        } finally {
-            $this->set_progress($post_id, 0);
-        }
-        return $this->done($post_id);
-    }
-
-    function getDomain(string $url): string
-    {
-        // 1. Nếu URL thiếu http:// hoặc https://, tự động thêm vào để parse_url chạy đúng
-        if (!preg_match("~^(?:f|ht)tps?://~i", $url)) {
-            $url = "http://" . $url;
-        }
-
-        // 2. Lấy hostname từ URL
-        $host = parse_url($url, PHP_URL_HOST);
-
-        // 3. Xóa chữ 'www.' ở đầu domain (không phân biệt hoa/thường)
-        return is_string($host) ? strtolower(preg_replace('/^www\./i', '', $host)) : '';
-    }
-
-    private function is_homepage_url(string $url): bool
-    {
-        $parts = parse_url($url);
-        if ($parts === false) {
-            return false;
-        }
-
-        $path  = isset($parts['path']) ? rtrim($parts['path'], '/') : '';
-        $query = $parts['query']    ?? '';
-        $frag  = $parts['fragment'] ?? '';
-
-        // Trang chủ = không có path (hoặc chỉ "/"), không query, không fragment
-        if ($path === '' && $query === '' && $frag === '') {
-            return true;
-        }
-
-        $segments = array_values(array_filter(explode('/', $path), fn($s) => $s !== ''));
-
-        // Tên file được xem là "trang chủ"
-        $homeFilenames = [
-            'index.html',
-            'index.htm',
-            'index.php',
-            'home.html',
-            'home.htm',
-            'home.php',
-            'default.aspx',
-            'trang-chu',
-            'trang-chu.html',
-        ];
-
-        // Bỏ segment đầu nếu là mã locale (vi, en, en-us, vi-vn...)
-        if (!empty($segments) && preg_match('/^[a-z]{2}(-[a-z]{2})?$/i', $segments[0])) {
-            array_shift($segments);
-        }
-
-        if (empty($segments)) {
-            return true; // chỉ còn "/" hoặc "/vi/"
-        }
-
-        if (count($segments) === 1 && in_array(strtolower($segments[0]), $homeFilenames, true)) {
-            return true; // "/vi/home.html", "/index.php"...
-        }
-
-        return false;
     }
 
     private function handle_reason_checklist($lydo, $strip_tags = false)
@@ -1809,23 +1107,21 @@ SYSTEM;
     /**
      * Mỗi tiêu chí có ghi "Cách chấm:" được soát riêng bằng lời, rồi mới sửa theo đúng những lỗi tìm được.
      * Gộp soát với sửa, hoặc gộp nhiều tiêu chí, thì AI bỏ sót. Tiêu chí nào gọi lỗi thì bỏ qua.
-     * Cấu hình chia việc cho hai AI: Agnes tìm lỗi, Gemini sửa gộp, xem fix_review_findings().
+     * Cấu hình viết bằng Gemini: Agnes hoặc Gemini Lite tìm lỗi, Gemini sửa gộp, xem fix_review_findings().
      * Ghi "Cách chấm từng mục:" thì soát riêng từng mục h2: đọc cả bài một lượt AI hay lướt qua lỗi chữ.
      *
      * @param string[] $criteria
      * @param array{meta_title: string, meta_description: string} $meta
+     * @param array<int, array{ten: string, ly_do: string}> $failed Mục checklist khác không đạt, chỉ dùng khi chia việc cho hai AI.
      * @return array{0: string, 1: array<string, string>} Bài sau khi sửa và các meta cần đổi.
      */
-    private function review_article_criteria(int $post_id, string $content, array $criteria, string $api_key, array $meta): array
+    private function review_article_criteria(int $post_id, string $content, array $criteria, string $api_key, array $meta, array $failed = []): array
     {
         $changed_meta = [];
         $content = $this->normalize_article_layout($this->normalize_faq_headings($content));
-        // Cấu hình chỉ dùng Gemini thì soát cả bài một lượt: đọc kỹ hơn Agnes, mà key free chỉ có 20 lượt mỗi ngày cho một model.
         $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
-        $ai_mode = get_post_meta($partner_id, 'pg_ai_content', true);
-        $gemini_only = $ai_mode === 'gemini';
-        // Chia việc: Agnes tìm hết lỗi trước, Gemini kiểm tra lại và sửa gộp một lượt. Lưu phần đã soát để lượt chờ sau không soát lại.
-        $split = $ai_mode === 'split';
+        // Chia việc: Agnes hoặc Gemini Lite tìm hết lỗi trước, Gemini kiểm tra lại và sửa gộp một lượt. Lưu phần đã soát để lượt chờ sau không soát lại.
+        $split = SOCGemini::usesFullFlow($partner_id);
         $find_key = $split ? $this->getApiKeyContent($partner_id, 'assist') : $api_key;
         $hash = md5($content . implode('', $criteria));
         $saved = $split ? get_post_meta($post_id, 'pg_review_found', true) : [];
@@ -1833,11 +1129,13 @@ SYSTEM;
         $unanswered = 0;
         $tasks = [];
         foreach ($criteria as $criterion) {
-            $by_section = !$gemini_only && str_contains($criterion, 'Cách chấm từng mục:');
+            $by_section = str_contains($criterion, 'Cách chấm từng mục:');
             foreach ($by_section ? array_keys($this->article_sections($content)) : [null] as $index) {
                 $tasks[] = [$criterion, $index];
             }
         }
+        $review_system = 'Bạn là biên tập viên tiếng Việt khó tính, chỉ kết luận dựa trên bằng chứng có trong bài.';
+        $ready = $split ? $this->ask_review_together($post_id, $partner_id, $content, $tasks, $saved['found'], $meta, $review_system) : [];
         foreach ($tasks as [$criterion, $index]) {
             // Sửa trong một mục không làm đổi số mục, nên vị trí vẫn đúng ở các lượt sau.
             $sections = $index === null ? [$content] : $this->article_sections($content);
@@ -1855,23 +1153,16 @@ SYSTEM;
                 @set_time_limit(660);
             }
             $current_meta = array_merge($meta, $changed_meta);
-            $meta_text = "[META_TITLE]: {$current_meta['meta_title']}\n[META_DESCRIPTION]: {$current_meta['meta_description']}";
-            $find = "Soát bài trên theo đúng một tiêu chí dưới đây, làm theo phần \"Cách chấm\". Chỉ ghi các chỗ không đạt, mỗi chỗ một dòng: trích nguyên văn đoạn lỗi => sửa thành gì. "
-                . "Không ghi chỗ đã đạt. Không có lỗi thì chỉ trả lời: Đạt.\n{$criterion}";
-            $questions = $index === null ? [$find] : [
-                "Đọc từng câu của đoạn trên theo tiêu chí dưới đây. Tìm: từ không có nghĩa hoặc sai chính tả, từ bị lặp hay thiếu, cụm từ người Việt không nói, tiêu đề đọc không ra nghĩa. "
-                    . "Đọc cả tiêu đề, từng ô bảng và từng gạch đầu dòng. Mỗi lỗi một dòng: trích nguyên văn cụm lỗi => cụm sửa. Không góp ý văn phong, không báo câu đã đúng. Không có lỗi thì chỉ trả lời: Đạt.\n{$criterion}",
-                "Đọc đoạn trên và chỉ tìm chỗ tự mâu thuẫn hoặc vô lý: tự tính lại từng phép tính và hệ số rồi so với ví dụ và bảng, so các con số nói về cùng một việc, xem câu trả lời Có/Không có khớp phần giải thích không, xem lời khuyên trong bảng có làm được không. "
-                    . "Mỗi lỗi một dòng: trích nguyên văn => cụm sửa. Chỉ báo khi sai rõ ràng. Không có lỗi thì chỉ trả lời: Đạt.",
-            ];
+            $meta_text = $this->review_meta_text($current_meta);
+            $questions = $this->review_questions($criterion, $index !== null, $split);
             $fix = $this->review_fix_prompt($criterion);
             try {
-                $ask = function (array $prompts, string $key): string {
+                $ask = function (array $prompts, string $key) use ($review_system): string {
                     foreach ([0, 20] as $delay) {
                         sleep($delay);
                         $gemini = new SOCGemini();
                         $gemini->setDefaultAPIKey($key);
-                        $result = $gemini->generate_content_AI_v3($prompts, 'Bạn là biên tập viên tiếng Việt khó tính, chỉ kết luận dựa trên bằng chứng có trong bài.', '');
+                        $result = $gemini->generate_content_AI_v3($prompts, $review_system, '');
                         if (is_array($result) && $this->is_valid_response_v3($result) && trim((string) ($result['text'] ?? '')) !== '') {
                             return trim((string) $result['text']);
                         }
@@ -1880,7 +1171,11 @@ SYSTEM;
                     return '';
                 };
                 $context = $index === null ? [$meta_text, "[CONTENT] => {$part}"] : ["[CONTENT] => {$part}"];
-                $answers = array_map(static fn(string $question): string => $ask(array_merge($context, [$question]), $find_key), $questions);
+                // Câu nào chưa có trả lời từ lượt hỏi cùng lúc thì hỏi lại riêng.
+                $answers = [];
+                foreach ($questions as $number => $question) {
+                    $answers[] = $ready["{$task}:{$number}"] ?? $ask(array_merge($context, [$question]), $find_key);
+                }
                 $found = trim(implode("\n", array_filter($answers, static fn(string $answer): bool => !preg_match('/^\W*(?:Không có lỗi\W*)?(?:Đạt)?\W*$/u', $answer))));
                 if (!array_filter($answers)) {
                     error_log("Soát theo tiêu chí - {$post_id} - AI không trả lời: " . mb_substr($criterion, 0, 60));
@@ -1894,7 +1189,7 @@ SYSTEM;
                 if ($split) {
                     // Một câu hỏi chưa được trả lời thì chưa coi là đã soát xong phần này.
                     if (count(array_filter($answers)) === count($questions)) {
-                        $saved['found'][$task] = $found;
+                        $saved['found'][$task] = $this->real_review_findings($found, $index === null ? $content . "\n" . $meta_text : $part);
                         update_post_meta($post_id, 'pg_review_found', wp_slash($saved));
                     }
                     continue;
@@ -1925,7 +1220,103 @@ SYSTEM;
             }
         }
 
-        return $split ? $this->fix_review_findings($post_id, $content, $criteria, $tasks, $saved['found'], $api_key, $meta) : [$content, $changed_meta];
+        return $split ? $this->fix_review_findings($post_id, $content, $criteria, $tasks, $saved['found'], $api_key, $meta, $failed) : [$content, $changed_meta];
+    }
+
+    /**
+     * Hỏi cùng lúc mọi phần chưa soát, thay vì chờ từng câu một.
+     *
+     * @param array<int, array{0: string, 1: int|null}> $tasks
+     * @param array<string, string> $found Phần đã soát xong ở lượt trước.
+     * @return array<string, string> Câu trả lời theo "mã phần:số câu". Câu lỗi thì không có.
+     */
+    private function ask_review_together(int $post_id, int $partner_id, string $content, array $tasks, array $found, array $meta, string $system): array
+    {
+        $sections = $this->article_sections($content);
+        $jobs = [];
+        foreach ($tasks as [$criterion, $index]) {
+            $task = md5($criterion) . ':' . (int) $index;
+            if (isset($found[$task]) || ($index !== null && !isset($sections[$index]))) {
+                continue;
+            }
+            $context = $index === null ? [$this->review_meta_text($meta), "[CONTENT] => {$content}"] : ["[CONTENT] => {$sections[$index]}"];
+            foreach ($this->review_questions($criterion, $index !== null, true) as $number => $question) {
+                $jobs["{$task}:{$number}"] = array_merge($context, [$question]);
+            }
+        }
+
+        try {
+            return (new SOCGemini())->askAssistTogether($partner_id, $jobs, $system, function () use ($post_id): void {
+                $this->set_progress($post_id, 1);
+                if (function_exists('set_time_limit')) {
+                    @set_time_limit(660);
+                }
+            });
+        } catch (Throwable $e) {
+            error_log("ask_review_together [{$post_id}]: " . $e->getMessage());
+
+            return [];
+        }
+    }
+
+    private function review_meta_text(array $meta): string
+    {
+        return "[META_TITLE]: {$meta['meta_title']}\n[META_DESCRIPTION]: {$meta['meta_description']}";
+    }
+
+    /** @return string[] Các câu hỏi để soát một phần bài theo một tiêu chí. */
+    private function review_questions(string $criterion, bool $by_section, bool $split): array
+    {
+        $find = "Soát bài trên theo đúng một tiêu chí dưới đây, làm theo phần \"Cách chấm\". Chỉ ghi các chỗ không đạt, mỗi chỗ một dòng: trích nguyên văn đoạn lỗi => sửa thành gì. "
+            . "Không ghi chỗ đã đạt. Không có lỗi thì chỉ trả lời: Đạt.\n{$criterion}";
+        $questions = !$by_section ? [$find] : [
+            "Đọc từng câu của đoạn trên theo tiêu chí dưới đây. Tìm: từ không có nghĩa hoặc sai chính tả, từ bị lặp hay thiếu, cụm từ người Việt không nói, tiêu đề đọc không ra nghĩa. "
+                . "Đọc cả tiêu đề, từng ô bảng và từng gạch đầu dòng. Mỗi lỗi một dòng: trích nguyên văn cụm lỗi => cụm sửa. Không góp ý văn phong, không báo câu đã đúng. Không có lỗi thì chỉ trả lời: Đạt.\n{$criterion}",
+            "Đọc đoạn trên và chỉ tìm chỗ tự mâu thuẫn hoặc vô lý: tự tính lại từng phép tính và hệ số rồi so với ví dụ và bảng, so các con số nói về cùng một việc, xem câu trả lời Có/Không có khớp phần giải thích không, xem lời khuyên trong bảng có làm được không. "
+                . "Mỗi lỗi một dòng: trích nguyên văn => cụm sửa. Chỉ báo khi sai rõ ràng. Không có lỗi thì chỉ trả lời: Đạt.",
+        ];
+        if ($split && $by_section) {
+            // Hỏi chung thì AI lướt qua cụm ghép sai như "dàn khe tản nhiệt"; bắt chép ra từng cụm mới thấy. Báo thừa thì Gemini lọc lại.
+            $questions[] = "Soát cách ghép từ trong đoạn trên, làm đủ hai phần.\nPhần 1: chép lại nguyên văn mọi cụm danh từ chỉ bộ phận, vật dụng, chất liệu và mọi cụm chỉ thao tác, mức độ trong đoạn, mỗi cụm một dòng, kèm nhận xét ngắn: người trong nghề có gọi đúng như vậy không, có ghép nhầm hai tên với nhau, thừa chữ hay thiếu chữ không. Phần này không dùng dấu =>.\n"
+                . 'Phần 2: chỉ ghi các cụm sai rõ ràng, mỗi cụm một dòng: trích nguyên văn cụm sai => cụm đúng. Cách gọi khác nhưng vẫn đúng thì không ghi. Không có cụm sai thì ghi: Đạt.';
+        }
+
+        return $questions;
+    }
+
+    /**
+     * Giữ những dòng "trích => sửa" mà đoạn trích thật sự có trong bài. AI soát hay kèm lời suy luận,
+     * chép lại câu hỏi hoặc trích chữ không có trong bài.
+     */
+    private function real_review_findings(string $found, string $content): string
+    {
+        $plain = static fn(string $text): string => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', str_replace(['“', '”', '"', '‘', '’', "'", '*', '`'], '', html_entity_decode(wp_strip_all_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8')))));
+        // Thẻ đóng thành khoảng trắng để chữ của hai ô bảng không dính nhau.
+        $article = $plain((string) preg_replace('~</(?:p|li|td|th|h[1-6])>~i', '$0 ', $content));
+        $lines = [];
+        foreach (preg_split('/\R/u', $found) ?: [] as $line) {
+            $parts = preg_split('/\s*(?:=>|=&gt;|→)\s*/u', $line, 2);
+            if (count($parts) < 2 || trim($parts[1]) === '' || $plain($parts[0]) === $plain($parts[1])) {
+                continue;
+            }
+            // Đoạn trích có thể đứng sau nhãn, nằm trong ngoặc kép hoặc bị lược giữa câu bằng dấu ba chấm.
+            $quotes = [$parts[0], (string) preg_replace('/^[\s\-*•\d.)]+/u', '', $parts[0]), (string) preg_replace('/^[^:]{1,40}:\s*/u', '', $parts[0])];
+            if (preg_match_all('/["“]([^"”]{4,})["”]/u', $parts[0], $inner)) {
+                array_push($quotes, ...$inner[1]);
+            }
+            foreach ($quotes as $quote) {
+                array_push($quotes, ...array_filter(preg_split('/\s*(?:\.{3}|…)\s*/u', $quote) ?: [], static fn(string $piece): bool => mb_strlen($piece) >= 12));
+            }
+            foreach ($quotes as $quote) {
+                $quote = rtrim($plain($quote), ' .,;:');
+                if (mb_strlen($quote) >= 2 && str_contains($article, $quote)) {
+                    $lines[] = trim($line);
+                    break;
+                }
+            }
+        }
+
+        return implode("\n", array_unique($lines));
     }
 
     private function review_fix_prompt(string $criteria): string
@@ -1952,16 +1343,16 @@ SYSTEM;
     }
 
     /**
-     * Gemini kiểm tra lại các lỗi Agnes tìm được rồi sửa một lượt. Chưa soát xong hoặc Gemini hết lượt thì ném lỗi để bước này chờ chạy lại.
+     * Gemini kiểm tra lại các lỗi Agnes hoặc bản Lite tìm được, tự đọc lại cả bài rồi sửa một lượt. Không có lỗi nào vẫn gọi, vì Agnes hay bỏ sót mâu thuẫn. Chưa soát xong hoặc Gemini hết lượt thì ném lỗi để bước này chờ chạy lại.
      *
      * @param array<int, array{0: string, 1: int|null}> $tasks
      * @param array<string, string> $found
      * @return array{0: string, 1: array<string, string>}
      */
-    private function fix_review_findings(int $post_id, string $content, array $criteria, array $tasks, array $found, string $api_key, array $meta): array
+    private function fix_review_findings(int $post_id, string $content, array $criteria, array $tasks, array $found, string $api_key, array $meta, array $failed = []): array
     {
         if (count($found) < count($tasks)) {
-            throw new RuntimeException(sprintf('Agnes mới soát được %d/%d phần, chờ lượt sau soát tiếp.', count($found), count($tasks)));
+            throw new RuntimeException(sprintf('AI mới soát được %d/%d phần, chờ lượt sau soát tiếp.', count($found), count($tasks)));
         }
 
         $lines = [];
@@ -1971,20 +1362,27 @@ SYSTEM;
                 $lines[] = "## {$criterion}\n" . implode("\n", $of_criterion);
             }
         }
-        if (!$lines) {
-            delete_post_meta($post_id, 'pg_review_found');
-            return [$content, []];
+        foreach ($failed as $item) {
+            $lines[] = "## {$item['ten']}\n{$item['ly_do']}";
         }
 
+        [$settle, $weak] = $this->settle_prompt($post_id, (int) get_post_meta($post_id, 'pg_partner', true), $content);
         $gemini = new SOCGemini();
         $gemini->setDefaultAPIKey($api_key);
         $result = $gemini->generate_content_AI_v3([
+            ...array_filter([$this->facts_prompt($post_id)]),
             "[META_TITLE]: {$meta['meta_title']}\n[META_DESCRIPTION]: {$meta['meta_description']}",
             "[CONTENT] => {$content}",
-            '[LỖI TÌM ĐƯỢC] => ' . mb_substr(implode("\n\n", $lines), 0, 20000),
-            $this->review_fix_prompt('Các tiêu chí ghi sau dấu ## trong [LỖI TÌM ĐƯỢC].')
-                . "\n- [LỖI TÌM ĐƯỢC] do một AI khác lập và có thể báo nhầm: đọc lại từng chỗ trong bài. Báo nhầm thì bỏ qua, riêng từ địa phương hoặc từ không có trong tiếng Việt phổ thông luôn là lỗi thật; lỗi thật mà cách sửa đề xuất chưa tự nhiên thì tự viết cách sửa đúng."
-                . "\n- Nhiều lỗi trong cùng một thẻ thì gộp vào một phần tử của \"edits\".",
+            ...array_filter([$this->repeated_ideas_prompt((int) get_post_meta($post_id, 'pg_partner', true), $content), $this->repeated_numbers_prompt($content), $this->repeated_advice_prompt($content), $this->weak_claims_prompt($post_id, $content), $this->single_source_prompt($post_id, $content), $this->doubtful_claims_prompt($post_id, (int) get_post_meta($post_id, 'pg_partner', true), $content), $this->critique_prompt($post_id, (int) get_post_meta($post_id, 'pg_partner', true), $content, false)]),
+            '[LỖI TÌM ĐƯỢC] => ' . ($lines ? mb_substr(implode("\n\n", $lines), 0, 20000) : 'Không có.'),
+            ...array_filter([$settle, $this->named_claims_prompt($post_id, (int) get_post_meta($post_id, 'pg_partner', true), $content)]),
+            $this->review_fix_prompt('Các tiêu chí ghi sau dấu ## trong [LỖI TÌM ĐƯỢC], các số trong [SỐ NHẮC LẠI NHIỀU LẦN], các mục [TỶ LỆ CẦN XÉT LẠI], [MẪU SẢN PHẨM TỪ KHÓA KHÔNG HỎI] và [SỐ CHỈ CÓ Ở MỘT TRANG] (nếu có), [LỜI DẶN LẶP] (nếu có), các số trong [SỐ KHÔNG CÓ HÃNG XÁC NHẬN] (nếu có), các ý sai trong [CÂU NGHI SAI] (nếu có), các đoạn trong [ĐOẠN LẶP Ý] (nếu có), các góp ý đúng trong [PHẢN BIỆN], các đoạn trong [ĐOẠN CẦN XÉT] (nếu có), và các lỗi bạn tự tìm được theo quy tắc cuối cùng.')
+                . "\n- [LỖI TÌM ĐƯỢC] do một AI khác lập và có thể báo nhầm: đọc lại từng chỗ trong bài. Báo nhầm thì bỏ qua, riêng từ địa phương hoặc từ không có trong tiếng Việt phổ thông luôn là lỗi thật; lỗi thật mà cách sửa đề xuất chưa tự nhiên thì tự viết cách sửa đúng. Không thay câu cụ thể bằng câu chung chung."
+                . "\n- Nhiều lỗi trong cùng một thẻ thì gộp vào một phần tử của \"edits\"."
+                . "\n- Trước khi trả lời, tự đọc lại cả bài một lượt và sửa thêm, dù danh sách không ghi: lời khuyên ở hai chỗ trái nhau (chỗ khuyên tránh, chỗ lại gợi ý làm; chỗ bắt buộc, chỗ tùy chọn; hai con số khác nhau cho cùng một việc; bài có quy tắc cộng thêm hoặc giảm bớt theo điều kiện thì áp quy tắc đó vào từng gợi ý có điều kiện ấy ở tóm tắt, bảng, mục chốt, ra số khác là lỗi; tần suất khuyên làm và cảnh báo về chính cách làm hoặc chất dùng đó), bước hướng dẫn thiếu thao tác nối tiếp (đã ngắt điện, khóa nước, tháo linh kiện mà không nhắc bật, mở, lắp lại trước bước cần dùng), câu sai kiến thức rõ ràng, câu vô nghĩa hoặc sai chính tả. Sửa ở câu lệch với phần lớn bài, không sửa câu đã đúng và không đổi văn phong."
+                . "\n- Câu có cụm từ khóa chính \"" . $this->focus_keyword($post_id) . "\" mà mắc lỗi khác: sửa đúng lỗi đó, giữ nguyên cụm này trong câu. Không gỡ cụm này ra để câu gọn hơn."
+                . "\n- Tiêu đề h2, h3 chỉ sửa chính tả, từ sai hoặc con số lệch, không đặt lại tên khác."
+                . "\n- Meta nhắc tới thứ bài không có (công thức, bảng giá, số bước, số tiêu chí) thì viết lại meta đó cho đúng với bài, giữ nguyên từ khóa chính và độ dài.",
         ], 'Bạn là biên tập viên tiếng Việt khó tính, chỉ kết luận dựa trên bằng chứng có trong bài.', '');
         if (!is_array($result) || !$this->is_valid_response_v3($result) || trim((string) ($result['text'] ?? '')) === '') {
             throw new RuntimeException('Gemini chưa sửa được các lỗi đã soát, chờ lượt sau.');
@@ -2005,8 +1403,120 @@ SYSTEM;
             }
         }
         delete_post_meta($post_id, 'pg_review_found');
+        delete_post_meta($post_id, 'pg_critique_saved');
 
-        return [$this->apply_content_edits($post_id, $content, $data['edits'] ?? [], true), $changed_meta];
+        $edits = array_filter($this->drop_new_number_edits($post_id, $data['edits'] ?? [], $content), fn($edit): bool => !is_array($edit) || !$this->renames_heading((string) ($edit['before'] ?? ''), (string) ($edit['after'] ?? '')));
+
+        $content = $this->apply_content_edits($post_id, $content, array_values($this->keep_lists_whole($content, $edits)), true);
+        $content = $this->settle_claims($post_id, (int) get_post_meta($post_id, 'pg_partner', true), $content, $api_key, $weak);
+
+        return [$this->rounded_article($post_id, $this->vietnamese_decimals($this->recount_lists($this->drop_wrong_percents($post_id, $this->drop_unanswered($post_id, $content))))), array_map([$this, 'vietnamese_decimals'], $changed_meta)];
+    }
+
+    /**
+     * "10–15 g (1,5%)": hai con số lấy từ hai câu khác nhau của nguồn rồi ghép lại nên không khớp nhau. Bỏ phần trong ngoặc, giữ lượng.
+     * Cùng một lượng nước thì đầu thấp và đầu cao phải ra cùng một tỷ số, nên không cần biết lượng nước là bao nhiêu.
+     */
+    private function drop_wrong_percents(int $post_id, string $content): string
+    {
+        $number = '(\d+(?:[.,]\d+)?)';
+        $to = '\s*(?:-|–|&#8211;|&ndash;|đến)\s*';
+        $value = static fn(string $text): float => (float) (preg_match('/^\d+\.\d{3}$/', $text) ? str_replace('.', '', $text) : str_replace(',', '.', $text));
+        $dropped = [];
+        $done = preg_replace_callback("~{$number}(?:{$to}{$number})?(\s*(?:kg|gram|gr|g|ml|lít))\s*\((?:khoảng|tương đương|tức|nồng độ|\s)*{$number}\s*%?(?:{$to}{$number})?\s*%\)~iu", static function (array $m) use ($value, &$dropped): string {
+            [$low, $high, $from, $until] = [$value($m[1]), ($m[2] ?? '') === '' ? null : $value($m[2]), $value($m[4]), ($m[5] ?? '') === '' ? null : $value($m[5])];
+            if ($high === null && $until === null) {
+                return $m[0];
+            }
+            if ($high !== null && $until !== null && $low > 0 && $from > 0 && abs(($high / $until) / ($low / $from) - 1) <= 0.1) {
+                return $m[0];
+            }
+            $dropped[] = $m[0];
+
+            return substr($m[0], 0, (int) strrpos($m[0], '(')) === '' ? $m[0] : rtrim(substr($m[0], 0, (int) strrpos($m[0], '(')));
+        }, $content);
+        if ($done === null || !$dropped) {
+            return $content;
+        }
+        error_log("Sửa bài - {$post_id} - bỏ phần trăm không khớp với lượng: " . implode(' | ', $dropped));
+
+        return $done;
+    }
+
+    /**
+     * Bỏ câu bài tự nói mình thiếu thông tin ("Các thông tin hiện có chưa nêu..."): đó là ghi chú của người viết, không phải câu trả lời.
+     * Câu hỏi thường gặp mà trả lời như vậy thì bỏ cả câu hỏi, miễn mục đó còn ít nhất hai câu.
+     */
+    private function drop_unanswered(int $post_id, string $content): string
+    {
+        $gap = '(?:(?:thông tin|dữ kiện|dữ liệu|nguồn|tài liệu)\s+(?:trong bài|bài này|hiện có|hiện tại|đang có|được cung cấp|đã cung cấp|tham khảo|tra cứu được|thu thập được)|bài viết(?: này)?|bài này)(?:\s(?:này|hiện|cũng|vẫn|đều|còn))*\s(?:chưa|không)\s+(?:(?:nêu|đề cập|cho biết|ghi|xác định)|(?:có|đủ|cung cấp)\s+(?:\p{L}+\s+)?(?:thông tin|quy định|số liệu|dữ kiện|dữ liệu|con số|căn cứ|mốc|mức|nội dung|hướng dẫn))(?![\p{L}])';
+        if (!preg_match("~{$gap}~iu", $content)) {
+            return $content;
+        }
+        $dropped = 0;
+        $done = preg_replace_callback('~(<h2\b[^>]*>[^<]*(?:câu hỏi thường gặp|giải đáp)[^<]*</h2>)(.*?)(?=<h2\b|$)~isu', static function (array $faq) use ($gap, &$dropped): string {
+            $parts = preg_split('~(?=<h3\b)~i', $faq[2]) ?: [$faq[2]];
+            $left = count($parts) - 1;
+            foreach ($parts as $index => $part) {
+                if ($index > 0 && $left > 2 && preg_match("~{$gap}~iu", $part)) {
+                    unset($parts[$index]);
+                    $left--;
+                    $dropped++;
+                }
+            }
+
+            return $faq[1] . implode('', $parts);
+        }, $content);
+        // Chỗ khác: chỉ bỏ câu đó, trừ khi nó là cả đoạn đứng ngay dưới tiêu đề.
+        $done = preg_replace_callback('~(</h[1-6]>\s*)?<(p|li)\b[^>]*>(?:(?!</?(?:p|li|ul|ol)\b).)*</\2>~isu', static function (array $block) use ($gap, &$dropped): string {
+            $cut = (string) preg_replace("~(?<=>|[.!?]\s)[^.!?<>]*{$gap}[^.!?<>]*[.!?]\s*~iu", '', $block[0], -1, $count);
+            if (!$count) {
+                return $block[0];
+            }
+            if (trim(wp_strip_all_tags($cut)) === '') {
+                if ($block[1] !== '') {
+                    return $block[0];
+                }
+                $cut = '';
+            }
+            $dropped += $count;
+
+            return $cut;
+        }, (string) ($done ?? $content));
+        if ($done === null || $done === '') {
+            return $content;
+        }
+        if ($dropped) {
+            error_log("Sửa bài - {$post_id} - bỏ {$dropped} chỗ bài tự nói thiếu thông tin.");
+        }
+
+        return $done;
+    }
+
+    /** Mọi con số trong bài, viết về một kiểu: khoảng "15 đến 20" thành "15-20", số thập phân dùng dấu phẩy. @return string[] */
+    private function article_numbers(string $html): array
+    {
+        $text = html_entity_decode(wp_strip_all_tags((string) preg_replace('~>~', '> ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        preg_match_all('/\d+(?:[.,]\d+)*(?:\s*(?:[-–—]|đến)\s*\d+(?:[.,]\d+)*)?/u', $text, $found);
+
+        return array_map(static fn(string $number): string => (string) preg_replace(['/\s*(?:[-–—]|đến)\s*/u', '/(?<![\d.,])(\d+)\.(\d{1,2})(?![\d.,])/'], ['-', '$1,$2'], $number), $found[0]);
+    }
+
+    /** Lượt sửa lỗi không được đưa số liệu mới vào bài. Số từ 10 trở xuống được đổi, vì sửa "5 tiêu chí" thành "3 tiêu chí" là hợp lệ. */
+    private function adds_new_number(string $after, string $content): bool
+    {
+        $known = $this->article_numbers($content);
+        // "150 đến 200 lít" cũng là đã có số 150 và số 200.
+        foreach ($known as $number) {
+            array_push($known, ...explode('-', $number));
+        }
+        foreach (array_diff($this->article_numbers($after), $known) as $number) {
+            if (str_contains($number, '-') || (float) str_replace(',', '.', (string) preg_replace('/\.(?=\d{3}(?!\d))/', '', $number)) > 10) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return string[] Phần mở đầu rồi từng mục h2; ghép lại đúng bằng bài gốc. */
@@ -2089,12 +1599,25 @@ SYSTEM;
     /**
      * Thay từng đoạn AI đã sửa vào bài, phần còn lại giữ nguyên từng ký tự.
      * Bỏ qua chỗ sửa không tìm thấy đúng một lần trong bài hoặc làm lệch thẻ HTML.
+     * Bước sửa không được đổi độ dài bài: chỗ sửa làm cả bài ngắn hoặc dài hơn 10% so với bản gốc thì bỏ qua.
      * $tight: bỏ qua cả chỗ sửa làm đoạn dài thêm nhiều, vì đó là viết thêm chứ không phải sửa lỗi.
      */
     private function apply_content_edits(int $post_id, string $content, array $edits, bool $tight = false): string
     {
         $original = $content;
         $skipped = 0;
+        $length = $this->count_length($original, 'char');
+        $change = 0;
+        // Mỗi bước sửa thêm một ít thì cộng lại vẫn vượt giới hạn của bài: đã chạm mức tối đa thì chỉ nhận chỗ sửa không làm dài thêm.
+        $limit = str_contains($original, '<h2') ? ($this->get_length_limits($post_id)['article'] ?? []) : [];
+        $most = ($limit['unit'] ?? '') === 'word' ? (int) ($limit['cap'] ?? $limit['max'] ?? 0) : 0;
+        // Chừa chỗ cho bước từ khóa chạy sau, nếu không bài vượt mức tối đa hoặc bước đó không còn chỗ để sửa câu.
+        $most -= isset($limit['cap']) ? 80 : 0;
+        $keyword = $this->keyword_density_goal($post_id) ? $this->focus_keyword($post_id) : '';
+        // Mốc của năm nay được từ hai trang xác nhận thì không chỗ sửa nào được làm mất khỏi bài: AI hay xoá vì nhớ theo quy định cũ.
+        $sourced = array_values(array_unique([...$this->confirmed_amounts($post_id), ...$this->institute_amounts($post_id)]));
+        $rewrites = $sourced ? $this->dated_amounts(implode(' ', array_map(static fn($edit): string => is_array($edit) && is_string($edit['after'] ?? null) ? $edit['after'] : '', $edits))) : [];
+        $lost = 0;
         foreach ($edits as $edit) {
             $before = is_array($edit) && is_string($edit['before'] ?? null) ? trim($edit['before']) : '';
             $after = is_array($edit) && is_string($edit['after'] ?? null) ? trim($edit['after']) : null;
@@ -2108,15 +1631,39 @@ SYSTEM;
                 $before === '' || $after === null || substr_count($content, $before) !== 1
                 || $this->html_tag_balance($before) !== $this->html_tag_balance($after)
                 || $this->edit_breaks_layout($before, $after)
+                || $this->changes_ratio_base($before, $after, $original)
                 || ($tight && $this->count_length($after, 'char') > $this->count_length($before, 'char') * 1.25 + 30)
             ) {
                 $skipped++;
                 continue;
             }
-            $content = str_replace($before, $after, $content);
+            if ($keyword !== '' && $this->only_drops_keyword($before, $after, $keyword)) {
+                $skipped++;
+                continue;
+            }
+            $step = $this->count_length($after, 'char') - $this->count_length($before, 'char');
+            if (abs($change + $step) > $length * 0.1 && abs($change + $step) > abs($change)) {
+                $skipped++;
+                continue;
+            }
+            $edited = str_replace($before, $after, $content);
+            if ($most && $step > 40 && $this->count_length($edited, 'word') > $most) {
+                $skipped++;
+                continue;
+            }
+            $gone = array_diff(array_intersect($sourced, $this->dated_amounts($before)), $this->dated_amounts($after), $rewrites);
+            if ($gone && array_diff($gone, $this->dated_amounts($edited))) {
+                $lost++;
+                continue;
+            }
+            $change += $step;
+            $content = $edited;
+        }
+        if ($lost) {
+            error_log("Sửa bài - {$post_id} - giữ lại {$lost} chỗ có mốc đã được nguồn mới xác nhận.");
         }
         if ($skipped) {
-            error_log(sprintf('Sửa theo checklist - %d - bỏ qua %d/%d chỗ sửa không khớp bài.', $post_id, $skipped, count($edits)));
+            error_log(sprintf('Sửa theo checklist - %d - bỏ qua %d/%d chỗ sửa không khớp bài hoặc đổi độ dài quá nhiều.', $post_id, $skipped, count($edits)));
         }
 
         // Chuyển chỗ một đoạn mà phần xoá bị bỏ qua thì đoạn đó lặp lại: bỏ bản thừa mới sinh ra.
@@ -2128,6 +1675,10 @@ SYSTEM;
             }
         }
 
+        // Xoá hết ý lặp của một danh sách hoặc một mục thì bỏ luôn khung rỗng còn lại.
+        $content = (string) preg_replace('~<(ul|ol)\b[^>]*>\s*</\1>\s*~i', '', $content);
+        $content = (string) preg_replace('~<h3\b[^>]*>(?:(?!</h3>).)*</h3>\s*(?=<h[23]\b|$)~is', '', $content);
+        $content = (string) preg_replace('~<h2\b[^>]*>(?:(?!</h2>).)*</h2>\s*(?=<h2\b|$)~is', '', $content);
         $content = $this->normalize_faq_headings($content);
 
         // Bảng gom nhóm hay để trống ô đầu của các dòng sau: lấy lại giá trị của dòng trên.
@@ -2143,7 +1694,106 @@ SYSTEM;
         }, $content);
     }
 
+    /** Chỗ sửa chỉ gỡ từ khóa chính ra, ý và số liệu y như cũ. Câu gượng đã có bước từ khóa viết lại; gỡ ở đây thì bước đó phải chèn bù vào câu khác. */
+    private function only_drops_keyword(string $before, string $after, string $keyword): bool
+    {
+        if ($after === '' || $this->keyword_count($after, $keyword) >= $this->keyword_count($before, $keyword)) {
+            return false;
+        }
+        $words = fn(string $html): array => array_count_values(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($this->plain_length_text($html), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        [$old, $new] = [$words((string) str_ireplace($keyword, ' ', $before)), $words((string) str_ireplace($keyword, ' ', $after))];
+        $own = $words($keyword);
+        $changed = 0;
+        foreach ($old + $new as $word => $unused) {
+            $changed += isset($own[$word]) ? 0 : abs(($old[$word] ?? 0) - ($new[$word] ?? 0));
+        }
+
+        return $changed <= max(3, array_sum($old) * 0.12);
+    }
+
+    /** Sửa lỗi theo checklist, xong thì đưa từ khóa chính về mật độ prompt yêu cầu. */
     private function handle_article_fix_content(int $post_id)
+    {
+        // Lượt trước đã sửa xong nhưng AI chưa trả lời phần từ khóa: không soát lại cả bài.
+        $tries = (int) get_post_meta($post_id, 'pg_crawl_handle_density', true);
+        if (!$tries) {
+            $before = (string) get_post_field('post_content', $post_id, 'raw');
+            $fixed = $this->fix_checklist_errors($post_id);
+            if (!$fixed) {
+                return $fixed;
+            }
+            $this->restore_lost_answers($post_id, $before);
+        }
+
+        $this->set_progress($post_id, 1);
+        try {
+            $reached = $this->reach_keyword_density($post_id);
+        } catch (Throwable $e) {
+            error_log("reach_keyword_density [{$post_id}]: " . $e->getMessage());
+            $reached = true;
+        }
+        // Chờ tối đa ba lượt: thiếu từ khóa không đáng để giữ bài lại.
+        if (!$reached && $tries < 2) {
+            update_post_meta($post_id, 'pg_crawl_handle_density', $tries + 1);
+            return $this->done($post_id);
+        }
+        delete_post_meta($post_id, 'pg_crawl_handle_density');
+
+        return $this->done($post_id, 1);
+    }
+
+    /** Lượt sửa hay cắt đúng câu trả lời, chỉ còn câu dẫn: mục hỏi nào vì vậy mà thành né câu hỏi thì lấy lại đoạn trước khi sửa. */
+    private function restore_lost_answers(int $post_id, string $before): void
+    {
+        if (!$this->can_use_decision((int) get_post_meta($post_id, 'pg_partner', true))) {
+            return;
+        }
+        $answers = static function (string $html): array {
+            preg_match_all('~<h[23]\b[^>]*>((?:(?!</h[23]>).)*\?)\s*</h[23]>\s*(<p\b[^>]*>(?:(?!</p>).)*</p>)(?=\s*(?:<h[1-6]\b|$))~isu', $html, $found, PREG_SET_ORDER);
+
+            return array_column($found, 2, 1);
+        };
+        try {
+            $content = (string) get_post_field('post_content', $post_id, 'raw');
+            $old = $answers($before);
+            $pairs = [];
+            foreach ($answers($content) as $question => $now) {
+                // Chỉ xét câu trả lời bị ngắn đi; viết lại cho đúng hơn thì để yên.
+                if (isset($old[$question]) && mb_strlen(wp_strip_all_tags($now)) < mb_strlen(wp_strip_all_tags($old[$question])) * 0.8) {
+                    $pairs[] = [$question, $old[$question], $now];
+                }
+            }
+            $questions = [];
+            foreach ($pairs as $index => $pair) {
+                foreach ([1, 2] as $side) {
+                    $questions["q{$index}_{$side}"] = [
+                        'type' => 'noul',
+                        'instructions' => 'Câu hỏi: "' . wp_strip_all_tags($pair[0]) . "\"\nTrả lời: \"" . wp_strip_all_tags($pair[$side]) . "\"\nĐọc xong người hỏi có biết mình nên làm gì hoặc chọn gì không?",
+                        'criteria' => [
+                            'true_description' => 'Có: nêu thẳng câu trả lời cho mọi trường hợp được hỏi.',
+                            'false_description' => 'Không: chỉ nói chung, bảo là còn tùy mà không nói tùy thế nào, hoặc thiếu trường hợp được hỏi.',
+                        ],
+                    ];
+                }
+            }
+            $scores = $questions ? (new SOCGemini())->decide('Biên tập viên soát mục hỏi đáp của bài.', $questions) : [];
+            $count = 0;
+            foreach ($pairs as $index => [, $was, $now]) {
+                if ((float) ($scores["q{$index}_1"]['noul'] ?? 0) >= 0.6 && (float) ($scores["q{$index}_2"]['noul'] ?? 1) < 0.4 && substr_count($content, $now) === 1) {
+                    $content = str_replace($now, $was, $content);
+                    $count++;
+                }
+            }
+            if ($count) {
+                wp_update_post(wp_slash(['ID' => $post_id, 'post_content' => $content]));
+                error_log("Câu trả lời bị cắt - {$post_id} - lấy lại {$count} đoạn.");
+            }
+        } catch (Throwable $e) {
+            error_log("restore_lost_answers [{$post_id}]: " . $e->getMessage());
+        }
+    }
+
+    private function fix_checklist_errors(int $post_id)
     {
         $this->set_progress($post_id, 1);
         $addon_step = 0;
@@ -2195,13 +1845,31 @@ SYSTEM;
             $meta_title = get_post_meta($post_id, 'rank_math_title', true);
             $math_description = get_post_meta($post_id, 'rank_math_description', true);
 
+            if ($review) {
+                // Tiêu chí được soát riêng thì không đưa vào lượt sửa chung nữa: kết quả chấm cũ không còn khớp bài.
+                $name = static fn(string $text): string => mb_strtolower(trim((string) preg_replace('/^[\s\d.\-]+/u', '', $text)));
+                $reviewed_names = array_map($name, $review);
+                $fixed_list = array_values(array_filter($fixed_list, static function (array $item) use ($name, $reviewed_names): bool {
+                    $needle = mb_substr($name((string) $item['ten']), 0, 30);
+                    foreach ($reviewed_names as $reviewed_name) {
+                        if ($needle !== '' && str_starts_with($reviewed_name, $needle)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }));
+            }
+            // Chia việc: Agnes và bản Lite chấm checklist hay báo nhầm, nên các mục còn lại cũng đi qua lượt Gemini kiểm tra lại, không sửa thẳng.
+            $merge_fix = $review && SOCGemini::usesFullFlow($partner_id);
+
             // Lượt trước đã soát xong nhưng lượt sửa chung bên dưới chưa chạy được: không soát lại bài chưa đổi.
             $already_reviewed = $review && get_post_meta($post_id, 'pg_reviewed_hash', true) === md5($content);
             if ($review && !$already_reviewed) {
                 [$content, $review_meta] = $this->review_article_criteria($post_id, $content, $review, (string) $api_key, [
                     'meta_title' => (string) $meta_title,
                     'meta_description' => (string) $math_description,
-                ]);
+                ], $merge_fix ? $fixed_list : []);
                 $reviewed = ['ID' => $post_id, 'post_content' => trim((string) preg_replace('/<h1\b[^>]*>.*?<\/h1>/is', '', $content, 1))];
                 if (preg_match('/<h1\b[^>]*>(.*?)<\/h1>/is', $content, $m) && trim(strip_tags($m[1])) !== '') {
                     $title = trim(strip_tags($m[1]));
@@ -2219,20 +1887,7 @@ SYSTEM;
                 update_post_meta($post_id, 'pg_reviewed_hash', md5($content));
             }
             if ($review) {
-                // Tiêu chí vừa soát riêng thì không đưa vào lượt sửa chung nữa: kết quả chấm cũ không còn khớp bài.
-                $name = static fn(string $text): string => mb_strtolower(trim((string) preg_replace('/^[\s\d.\-]+/u', '', $text)));
-                $reviewed_names = array_map($name, $review);
-                $fixed_list = array_values(array_filter($fixed_list, static function (array $item) use ($name, $reviewed_names): bool {
-                    $needle = mb_substr($name((string) $item['ten']), 0, 30);
-                    foreach ($reviewed_names as $reviewed_name) {
-                        if ($needle !== '' && str_starts_with($reviewed_name, $needle)) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                }));
-                if (!$fixed_list) {
+                if (!$fixed_list || $merge_fix) {
                     delete_post_meta($post_id, 'pg_reviewed_hash');
                     return $this->done($post_id, 1);
                 }
@@ -2397,7 +2052,7 @@ SYSTEM;
                     $post_data = ['ID' => $post_id, 'post_content' => trim($content)];
                     if ($title) {
                         $post_data['post_title'] = $title;
-                        $post_data['post_name'] = sanitize_title($title);
+                        $post_data['post_name'] = $this->article_slug($post_id, $title);
                     }
                     wp_update_post($post_data);
                     delete_post_meta($post_id, 'pg_reviewed_hash');
@@ -2471,504 +2126,12 @@ SYSTEM;
         return $step_count;
     }
 
-    private function find_source_failed(int $post_id, array $state, string $message): int
-    {
-        $state['attempts'] = (int) ($state['attempts'] ?? 0) + 1;
-        update_post_meta($post_id, 'pg_analytic_source_search_state', $state);
-        if ($state['attempts'] < 3) {
-            return $this->done($post_id, 0);
-        }
-        update_post_meta($post_id, 'pg_analytic_source_search_error', [
-            'message'  => $message,
-            'retry_at' => gmdate('Y-m-d H:i:s', time() + 5 * MINUTE_IN_SECONDS),
-        ]);
-        $state['attempts'] = 0;
-        update_post_meta($post_id, 'pg_analytic_source_search_state', $state);
-        $this->set_progress($post_id, 0);
-        wp_clear_scheduled_hook('pg_handle_article_by_post_id', [$post_id]);
-        wp_schedule_single_event(time() + 5 * MINUTE_IN_SECONDS, 'pg_handle_article_by_post_id', [$post_id]);
-        return 0;
-    }
-
-    /** Nguồn cấm: kiểm bằng code, danh sách giữ nguyên như bản cũ. */
-    private function get_source_excludes(): array
-    {
-        $list = 'concung.com, kidsplaza.vn, bibomart.com.vn, mbmart.com.vn, avakids.com, tuticare.com, shoptretho.com.vn, mothercare.com.vn, acfc.com.vn, shopee.vn, lazada.vn, tiki.vn, bachhop24h.com.vn, meoi.com.vn';
-        $out = [];
-        foreach (explode(',', $list) as $d) {
-            $d = $this->normalize_source_rule($d);
-            if ($d !== '') {
-                $out[] = $d;
-            }
-        }
-        return $out;
-    }
-
     private function normalize_source_rule(string $s): string
     {
         $s = strtolower(trim($s));
         $s = preg_replace('#^https?://#', '', $s);
         $s = preg_replace('#^www\.#', '', $s);
         return trim($s, " \t\n\r\0\x0B/");
-    }
-
-    /**
-     * Tách danh sách "ƯU TIÊN n: a.vn, b.com/path, ..." thành [n => [rule, ...]].
-     * Rule có thể kèm đường dẫn (vd nestle.com.vn/vi, dantri.com.vn/suc-khoe).
-     * Domain nằm trong $flat_allows mà chưa có nhóm sẽ vào nhóm 9 (thấp nhất).
-     * Nếu không tách được nhóm nào thì toàn bộ domain vào nhóm 9 và vẫn chạy được, chỉ mất thứ tự ưu tiên.
-     */
-    private function parse_source_tiers($raw, array $flat_allows): array
-    {
-        $tiers = [];
-        if (is_array($raw)) {
-            $raw = implode("\n", array_map('strval', $raw));
-        }
-        if (is_string($raw) && preg_match_all('/ƯU\s*TIÊN\s*(\d+)[^:\n]*:\s*([^\n]+)/iu', $raw, $m, PREG_SET_ORDER)) {
-            foreach ($m as $row) {
-                foreach (explode(',', $row[2]) as $rule) {
-                    $rule = $this->normalize_source_rule($rule);
-                    if ($rule !== '') {
-                        $tiers[(int) $row[1]][$rule] = true;
-                    }
-                }
-            }
-        }
-        foreach ($tiers as $t => $rules) {
-            $tiers[$t] = array_keys($rules);
-        }
-        ksort($tiers);
-
-        $assigned = [];
-        foreach ($tiers as $rules) {
-            foreach ($rules as $r) {
-                $assigned[] = explode('/', $r, 2)[0];
-            }
-        }
-        $rest = [];
-        foreach ($flat_allows as $d) {
-            $d = $this->normalize_source_rule((string) $d);
-            if ($d !== '' && !in_array(explode('/', $d, 2)[0], $assigned, true)) {
-                $rest[] = $d;
-            }
-        }
-        if ($rest) {
-            $tiers[9] = array_values(array_unique($rest));
-        }
-        return $tiers;
-    }
-
-    /** A completed empty result must be tied to the query and partner rules
-     * that produced it; old Gemini searches must not block a fresh local search.
-     */
-    private function source_search_signature(string $claim, string $keyword_en, int $partner_id, array $tiers, array $excludes): string
-    {
-        return md5((string) wp_json_encode([
-            'free-source-v3',
-            $partner_id,
-            $claim,
-            $keyword_en,
-            $tiers,
-            $excludes,
-        ]));
-    }
-
-    private function reusable_source_search_results(array $stored, array $items, int $partner_id, array $tiers, array $excludes): array
-    {
-        $signatures = [];
-        foreach ($items as $item) {
-            $claim = trim((string) ($item['keyword'] ?? ''));
-            if ($claim !== '') {
-                $signatures[$claim] = $this->source_search_signature(
-                    $claim,
-                    (string) ($item['keyword_en'] ?? ''),
-                    $partner_id,
-                    $tiers,
-                    $excludes
-                );
-            }
-        }
-
-        $kept = [];
-        $seen = [];
-        foreach ($stored as $row) {
-            if (!is_array($row) || !is_array($row['sources'] ?? null)) {
-                continue;
-            }
-            $claim = trim((string) ($row['claim'] ?? ''));
-            if ($claim === '' || !isset($signatures[$claim]) || isset($seen[$claim])) {
-                continue;
-            }
-            $valid_sources = [];
-            foreach ($row['sources'] as $source) {
-                if (!is_array($source) || ($source['verdict'] ?? '') !== 'KHỚP') {
-                    continue;
-                }
-                $url = (string) ($source['url'] ?? '');
-                if (
-                    !preg_match('#^https?://#i', $url)
-                    || $this->host_matches_any($this->host_of($url), $excludes)
-                    || $this->match_source_tier($url, $tiers) === null
-                ) {
-                    continue;
-                }
-                $source['tier'] = $this->match_source_tier($url, $tiers);
-                $valid_sources[] = $source;
-            }
-            // Preserve verified URLs across versions. Retry empty searches when
-            // their strategy changed or the negative result is older than 6h.
-            if (!$valid_sources && (
-                ($row['search_signature'] ?? '') !== $signatures[$claim]
-                || (int) ($row['searched_at'] ?? 0) < time() - 6 * HOUR_IN_SECONDS
-            )) {
-                continue;
-            }
-            $row['sources'] = $valid_sources;
-            $row['urls'] = array_values(array_column($valid_sources, 'url'));
-            $row['search_signature'] = $signatures[$claim];
-            $kept[] = $row;
-            $seen[$claim] = true;
-        }
-        return $kept;
-    }
-
-    /** WordPress's search endpoint matches individual terms, so full factual
-     * claims often fail. Build short multilingual queries without another AI call.
-     */
-    private function free_source_queries(string $claim, string $keyword_en = ''): array
-    {
-        $queries = [];
-        foreach ([$claim, $keyword_en] as $raw) {
-            $raw = trim((string) $raw);
-            if ($raw === '') {
-                continue;
-            }
-            // Attribution before a comma is often a publication or hospital
-            // name rather than a keyword in that site's article title.
-            $raw = preg_replace('/^[^,，]{2,55}[,，]\s*/u', '', $raw);
-            $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($raw, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY);
-            $stop = array_fill_keys(explode(' ', 'và hoặc của trong theo tại với cho được những các một khoảng mỗi ngày là có đã đang sẽ việc tình trạng giúp hỗ trợ làm thêm nạp khuyến nghị bổ sung liều lượng rất khi không thể hơn để từ trên về như người bởi bệnh viện bộ y tế một phần là nên gặp giảm được the and for with from about each per every that this into its their to of is are be was were a an helps help using recommended recommends'), true);
-            $words = array_values(array_filter($words, static function ($word) use ($stop) {
-                return mb_strlen($word, 'UTF-8') >= 2 && !isset($stop[$word]);
-            }));
-            if (!$words) {
-                continue;
-            }
-            $tail = array_slice($words, -3);
-            $head_and_tail = array_values(array_unique(array_merge(array_slice($words, 0, 2), array_slice($words, -2))));
-            foreach ([$tail, $head_and_tail] as $parts) {
-                $q = implode(' ', $parts);
-                if ($q !== '') {
-                    $queries[$q] = $q;
-                }
-            }
-        }
-        return array_slice(array_values($queries), 0, 4);
-    }
-
-    /** Search approved websites without a paid search API.
-     * WordPress REST Search finds pages by title/content; sitemaps provide
-     * candidate URLs for other CMSes. These candidates still require evidence
-     * verification before being cited.
-     */
-    private function find_free_source_urls(string $claim, array $tiers, array $excludes, string $keyword_en = ''): array
-    {
-        $found = [];
-        $queries = [];
-        $visited = [];
-        $max_domains = 3;
-        $deadline = microtime(true) + 20;
-        $search_queries = $this->free_source_queries($claim, $keyword_en);
-        if (!$search_queries) {
-            return ['urls' => [], 'queries' => []];
-        }
-
-        foreach ($tiers as $rules) {
-            foreach ($rules as $rule) {
-                $host = explode('/', (string) $rule, 2)[0];
-                if (
-                    !filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
-                    || $this->host_matches_any($host, $excludes)
-                    || isset($visited[$host])
-                ) {
-                    continue;
-                }
-                if (count($visited) >= $max_domains || microtime(true) >= $deadline) {
-                    break 2;
-                }
-                $visited[$host] = true;
-                $site_urls = [];
-                // Match the primary site language first, while still trying
-                // English medical terms when the source is international.
-                $domain_queries = preg_match('/\.vn$/i', $host)
-                    ? $search_queries
-                    : array_merge(array_slice($search_queries, 2), array_slice($search_queries, 0, 2));
-                foreach (array_slice($domain_queries, 0, 3) as $query) {
-                    if (microtime(true) >= $deadline) {
-                        break;
-                    }
-                    $queries[] = 'direct:' . $host . ' ' . $query;
-                    $cache_key = 'spg_source_find_' . md5($host . '|' . $query);
-                    $rest_urls = get_transient($cache_key);
-                    if (!is_array($rest_urls)) {
-                        $rest_urls = [];
-                        $endpoint = add_query_arg(
-                            ['search' => $query, 'per_page' => 8],
-                            'https://' . $host . '/wp-json/wp/v2/search'
-                        );
-                        $response = wp_safe_remote_get($endpoint, [
-                            'timeout' => 3,
-                            'redirection' => 2,
-                            'limit_response_size' => 300000,
-                            'user-agent' => 'SOCSourceBot/1.0',
-                        ]);
-                        if (!is_wp_error($response) && (int) wp_remote_retrieve_response_code($response) === 200) {
-                            $entries = json_decode((string) wp_remote_retrieve_body($response), true);
-                            if (is_array($entries)) {
-                                foreach (array_slice($entries, 0, 8) as $entry) {
-                                    if (is_array($entry) && !empty($entry['url'])) {
-                                        $rest_urls[] = (string) $entry['url'];
-                                    }
-                                }
-                            }
-                        }
-                        // Cache raw REST candidates by host and query. Every
-                        // partner filters the shared cache using its own rules.
-                        set_transient($cache_key, $rest_urls, 3 * HOUR_IN_SECONDS);
-                    }
-                    foreach ($rest_urls as $url) {
-                        if (
-                            is_string($url) && preg_match('#^https?://#i', $url)
-                            && !$this->host_matches_any($this->host_of($url), $excludes)
-                            && $this->match_source_tier($url, $tiers) !== null
-                        ) {
-                            $site_urls[$url] = true;
-                        }
-                    }
-                    if (count($site_urls) >= 4) {
-                        break;
-                    }
-                }
-                // A different partner may allow only another path on this
-                // domain. Try sitemap even if REST returned URLs outside it.
-                if (count($site_urls) < 2 && microtime(true) < $deadline) {
-                    foreach ($this->find_free_sitemap_matches($host, $claim, $keyword_en) as $url) {
-                        $site_urls[$url] = true;
-                    }
-                }
-                foreach (array_keys($site_urls) as $url) {
-                    if (
-                        !is_string($url) || !preg_match('#^https?://#i', $url)
-                        || $this->host_matches_any($this->host_of($url), $excludes)
-                        || $this->match_source_tier($url, $tiers) === null
-                    ) {
-                        continue;
-                    }
-                    $found[$url] = true;
-                    if (count($found) >= 12) {
-                        break 2;
-                    }
-                }
-            }
-        }
-
-        return ['urls' => array_keys($found), 'queries' => $queries];
-    }
-
-    /** Discover a bounded subset of the site's public XML sitemap URLs. */
-    private function find_free_sitemap_matches(string $host, string $claim, string $keyword_en = ''): array
-    {
-        $cache_key = 'spg_source_sitemap_' . md5($host);
-        $urls = get_transient($cache_key);
-        if (!is_array($urls)) {
-            $urls = [];
-            foreach (['/sitemap_index.xml', '/wp-sitemap.xml', '/sitemap.xml'] as $path) {
-                $xml = $this->fetch_free_source_sitemap('https://' . $host . $path);
-                if ($xml === '') {
-                    continue;
-                }
-                $locations = $this->extract_free_sitemap_locations($xml, $host);
-                if (stripos($xml, '<sitemapindex') !== false) {
-                    // Prefer post/article/news sitemaps to image and taxonomy maps.
-                    usort($locations, static function ($a, $b) {
-                        return (int) (bool) preg_match('/(post|article|news|blog)/i', $b)
-                            <=> (int) (bool) preg_match('/(post|article|news|blog)/i', $a);
-                    });
-                    foreach (array_slice($locations, 0, 2) as $child) {
-                        $urls = array_merge(
-                            $urls,
-                            $this->extract_free_sitemap_locations($this->fetch_free_source_sitemap($child), $host)
-                        );
-                    }
-                } else {
-                    $urls = $locations;
-                }
-                if ($urls) {
-                    break;
-                }
-            }
-            $urls = array_slice(array_values(array_unique($urls)), 0, 1500);
-            set_transient($cache_key, $urls, 12 * HOUR_IN_SECONDS);
-        }
-
-        $tokens = [];
-        foreach ($this->free_source_queries($claim, $keyword_en) as $query) {
-            foreach (explode('-', sanitize_title($query)) as $word) {
-                // Short terms such as 'om' (ốm) or 'b6' can be decisive
-                // for medical article slugs, so keep two-character words.
-                if (strlen($word) >= 2) {
-                    $tokens[$word] = true;
-                }
-            }
-        }
-        $tokens = array_keys($tokens);
-        if (!$tokens) {
-            return [];
-        }
-        $ranked = [];
-        foreach ($urls as $url) {
-            $path = sanitize_title(rawurldecode((string) wp_parse_url($url, PHP_URL_PATH)));
-            $score = 0;
-            foreach ($tokens as $token) {
-                if (strpos('-' . $path . '-', '-' . $token . '-') !== false) {
-                    $score++;
-                }
-            }
-            // Sitemap URLs are only candidates. Full article content is
-            // checked separately; requiring two shared terms was discarding
-            // valid short slugs such as /om-nghen and /vitamin-b6.
-            if ($score > 0) {
-                $ranked[$url] = $score;
-            }
-        }
-        arsort($ranked);
-        return array_slice(array_keys($ranked), 0, 8);
-    }
-
-    private function fetch_free_source_sitemap(string $url): string
-    {
-        $res = wp_safe_remote_get($url, [
-            'timeout' => 3,
-            'redirection' => 2,
-            'limit_response_size' => 2000000,
-            'user-agent' => 'SOCSourceBot/1.0',
-        ]);
-        return !is_wp_error($res) && (int) wp_remote_retrieve_response_code($res) === 200
-            ? (string) wp_remote_retrieve_body($res) : '';
-    }
-
-    private function extract_free_sitemap_locations(string $xml, string $host): array
-    {
-        if (!preg_match_all('~<loc[^>]*>\s*(.*?)\s*</loc>~is', $xml, $matches)) {
-            return [];
-        }
-        $urls = [];
-        foreach (array_slice($matches[1], 0, 2000) as $value) {
-            $url = trim(html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_XML1, 'UTF-8'));
-            if (preg_match('#^https?://#i', $url) && $this->host_matches_any($this->host_of($url), [$host])) {
-                $urls[] = $url;
-            }
-        }
-        return $urls;
-    }
-
-    private function build_source_system_prompt(array $tiers, array $excludes): string
-    {
-        $tiers_text = '';
-        foreach ($tiers as $tier => $rules) {
-            $label = ((int) $tier === 9) ? 'Nhóm cuối (chưa phân nhóm)' : "Nhóm {$tier}";
-            $tiers_text .= "{$label}: " . implode(', ', $rules) . "\n";
-        }
-        $excludes_text = implode(', ', $excludes);
-
-        return <<<SYSTEM
-###VAI TRÒ
-Bạn là AI kiểm chứng và dẫn nguồn, chạy với công cụ Google Search. Mỗi lượt bạn nhận ĐÚNG 1 claim. Nhiệm vụ: tìm trang web xác nhận đúng claim đó.
-
-###QUY TRÌNH BẮT BUỘC
-1. Luôn gọi Google Search ít nhất 1 lần trước khi kết luận, kể cả khi bạn tin mình đã biết câu trả lời.
-2. Tìm theo thứ tự nhóm bên dưới. Mỗi nhóm thử 1-2 truy vấn ngắn, cụ thể, dùng toán tử site: với 1-3 domain hợp lý nhất của nhóm đó. Dừng khi một nhóm đã có trang xác nhận. Tối đa 6 truy vấn cho cả lượt.
-3. Trang chỉ được dùng khi nêu cùng con số, mốc thời gian và điều kiện với claim. Nếu trang nêu số hoặc mốc khác thì ghi trạng thái LỆCH, không ép cho khớp.
-4. Chỉ dùng domain thuộc [NGUỒN CHO PHÉP]. Không dùng domain thuộc [NGUỒN CẤM].
-5. Không viết URL. Hệ thống tự lấy URL từ kết quả tìm kiếm.
-
-[NGUỒN CHO PHÉP, theo thứ tự ưu tiên]
-{$tiers_text}
-[NGUỒN CẤM]
-{$excludes_text}
-
-###ĐỊNH DẠNG TRẢ LỜI
-Mỗi trang xác nhận được viết đúng 1 dòng, tối đa 3 dòng:
-NHÓM | TÊN MIỀN | TIÊU ĐỀ TRANG | TRẠNG THÁI
-TRẠNG THÁI là KHỚP, MỘT_PHẦN hoặc LỆCH.
-Nếu không có trang nào trong danh sách xác nhận được, chỉ trả đúng một dòng: KHÔNG_TÌM_THẤY
-Không thêm lời dẫn hay giải thích.
-SYSTEM;
-    }
-
-    /** Lấy groundingMetadata từ kết quả SOCGemini. Dò vài key phổ biến, chỉnh lại cho khớp class của bạn. */
-    private function extract_grounding($result): array
-    {
-        if (!is_array($result)) {
-            return [];
-        }
-
-        $candidates = [
-            $result['groundingMetadata'] ?? null,
-            $result['grounding'] ?? null,
-            $result['candidates'][0]['groundingMetadata'] ?? null,
-            $result['raw']['candidates'][0]['groundingMetadata'] ?? null,
-        ];
-        foreach ($candidates as $g) {
-            if (is_array($g) && $g) {
-                return $g;
-            }
-        }
-
-        // This plugin uses the Gemini Interactions API, whose search evidence is
-        // returned as google_search_call/google_search_result steps in `full`.
-        $full = $result['full'] ?? null;
-        $steps = is_object($full) ? ($full->steps ?? []) : (is_array($full) ? ($full['steps'] ?? []) : []);
-        $queries = [];
-        $chunks = [];
-        foreach ((array) $steps as $step) {
-            $type = is_object($step) ? (string) ($step->type ?? '') : (string) ($step['type'] ?? '');
-            $arguments = is_object($step) ? ($step->arguments ?? null) : ($step['arguments'] ?? null);
-            $results = is_object($step) ? ($step->result ?? []) : ($step['result'] ?? []);
-
-            if ($type === 'google_search_call') {
-                $step_queries = is_object($arguments)
-                    ? ($arguments->queries ?? [])
-                    : (is_array($arguments) ? ($arguments['queries'] ?? []) : []);
-                $single_query = is_object($arguments)
-                    ? ($arguments->query ?? '')
-                    : (is_array($arguments) ? ($arguments['query'] ?? '') : '');
-                foreach ((array) $step_queries as $query) {
-                    if (is_string($query) && trim($query) !== '') {
-                        $queries[] = trim($query);
-                    }
-                }
-                if (is_string($single_query) && trim($single_query) !== '') {
-                    $queries[] = trim($single_query);
-                }
-            } elseif ($type === 'google_search_result') {
-                foreach ((array) $results as $item) {
-                    $url = is_object($item) ? (string) ($item->url ?? '') : (string) ($item['url'] ?? '');
-                    $title = is_object($item) ? (string) ($item->title ?? '') : (string) ($item['title'] ?? '');
-                    if ($url !== '') {
-                        $chunks[] = ['web' => ['uri' => $url, 'title' => $title]];
-                    }
-                }
-            }
-        }
-
-        if ($queries || $chunks) {
-            return [
-                'webSearchQueries' => array_values(array_unique($queries)),
-                'groundingChunks' => $chunks,
-            ];
-        }
-        return [];
     }
 
     private function host_of(string $url): string
@@ -2988,7 +2151,7 @@ SYSTEM;
     }
 
     /** Trả về số nhóm nếu URL nằm trong danh sách (đúng cả đường dẫn nếu rule có đường dẫn), ngược lại null. */
-    private function match_source_tier(string $url, array $tiers, bool $host_only = false): ?int
+    private function match_source_tier(string $url, array $tiers): ?int
     {
         $host = $this->host_of($url);
         $path = ltrim((string) wp_parse_url($url, PHP_URL_PATH), '/');
@@ -2999,7 +2162,7 @@ SYSTEM;
                     continue;
                 }
                 if (
-                    $host_only || $rule_path === ''
+                    $rule_path === ''
                     || $path === rtrim($rule_path, '/')
                     || strpos($path, rtrim($rule_path, '/') . '/') === 0
                 ) {
@@ -3008,190 +2171,5 @@ SYSTEM;
             }
         }
         return null;
-    }
-
-    /** groundingChunks[].web.uri là link redirect của Google. Lấy URL thật từ header Location. */
-    private function resolve_grounding_url(string $uri): string
-    {
-        if (strpos($uri, 'vertexaisearch.cloud.google.com') === false) {
-            return $uri;
-        }
-        $args = ['timeout' => 8, 'user-agent' => 'Mozilla/5.0 (compatible; SOCBot/1.0)'];
-
-        $res = wp_remote_get($uri, $args + ['redirection' => 0]);
-        if (!is_wp_error($res)) {
-            $loc = wp_remote_retrieve_header($res, 'location');
-            $loc = is_array($loc) ? reset($loc) : $loc;
-            if (is_string($loc) && preg_match('#^https?://#i', $loc)) {
-                return $loc;
-            }
-        }
-
-        // dự phòng: để WP tự follow rồi đọc URL cuối
-        $res = wp_remote_get($uri, $args + ['redirection' => 5]);
-        if (is_wp_error($res) || empty($res['http_response']) || !method_exists($res['http_response'], 'get_response_object')) {
-            return '';
-        }
-        $final = (string) ($res['http_response']->get_response_object()->url ?? '');
-        return strpos($final, 'vertexaisearch.cloud.google.com') === false ? $final : '';
-    }
-
-    /**
-     * Chọn nguồn cho 1 claim:
-     * 1) URL lấy từ groundingChunks (không lấy URL model tự viết)
-     * 2) loại nguồn cấm và nguồn ngoài danh sách, kiểm cả đường dẫn
-     * 3) xếp theo nhóm ưu tiên, rồi theo domain ít dùng nhất để bài không dồn vào 1-2 domain
-     * 4) mở trang xác minh (tùy chọn), bỏ trang LỆCH hoặc không nêu claim
-     */
-    private function pick_grounded_sources(string $claim, string $text, array $grounding, array $tiers, array $excludes, array &$domain_use, $gemini, bool $verify, bool $require_verified = false): array
-    {
-        if (mb_stripos($text, 'KHÔNG_TÌM_THẤY') !== false) {
-            return [];
-        }
-
-        // domain model xác nhận được (cột 2) và bỏ domain model tự ghi LỆCH
-        $endorsed = [];
-        foreach (preg_split('/\R/u', $text) as $line) {
-            $cols = array_map('trim', explode('|', $line));
-            if (count($cols) >= 4) {
-                $d = $this->normalize_source_rule($cols[1]);
-                if ($d !== '' && mb_stripos($cols[3], 'LỆCH') === false) {
-                    $endorsed[] = $d;
-                }
-            }
-        }
-
-        $candidates = [];
-        $seen = [];
-        foreach (array_slice((array) ($grounding['groundingChunks'] ?? []), 0, 12) as $chunk) {
-            $uri   = (string) ($chunk['web']['uri'] ?? '');
-            $title = strtolower(trim((string) ($chunk['web']['title'] ?? '')));
-            if ($uri === '') {
-                continue;
-            }
-
-            // title của chunk thường chỉ là domain: lọc sớm để đỡ phải resolve redirect
-            if (preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $title)) {
-                $hint = preg_replace('/^www\./', '', $title);
-                if ($this->host_matches_any($hint, $excludes)) {
-                    continue;
-                }
-                if ($this->match_source_tier('https://' . $hint . '/', $tiers, true) === null) {
-                    continue;
-                }
-                if ($endorsed && !$this->host_matches_any($hint, $endorsed)) {
-                    continue;
-                }
-            }
-
-            $real = $this->resolve_grounding_url($uri);
-            if ($real === '' || isset($seen[$real])) {
-                continue;
-            }
-            $seen[$real] = true;
-
-            $host = $this->host_of($real);
-            if ($this->host_matches_any($host, $excludes)) {
-                continue;
-            }
-            $tier = $this->match_source_tier($real, $tiers);
-            if ($tier === null) {
-                continue;
-            }
-            $candidates[] = [
-                'url'      => $real,
-                'tier'     => $tier,
-                'domain'   => $host,
-                'title'    => '',
-                'verdict'  => 'CHƯA_KIỂM_TRA',
-                'evidence' => '',
-            ];
-        }
-
-        usort($candidates, static function ($a, $b) use ($domain_use) {
-            return [$a['tier'], $domain_use[$a['domain']] ?? 0] <=> [$b['tier'], $domain_use[$b['domain']] ?? 0];
-        });
-
-        $want = 2;      // số nguồn tối đa cho mỗi claim
-        $max_try = 2;   // giữ thời gian kiểm chứng trong giới hạn của một lượt xử lý
-        $tried = 0;
-        $picked = [];
-        foreach ($candidates as $cand) {
-            if (count($picked) >= $want || $tried >= $max_try) {
-                break;
-            }
-            if ($verify) {
-                $tried++;
-                $cand = array_merge($cand, $this->verify_source_page($cand['url'], $claim, $gemini));
-                if (in_array($cand['verdict'], ['LỆCH', 'KHÔNG_NÊU'], true)) {
-                    continue;
-                }
-                if ($require_verified && $cand['verdict'] !== 'KHỚP') {
-                    continue;
-                }
-            }
-            $picked[] = $cand;
-            $domain_use[$cand['domain']] = ($domain_use[$cand['domain']] ?? 0) + 1;
-        }
-        return $picked;
-    }
-
-    /**
-     * Mở trang, lấy văn bản rồi hỏi Gemini (không bật tool) xem trang có xác nhận claim không.
-     * Trả về verdict: KHỚP | MỘT_PHẦN | LỆCH | KHÔNG_NÊU | KHÔNG_TẢI_ĐƯỢC | CHƯA_KIỂM_TRA.
-     * Không tải được (site chặn bot, trang JS) thì giữ nguồn ở trạng thái chưa xác minh thay vì loại.
-     */
-    private function verify_source_page(string $url, string $claim, $gemini): array
-    {
-        $fail = static function ($verdict, $title = '') {
-            return ['verdict' => $verdict, 'title' => $title, 'evidence' => ''];
-        };
-
-        $res = wp_safe_remote_get($url, [
-            'timeout'    => 12,
-            'redirection' => 3,
-            'limit_response_size' => 1500000,
-            'user-agent' => 'Mozilla/5.0 (compatible; SOCBot/1.0)',
-        ]);
-        if (is_wp_error($res) || (int) wp_remote_retrieve_response_code($res) !== 200) {
-            return $fail('KHÔNG_TẢI_ĐƯỢC');
-        }
-
-        $html  = (string) wp_remote_retrieve_body($res);
-        $title = '';
-        if (preg_match('~<title[^>]*>(.*?)</title>~is', $html, $m)) {
-            $title = trim(html_entity_decode(wp_strip_all_tags($m[1]), ENT_QUOTES, 'UTF-8'));
-        }
-        $html = preg_replace('~<(script|style|noscript|nav|footer|header)\b.*?</\1>~is', ' ', $html);
-        $text = trim((string) preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $html)));
-        if (mb_strlen($text) < 200) {
-            return $fail('KHÔNG_TẢI_ĐƯỢC', $title);
-        }
-        $text = mb_substr($text, 0, 15000);
-
-        $system = <<<'SYS'
-Bạn kiểm tra xem một trang web có xác nhận đúng một nhận định hay không. Chỉ dựa vào NỘI DUNG TRANG, không dùng kiến thức bên ngoài.
-Trả về DUY NHẤT một JSON hợp lệ, không markdown, không lời dẫn:
-{"verdict":"KHỚP|MỘT_PHẦN|LỆCH|KHÔNG_NÊU","evidence":"trích nguyên văn dưới 20 từ từ trang, hoặc rỗng","mismatch":"nêu số hoặc điều kiện lệch nếu có"}
-- KHỚP: trang nêu cùng con số, mốc thời gian và điều kiện với nhận định.
-- MỘT_PHẦN: trang nêu ý tương tự nhưng thiếu hoặc khác một chi tiết.
-- LỆCH: trang nêu số, mốc hoặc điều kiện khác, hoặc mâu thuẫn với nhận định.
-- KHÔNG_NÊU: trang không nói về nhận định này.
-SYS;
-
-        $result = $gemini->generate_content_AI_v3(["NHẬN ĐỊNH: {$claim}\n\nNỘI DUNG TRANG:\n{$text}"], $system, '', false);
-        if (!$this->is_valid_response_v3($result)) {
-            return $fail('CHƯA_KIỂM_TRA', $title);
-        }
-        $json = $this->handle_gemini_json((string) ($result['text'] ?? ''));
-        $verdict = is_array($json) ? (string) ($json['verdict'] ?? '') : '';
-        if (!in_array($verdict, ['KHỚP', 'MỘT_PHẦN', 'LỆCH', 'KHÔNG_NÊU'], true)) {
-            return $fail('CHƯA_KIỂM_TRA', $title);
-        }
-        return [
-            'verdict'  => $verdict,
-            'title'    => $title,
-            'evidence' => (string) ($json['evidence'] ?? ''),
-        ];
     }
 }
