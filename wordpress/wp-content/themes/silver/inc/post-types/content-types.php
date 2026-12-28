@@ -11,6 +11,7 @@ require_once __DIR__ . '/content-taxonomy-urls.php';
 require_once __DIR__ . '/content-taxonomy-combo.php';
 require_once __DIR__ . '/content-single-layout.php';
 require_once __DIR__ . '/content-term-layout.php';
+require_once __DIR__ . '/content-author-layout.php';
 require_once __DIR__ . '/content-item-template.php';
 
 function silver_content_types_config() {
@@ -1185,7 +1186,7 @@ function silver_content_archive_block_query( $query ) {
 		$block = $combo['block'];
 	} else {
 		$block = silver_content_blog_listing( $query )
-			? silver_content_get_layout_block( silver_content_theme_block_layout( 'blog_archive_block', 'blog_archive_block_layout' )[1] )
+			? silver_content_blog_listing_layout( $query )['block']
 			: silver_content_archive_layout_post( $settings, $query->is_tax() || $query->is_category() ? $query->get_queried_object() : null );
 	}
 	$atts = $block ? silver_ux_posts_find_current( $block->post_content ) : null;
@@ -1215,14 +1216,38 @@ function silver_content_blog_listing( $query = null ) {
 }
 
 /**
+ * Layout of a blog listing: an author page has its own chain
+ * (content-author-layout.php), the others the UX Block of the theme options.
+ *
+ * @param WP_Query|null $query Query; null = the main query.
+ * @return array layout ('' = sidebar layout of the blog), block (WP_Post|null).
+ */
+function silver_content_blog_listing_layout( $query = null ) {
+	$query = $query ?? $GLOBALS['wp_query'];
+	if ( $query->is_author() ) {
+		return silver_content_author_layout( silver_content_author_query_id( $query ) );
+	}
+	list( $layout, $slug ) = silver_content_theme_block_layout( 'blog_archive_block', 'blog_archive_block_layout' );
+	return array( 'layout' => $layout, 'block' => '' !== $layout ? silver_content_get_layout_block( $slug ) : null );
+}
+
+/**
  * Blog page, tags, authors and dates: the UX Block of the theme options
- * (Blog > Blog page). A block without the list of the posts sends the
- * paginated URLs to the first page (they would repeat it).
+ * (Blog > Blog page), or the layout of the author. A block without the list
+ * of the posts sends the paginated URLs to the first page (they would repeat
+ * it).
  */
 function silver_content_apply_blog_listing_layout() {
-	list( $layout, $slug ) = silver_content_theme_block_layout( 'blog_archive_block', 'blog_archive_block_layout' );
-	$block = '' !== $layout ? silver_content_get_layout_block( $slug ) : null;
+	$resolved = silver_content_blog_listing_layout();
+	$layout = $resolved['layout'];
+	$block = $resolved['block'];
 	if ( ! $block ) {
+		// Sidebar layout chosen for the author pages.
+		if ( '' !== $layout ) {
+			add_filter( 'theme_mod_blog_layout', static function () use ( $layout ) {
+				return $layout;
+			} );
+		}
 		return;
 	}
 	if ( is_paged() && ! silver_content_block_lists_posts( $block ) ) {

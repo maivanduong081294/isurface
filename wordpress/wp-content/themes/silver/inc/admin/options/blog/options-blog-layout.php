@@ -59,6 +59,42 @@ Silver_Option::add_field( 'option', array(
 	'choices'  => silver_content_theme_block_displays(),
 ) );
 
+// Layout of the author pages, unless the author has their own
+// (inc/post-types/content-author-layout.php).
+Silver_Option::add_field( 'option', array(
+	'type'        => 'select',
+	'settings'    => 'blog_author_layout',
+	'label'       => __( 'Bố cục trang tác giả', 'silver' ),
+	'description' => __( 'Mặc định cho trang của mọi tác giả. Muốn một tác giả có bố cục riêng: Thành viên > sửa tác giả > Bố cục trang tác giả.', 'silver' ),
+	'section'     => 'blog-layout',
+	'default'     => '',
+	'choices'     => array(
+		''              => __( 'Giống trang blog', 'silver' ),
+		'no-sidebar'    => __( 'Không có sidebar', 'silver' ),
+		'left-sidebar'  => __( 'Sidebar trái', 'silver' ),
+		'right-sidebar' => __( 'Sidebar phải', 'silver' ),
+		'ux-block-main' => __( 'Dùng UX Block trong #main', 'silver' ),
+		'ux-block'      => __( 'Dùng UX Block toàn trang', 'silver' ),
+	),
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'            => 'select',
+	'settings'        => 'blog_author_block',
+	'label'           => __( 'UX Block trang tác giả', 'silver' ),
+	'description'     => __( 'Để liệt kê bài viết và phân trang, block cần phần tử Posts với Query hiện tại. Chưa chọn block: dùng bố cục trang blog.', 'silver' ),
+	'section'         => 'blog-layout',
+	'default'         => '',
+	'choices'         => silver_customizer_blocks(),
+	// A nested array is an OR.
+	'active_callback' => array(
+		array(
+			array( 'setting' => 'blog_author_layout', 'operator' => '==', 'value' => 'ux-block-main' ),
+			array( 'setting' => 'blog_author_layout', 'operator' => '==', 'value' => 'ux-block' ),
+		),
+	),
+) );
+
 
 Silver_Option::add_field( 'option',  array(
 	'type'        => 'checkbox',

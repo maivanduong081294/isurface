@@ -39,6 +39,49 @@ function silver_ux_posts_taxonomies()
   return $taxonomies;
 }
 
+/**
+ * ID tác giả từ option "Tác giả": một ID, hoặc "current" = tác giả đang xem
+ * (trang tác giả, hoặc tác giả của bài đang mở).
+ *
+ * @param string|int $value Giá trị option.
+ * @return int 0: không lọc / không xác định được.
+ */
+function silver_ux_author_id($value)
+{
+  if ('current' !== $value) return absint($value);
+
+  // Trang danh sách dựng bằng Page: main query đang giữ page.
+  $query = $GLOBALS['silver_content_archive_query'] ?? $GLOBALS['wp_query'] ?? null;
+  if (! $query instanceof WP_Query) return 0;
+  if ($query->is_author()) return (int) $query->get_queried_object_id();
+  if ($query->is_singular()) return (int) get_post_field('post_author', $query->get_queried_object_id());
+  return 0;
+}
+
+/**
+ * Danh sách chọn tác giả trong UX Builder: tài khoản viết được bài.
+ *
+ * @param string $empty Nhãn của lựa chọn trống.
+ * @return array
+ */
+function silver_ux_author_options($empty)
+{
+  static $users = null;
+  if (null === $users) {
+    $users = get_users(array(
+      'capability' => 'edit_posts',
+      'fields'     => array('ID', 'display_name'),
+      'orderby'    => 'display_name',
+      'number'     => 200,
+    ));
+  }
+  $options = array('' => $empty, 'current' => __('Tác giả đang xem', 'silver'));
+  foreach ($users as $user) {
+    $options[$user->ID] = $user->display_name;
+  }
+  return $options;
+}
+
 /** Tách chuỗi "1, 2,3" thành mảng ID. */
 function silver_ux_posts_ids($value)
 {
@@ -84,6 +127,9 @@ function silver_ux_posts_query_args($atts, $raw_atts)
   if ($post_in) $args['post__in'] = $post_in;
   if ($post_not_in) $args['post__not_in'] = $post_not_in;
   if ('post__in' === $orderby && ! $post_in) $args['orderby'] = 'date';
+
+  $author = silver_ux_author_id($atts['author']);
+  if ($author) $args['author'] = $author;
 
   // tax_query: one clause per condition with a taxonomy (and its terms),
   // joined by the relation.
@@ -243,6 +289,7 @@ function silver_ux_posts_query_defaults()
     'page_number'          => '1',
     'post_in'              => '',
     'post_not_in'          => '',
+    'author'               => '',
     'tax_taxonomy'         => '',
     'tax_operator'         => 'IN',
     'tax_include_children' => 'true',
@@ -300,6 +347,8 @@ function silver_ux_posts_apply_to_query($query, $raw_atts)
   foreach (array('post__in', 'post__not_in', 'meta_query') as $key) {
     if (! empty($args[$key])) $query->set($key, $args[$key]);
   }
+  // Trang tác giả đã lọc theo tác giả của nó.
+  if (! empty($args['author']) && ! $query->is_author()) $query->set('author', $args['author']);
   // WordPress gộp tax_query này với taxonomy của trang đang mở (AND). Nhiều
   // điều kiện có Relation riêng: lồng thành một nhóm để OR không áp lên
   // taxonomy của trang.
@@ -341,6 +390,8 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
   static $depth = 0;
 
   $raw_atts = (array) $atts;
+  // Relay AJAX gọi lại element ngoài trang đang mở: lưu sẵn ID tác giả.
+  if ('current' === ($raw_atts['author'] ?? '')) $raw_atts['author'] = (string) (silver_ux_author_id('current') ?: '');
   $atts     = ux_builder_shortcode_atts(silver_builder_box_shadow_atts() + silver_ux_posts_query_defaults() + array(
     '_id'        => 'ux-posts-' . wp_rand(),
     'class'      => '',
@@ -422,6 +473,13 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
   // Phân trang theo URL (/page/2/) thay cho Relay AJAX khi dùng query hiện tại.
   $url_pagination = $use_current && $atts['relay'] && ! in_array($atts['type'], array('slider', 'slider-full'), true);
 
+  // Khung của danh sách bài như trang danh sách mặc định: nút "Tải thêm"
+  // (silver-infinite-scroll) và khoảng cách phân trang chỉ nhận #post-list.
+  // Một id mỗi trang: chỉ danh sách đầu tiên.
+  static $post_list_done = false;
+  $post_list = $url_pagination && ! $post_list_done && function_exists('silver_is_blog_archive') && silver_is_blog_archive();
+  if ($post_list) $post_list_done = true;
+
   $grid = array();
   if ('grid' === $atts['type']) {
     $grid = silver_get_grid($atts['grid']);
@@ -450,10 +508,12 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
     ));
 
     ob_start();
+    if ($post_list) echo '<div class="blog-section"><div id="post-list">';
     if ($url_pagination && in_array($atts['relay_control_position'], array('top', 'top-bottom'), true)) silver_posts_pagination();
     echo shortcode_latest_from_blog($blog_atts, null, $tag); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     if ($use_current) $query->rewind_posts();
     if ($url_pagination && 'top' !== $atts['relay_control_position']) silver_posts_pagination();
+    if ($post_list) echo '</div></div>';
 
     $depth--;
     return ob_get_clean();
@@ -489,6 +549,7 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
 
   ob_start();
 
+  if ($post_list) echo '<div class="blog-section"><div id="post-list">';
   if ($url_pagination) {
     if (in_array($atts['relay_control_position'], array('top', 'top-bottom'), true)) silver_posts_pagination();
   } elseif (! $use_current) {
@@ -538,6 +599,7 @@ function silver_ux_posts_shortcode($atts, $content = null, $tag = 'ux_posts')
   } elseif (! $use_current) {
     Silver_Relay::render_container_close();
   }
+  if ($post_list) echo '</div></div>';
 
   $depth--;
 

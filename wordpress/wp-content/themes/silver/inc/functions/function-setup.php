@@ -237,7 +237,10 @@ function silver_scripts() {
 
 	// Load current theme styles.css file.
 	if ( ! silver_perf( 'flatsome_disable_style_css' ) ) {
-		wp_enqueue_style( 'silver-style', get_stylesheet_uri(), array(), wp_get_theme()->get( 'Version' ), 'all' );
+		// The file time in the version: browsers keep the file for a year and
+		// must load it again when it changes, also without a new theme version.
+		$style_file = get_stylesheet_directory() . '/style.css';
+		wp_enqueue_style( 'silver-style', get_stylesheet_uri(), array(), wp_get_theme()->get( 'Version' ) . ( is_file( $style_file ) ? '.' . filemtime( $style_file ) : '' ), 'all' );
 	}
 
 	// Register styles (Loaded on request).

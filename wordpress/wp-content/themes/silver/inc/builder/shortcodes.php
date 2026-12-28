@@ -71,6 +71,7 @@ if ( doing_action( 'init' ) ) {
 require_once __DIR__ . '/shortcodes/ux_mega_menu.php';
 require_once __DIR__ . '/shortcodes/ux_shortcode.php';
 require_once __DIR__ . '/shortcodes/ux_counter.php';
+require_once __DIR__ . '/shortcodes/user_meta.php';
 require_once __DIR__ . '/shortcodes/ux_toc.php';
 require_once __DIR__ . '/shortcodes/ux_breadcrumbs.php';
 require_once __DIR__ . '/shortcodes/ux_readmore.php';

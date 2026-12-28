@@ -295,7 +295,7 @@ function silver_critical_single_groups( $post ) {
  * Sets of critical CSS the view being shown can use, the most specific
  * first: "page-{ID}" (each page), the sets of a post
  * (silver_critical_single_groups()), "archive-{post type}", "tax-{taxonomy}",
- * "home" (blog posts index), "search", "404". The "all" set is used when none
+ * "author", "home" (blog posts index), "search", "404". The "all" set is used when none
  * was generated. The generator gives its sample URLs the same names
  * (silver_critical_sample_urls()).
  *
@@ -324,6 +324,10 @@ function silver_critical_current_groups() {
 			}
 			$groups[] = 'tax-' . $term->taxonomy;
 		}
+	} elseif ( is_author() ) {
+		// Own layout of the author, else the one of all author pages.
+		$groups[] = function_exists( 'silver_content_author_group' ) ? silver_content_author_group( get_queried_object_id() ) : '';
+		$groups[] = 'author';
 	} elseif ( is_post_type_archive() ) {
 		$type = get_queried_object();
 		if ( $type instanceof WP_Post_Type ) {
@@ -696,6 +700,13 @@ function silver_critical_sample_urls() {
 					}
 				}
 			}
+		}
+	}
+
+	// Author pages: the shared layout, and one sample per layout of an author.
+	if ( function_exists( 'silver_content_author_samples' ) ) {
+		foreach ( silver_content_author_samples() as $group => $link ) {
+			$add( $link, $group );
 		}
 	}
 

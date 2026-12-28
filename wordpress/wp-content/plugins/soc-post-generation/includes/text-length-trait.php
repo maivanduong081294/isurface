@@ -16,7 +16,14 @@ trait SOCPostGenerationTextLengthTrait
         'meta_description' => 'Meta description',
         'short_description' => 'Mô tả ngắn',
         'article' => 'Nội dung bài',
+        'keyword_density' => 'Mật độ từ khóa chính',
     ];
+
+    /** Từ mức này trở lên thì câu có từ khóa bị coi là gượng. */
+    private const AWKWARD = 0.36;
+
+    /** Cả bài nhận nhiều nhất chừng này câu mở bằng vế đệm có từ khóa, kiểu "Khi tìm hiểu [từ khóa], ...". */
+    private const FILLERS = 2;
 
     private const LENGTH_NUMBER = '(\d{1,3}(?:[.,]\d{3})+|\d+)';
 
@@ -140,7 +147,19 @@ trait SOCPostGenerationTextLengthTrait
             }
         }
 
+        // "1.200 đến 1.800 từ, tối đa 2.000 từ": 1.800 là mức nhắm, 2.000 là mức được dài tới khi thiếu chỗ.
+        $cap = max([0, ...array_column($rules, 'max')]);
+        if (!empty($limit['max']) && $cap > $limit['max'] && $cap <= $limit['max'] * 1.3) {
+            $limit['cap'] = $cap;
+        }
+
         return $limit;
+    }
+
+    /** Số từ nhiều nhất bài được phép có. Prompt không ghi mức riêng thì cho lệch 10%: ép đúng số từ dễ làm bài lan man. */
+    private function length_cap(array $limit): int
+    {
+        return (int) ($limit['cap'] ?? ($limit['max'] ?: $limit['min']) * 1.1);
     }
 
     /** @return array<string, array> Giới hạn áp dụng cho bài này. */
@@ -294,12 +313,18 @@ trait SOCPostGenerationTextLengthTrait
         if (function_exists('set_time_limit')) {
             @set_time_limit(660);
         }
+        $system = 'Bạn là biên tập viên SEO, chuyên chỉnh câu chữ cho đúng độ dài mà không đổi ý.';
+        $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
+        $data = $this->ask_lite_json($partner_id, [$prompt], $system, []);
+        if ($data) {
+            return $data;
+        }
         $gemini = new SOCGemini();
-        $api_key = $this->getApiKeyContent((int) get_post_meta($post_id, 'pg_partner', true));
+        $api_key = $this->getApiKeyContent($partner_id);
         if ($api_key) {
             $gemini->setDefaultAPIKey($api_key);
         }
-        $response = $gemini->generate_content_AI([$prompt], [], [], 'Bạn là biên tập viên SEO, chuyên chỉnh câu chữ cho đúng độ dài mà không đổi ý.');
+        $response = $gemini->generate_content_AI([$prompt], [], [], $system);
         $data = is_string($response) ? $this->handle_gemini_json($response) : null;
 
         return is_array($data) ? $data : [];
@@ -332,6 +357,430 @@ trait SOCPostGenerationTextLengthTrait
         return $best;
     }
 
+    // ─── Mật độ từ khóa ────────────────────────────────────────────────────────
+
+    /** @return float[] [thấp nhất, cao nhất] theo %, đọc từ dòng "Mật độ từ khóa chính: 0,9% đến 1,5%" trong prompt viết bài. Rỗng khi prompt không yêu cầu. */
+    private function keyword_density_goal(int $post_id): array
+    {
+        $prompt = (string) ($this->get_article_prompt_config_for_post($post_id)['article_prompt'] ?? '');
+        if (!preg_match('/mật độ từ kh[oó]a[^\n%\d]{0,60}(\d+(?:[.,]\d+)?)\s*%?\s*(?:-|–|—|đến|tới)\s*(\d+(?:[.,]\d+)?)\s*%/iu', $prompt, $m)) {
+            return [];
+        }
+        [$min, $max] = [(float) str_replace(',', '.', $m[1]), (float) str_replace(',', '.', $m[2])];
+
+        return $min > 0 && $max >= $min && $max <= 5 ? [$min, $max] : [];
+    }
+
+    private function focus_keyword(int $post_id): string
+    {
+        return trim(explode(',', (string) get_post_meta($post_id, 'rank_math_focus_keyword', true))[0]);
+    }
+
+    /** Đếm như Rank Math: chữ thường, bỏ dấu câu, đúng nguyên cụm. */
+    private function keyword_count(string $html, string $keyword): int
+    {
+        $plain = fn(string $text): string => trim((string) preg_replace('/[^\p{L}\p{M}\p{N}%]+/u', ' ', mb_strtolower($this->plain_length_text($text), 'UTF-8')));
+        $keyword = $plain($keyword);
+
+        return $keyword === '' ? 0 : substr_count(' ' . str_replace(' ', '  ', $plain($html)) . ' ', ' ' . str_replace(' ', '  ', $keyword) . ' ');
+    }
+
+    /**
+     * Đưa mật độ từ khóa chính về khoảng prompt yêu cầu, chạy sau mọi lượt soát vì các lượt đó hay bỏ câu lặp.
+     * AI viết lại từng thẻ đã đánh số; code đếm, bỏ câu đổi ý hoặc thêm số liệu, rồi chọn các chỗ cách đều nhau.
+     *
+     * @return bool False khi AI chưa trả lời được, để bước này chờ chạy lại.
+     */
+    private function reach_keyword_density(int $post_id): bool
+    {
+        $goal = $this->keyword_density_goal($post_id);
+        $keyword = $this->focus_keyword($post_id);
+        $content = (string) get_post_field('post_content', $post_id, 'raw');
+        if (!$goal || $keyword === '' || trim($content) === '') {
+            return true;
+        }
+
+        $original = $content;
+        $answered = false;
+        $extra = $this->words_added_later($post_id, $content);
+        for ($round = 1; $round <= 4; $round++) {
+            $need = max(0, $this->keyword_shortage($content, $keyword, $goal[0] * 1.05, $extra));
+            $awkward = $this->awkward_blocks($content, $keyword);
+            // Thiếu một hai lần so với mức nhắm mà đã qua mức thấp nhất thì thôi, không gọi thêm lượt AI viết chính.
+            $enough = $need <= 0 || ($round > 1 && $this->keyword_shortage($content, $keyword, $goal[0], $extra) <= 0);
+            if ($enough && (!$awkward || $round > 2)) {
+                $answered = true;
+                break;
+            }
+            $this->set_progress($post_id, 1); // Làm mới mốc thời gian để lượt cron khác không tưởng bước này đã treo.
+            $rewrites = $this->request_keyword_rewrites($post_id, $content, $keyword, $need, $awkward, $round > 2);
+            if ($rewrites === null) {
+                break;
+            }
+            $answered = true;
+            $content = $this->apply_keyword_rewrites($post_id, $content, $keyword, $need, $rewrites, $round < 3, $awkward, $round > 3 ? self::AWKWARD + 0.24 : self::AWKWARD);
+        }
+
+        if ($content !== $original) {
+            wp_update_post(wp_slash(['ID' => $post_id, 'post_content' => $content]));
+            clean_post_cache($post_id);
+        }
+        error_log(sprintf('Mật độ từ khóa - %d - %d lần thành %d lần trong %d từ.', $post_id, $this->keyword_count($original, $keyword), $this->keyword_count($content, $keyword), $this->count_length($content, 'word')));
+
+        return $answered;
+    }
+
+    /** Số lần từ khóa còn thiếu để đạt $aim %. $extra: số từ sẽ thêm vào bài sau bước này. */
+    private function keyword_shortage(string $content, string $keyword, float $aim, int $extra = 0): int
+    {
+        return (int) ceil(($this->count_length($content, 'word') + $extra) * $aim / 100) - $this->keyword_count($content, $keyword);
+    }
+
+    /** Mục nguồn tham khảo và chữ của ảnh được thêm sau, Rank Math vẫn đếm: không tính trước thì mật độ tụt khi đăng. Đo trên ba bài: mỗi phần khoảng 60 đến 100 từ. */
+    private function words_added_later(int $post_id, string $content): int
+    {
+        $extra = 0;
+        if ($this->article_facts($post_id) && !preg_match('~<h2\b[^>]*>\s*Nguồn tham khảo~iu', $content)) {
+            $extra += $this->get_source_prompt_settings($post_id, (int) get_post_meta($post_id, 'pg_partner', true))['allow'] ? 90 : 0;
+        }
+        if (get_post_meta($post_id, 'pg_crawl_images', true) && !preg_match('~<img\b|\[caption~i', $content)) {
+            $extra += 90;
+        }
+
+        return $extra;
+    }
+
+    /** Câu mở bằng vế đệm chỉ để có chỗ cho từ khóa: "Khi tìm hiểu [từ khóa], ...", "Muốn nắm [từ khóa], ...", "Trong [từ khóa], ...". Bỏ vế đó đi câu không mất gì. */
+    private function is_filler(string $html, string $keyword): bool
+    {
+        $keyword = preg_quote($keyword, '~');
+        $verb = 'tìm hiểu|tìm|học|nắm|biết|yên tâm|hiểu|áp dụng|thực hiện|xem xét|nghiên cứu|tham khảo|dự trù|băn khoăn|phân vân|quan tâm|rõ|bắt đầu|nói|nhắc|bàn|tính|cân nhắc';
+
+        return preg_match("~(?:^|[.!?:]\s*)(?:(?:khi|để|muốn|trước khi|sau khi|nếu|nhiều người|bạn)(?!\p{L})[^.!?,:]{0,45}?(?<!\p{L})(?:{$verb})(?!\p{L})[^.!?,:]{0,25}|(?:trong|với|về)\s+(?:việc\s+)?){$keyword}(?:[^.!?,:]{0,20},|\s+(?:thấy|thì|nên)(?!\p{L}))~iu", $this->plain_length_text($html)) === 1;
+    }
+
+    /** @return array[] Các thẻ chữ của bài, theo thứ tự: ['html', 'tag', 'offset', 'has']. Không gồm ô bảng, nhãn tóm tắt, chú thích ảnh và mục nguồn tham khảo. */
+    private function keyword_blocks(string $content, string $keyword): array
+    {
+        $masked = (string) preg_replace_callback('~<(table|figure)\b.*?</\1>~is', static fn(array $m): string => str_repeat(' ', strlen($m[0])), $content);
+        $masked = (string) preg_replace('~<h2\b[^>]*>\s*Nguồn tham khảo.*$~isu', '', $masked);
+        preg_match_all('~<(p|li|h2|h3)\b[^>]*>(?:(?!<(?:p|li|h2|h3|ul|ol)\b).)*?</\1>~is', $masked, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $blocks = [];
+        foreach ($found as $match) {
+            $html = $match[0][0];
+            $tag = strtolower($match[1][0]);
+            $heading = $tag[0] === 'h';
+            if (preg_match('~câu hỏi thường gặp|tóm tắt nhanh~iu', $html) || (!$heading && $this->count_length($html, 'word') < 9)) {
+                continue;
+            }
+            $blocks[] = ['html' => $html, 'tag' => $tag, 'offset' => $match[0][1], 'has' => $this->keyword_count($html, $keyword)];
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * Chấm câu có từ khóa đọc có xuôi không. Đếm đúng cụm thì câu "Cách chọn kem nên hạn chế cồn" vẫn đạt dù sai vai.
+     *
+     * @param array<int, string> $blocks Khoá => HTML của thẻ có từ khóa.
+     * @return array<int, float> Khoá => mức gượng từ 0 tới 1. Rỗng khi không hỏi được.
+     */
+    private function awkward_scores(array $blocks, string $keyword): array
+    {
+        $questions = [];
+        foreach ($blocks as $index => $html) {
+            $text = $this->plain_length_text($html);
+            foreach (preg_split('/(?<=[.!?])\s+/u', $text) ?: [] as $sentence) {
+                if (mb_stripos($sentence, $keyword) !== false) {
+                    $text = $sentence;
+                    break;
+                }
+            }
+            $questions["a{$index}"] = [
+                'type' => 'choice',
+                'instructions' => "Câu: \"{$text}\"\nCụm \"{$keyword}\" nằm trong câu này thế nào?",
+                'criteria' => [
+                    'tot' => 'Tự nhiên: người viết giỏi không quan tâm từ khóa cũng viết như vậy; cụm này là một phần có nghĩa của câu.',
+                    'duoc' => 'Đọc được, đúng ngữ pháp, nhưng cụm hơi dài hoặc thừa, nói gọn "việc này", "loại này" là đủ.',
+                    'guong' => 'Gượng: cụm bị ép vào, sai vai (cách làm mà lại "cần hiểu", "nên hạn chế", "phụ thuộc vào kết cấu"; câu hỏi mà lại làm tân ngữ), câu rườm rà, hoặc bỏ cụm đi thì câu hay hơn.',
+                ],
+            ];
+        }
+        $scores = [];
+        foreach ($questions ? (new SOCGemini())->decide('Biên tập viên tiếng Việt soát câu trong một bài báo.', $questions) : [] as $id => $answer) {
+            $odds = $answer['probabilities'] ?? [];
+            if (isset($odds['guong'])) {
+                // Câu thừa chữ không sai nhưng nhiều câu như vậy thì cả bài thành nhồi từ khóa.
+                $scores[(int) substr((string) $id, 1)] = (float) $odds['guong'] + 0.5 * (float) ($odds['duoc'] ?? 0);
+            }
+        }
+
+        return $scores;
+    }
+
+    /** @return int[] Số thứ tự các thẻ đang có từ khóa mà đọc gượng. */
+    private function awkward_blocks(string $content, string $keyword): array
+    {
+        $blocks = array_filter($this->keyword_blocks($content, $keyword), static fn(array $block): bool => $block['has'] > 0);
+
+        $awkward = array_keys(array_filter($this->awkward_scores(array_map(static fn(array $block): string => $block['html'], $blocks), $keyword), static fn(float $score): bool => $score >= self::AWKWARD));
+        // Từng câu có vế đệm thì đọc vẫn xuôi nên bộ chấm cho qua, nhưng cả bài lặp lại một kiểu là nhồi từ khóa.
+        $fillers = array_diff(array_keys(array_filter($blocks, fn(array $block): bool => $this->is_filler($block['html'], $keyword))), $awkward);
+
+        return [...$awkward, ...array_slice(array_values($fillers), self::FILLERS)];
+    }
+
+    /**
+     * @param bool $strong Giao AI viết chính. Mặc định giao AI phụ viết hai bản cùng lúc: nhanh, và câu gượng đã có bộ chấm loại.
+     * @return array<int, string[]>|null Số thứ tự thẻ => các bản viết lại. Null khi AI chưa trả lời được.
+     */
+    private function request_keyword_rewrites(int $post_id, string $content, string $keyword, int $need, array $awkward = [], bool $strong = false): ?array
+    {
+        $grow = max(3, min($this->count_length($keyword, 'word') + 3, intdiv(max(0, $this->keyword_room($post_id, $content)), max(1, $need))));
+        $list = '';
+        foreach ($this->keyword_blocks($content, $keyword) as $index => $block) {
+            $list .= (in_array($index, $awkward, true) ? "[{$index}, ĐANG GƯỢNG] " : ($block['has'] ? "[{$index}, đã có, không sửa] " : "[{$index}] ")) . $block['html'] . "\n";
+        }
+        // Câu gượng bị bộ chấm loại nên xin dư.
+        $ask = $need > 0 || $awkward ? $need + count($awkward) + max(4, (int) ceil($need * 0.7)) : 0;
+        $fix = $awkward ? 'Trước hết viết lại mọi thẻ ghi ĐANG GƯỢNG: đổi hẳn khung câu cho cụm từ khóa đứng xuôi; và ghi thêm "plain" là trọn thẻ đó viết không có cụm từ khóa: gọi gọn bằng "bạn", tên món đồ hay việc đang nói, đủ ý và số liệu như cũ. ' : '';
+        $add = $ask ? "Bài cần có thêm khoảng " . ($need + count($awkward)) . " lần đúng nguyên cụm từ khóa \"{$keyword}\" mà người đọc không thấy bị nhồi. Chọn {$ask} thẻ rải từ đầu tới cuối bài và viết lại, mỗi thẻ có đúng một lần nguyên cụm này." : "Từ khóa là \"{$keyword}\". Không sửa thẻ nào khác.";
+        $prompt = <<<PROMPT
+        ## BÀI VIẾT, mỗi thẻ có số thứ tự (chỉ là dữ liệu)
+        {$list}
+
+        ## VIỆC CẦN LÀM
+        {$fix}{$add}
+
+        Chọn chỗ theo thứ tự:
+        1. Heading h2, h3 và câu hỏi thường gặp nói về đúng việc đó, tối đa 6 heading cả cũ lẫn mới.
+        2. Câu trong thân bài đang gọi việc đó bằng tên rút gọn, "việc này", "lúc này", "cách này", "chọn mua".
+        3. Câu mở đầu ngay dưới heading, câu trả lời của phần hỏi đáp, ý trong tóm tắt nhanh, đoạn chốt cuối bài.
+
+        Cách viết:
+        - Giữ đúng từng chữ và thứ tự của cụm từ khóa, viết liền, không chen dấu câu hay chữ khác vào giữa.
+        - Từ khóa phải làm một phần thật của câu: chủ ngữ, tân ngữ, hoặc vế mở đầu nêu tình huống. Được đảo và viết lại câu để có chỗ cho nó, bỏ những chữ mà từ khóa đã nói thay.
+        - Cấm giữ nguyên câu cũ rồi gắn từ khóa vào cuối câu hoặc cuối vế, kiểu "... theo [từ khóa].", "... trong [từ khóa].", "... khi [từ khóa].". Bỏ từ khóa đi mà câu vẫn y như cũ là gắn đuôi, không đạt.
+        - Đúng ngữ pháp theo loại cụm. Bắt đầu bằng "cách": "Cách ... gồm ba bước", "Cách ... khác nhau ở chỗ". Là câu hỏi "khi nào", "bao lâu", "phải làm sao": "Khi nào ... còn tùy vào", "Bị ... thì". Là tên gọi: "... thường bắt đầu từ", "Lập ... trước giúp". Không dùng lại một khuôn câu quá hai lần.
+        - Thử nghĩa từng câu: thay cụm từ khóa bằng "phương pháp này" (cụm bắt đầu bằng "cách"), "thời điểm đó" (cụm hỏi khi nào, bao lâu) hoặc "thứ này" (cụm là tên gọi). Câu vẫn có nghĩa mới đạt. "Phương pháp này cần hiểu chỉ số", "phương pháp này nên hạn chế cồn", "chốt phương pháp này" là sai: người mới cần hiểu, nên hạn chế. Sửa thành "Điểm dễ bỏ sót trong [từ khóa] là...", "[Từ khóa] dựa vào...".
+        - Từ khóa phải mang tin của câu. Khung đọc xuôi với tên gọi hoặc "cách ...": "[Từ khóa] thay đổi theo...", "[Từ khóa] dựa vào ba điều: ...", "Phần dễ sai nhất trong [từ khóa] là...", "Không có [từ khóa] nào đúng cho mọi người, vì...", "[Từ khóa] khác nhau giữa người... và người..."; heading: "[Từ khóa] theo...", "[Từ khóa] khi...", "[Từ khóa] có khác nhau giữa... không?". Không để từ khóa làm chủ ngữ của "cần", "nên", "phải", "có thể", "kéo theo", "hướng tới".
+        - CẤM vế đệm: "Khi tìm hiểu [từ khóa], ...", "Muốn nắm [từ khóa], ...", "Để yên tâm về [từ khóa], ...", "Trước khi tìm [từ khóa], ...", "Nhiều người khi học [từ khóa] thấy ...", "Trong [từ khóa], ...". Bỏ vế đó đi mà câu không mất gì là đệm. Cả bài nhiều nhất hai câu như vậy, tính cả câu đã có.
+        - Không để tên hãng, tên trang hay bác sĩ đứng làm chủ ngữ ngay sau vế có từ khóa: "Khi chọn X, hãng A cho biết" là sai nghĩa.
+        - Từ khóa là câu hỏi ("... phải làm sao", "khi nào ...", "... bao nhiêu"): cách xuôi nhất là để nó đứng thành một câu hỏi ngắn rồi trả lời ngay trong cùng thẻ: "[Từ khóa]? Trước hết, bạn...". Heading thì đặt từ khóa đầu câu rồi hỏi tiếp: "[Từ khóa], làm lại ở đâu?". Cũng dùng được: "Câu hỏi [từ khóa] thường gặp khi...". Không viết "xử lý", "giải quyết", "giải đáp", "gặp tình huống" trước từ khóa dạng này.
+        - Không dùng khung "Khi thực hiện [từ khóa], bạn nên", "Khi áp dụng [từ khóa], bạn nhớ", "Để hỗ trợ [từ khóa]", "việc áp dụng [từ khóa]" cho việc chọn, mua, tìm hiểu.
+        - Câu đang gọn và đủ ý mà thêm từ khóa chỉ làm rườm rà thì bỏ qua, chọn thẻ khác.
+        - Ngoài heading, nhiều nhất 3 thẻ mở đầu bằng từ khóa. Tóm tắt nhanh nhiều nhất một ý có từ khóa. Hai thẻ đứng liền nhau không cùng có từ khóa.
+        - Câu trả lời của phần hỏi đáp vẫn phải trả lời đúng câu hỏi ngay từ đầu.
+        - Câu phải có nghĩa thật và đúng với đoạn. Thẻ không nói về việc trong từ khóa thì không chọn.
+        - Mỗi thẻ dài hơn bản cũ nhiều nhất {$grow} từ, tính cả cụm từ khóa.
+        - Giữ nguyên ý, mọi con số, đơn vị, tên riêng, tên nguồn, điều kiện, lời cảnh báo và các thẻ HTML bên trong. Không thêm lý do hay kết quả mới.
+
+        Đọc lại từng câu như người đọc khó tính, câu nào gượng thì viết lại hoặc đổi thẻ khác.
+        Chỉ trả về một đối tượng JSON hợp lệ, không bọc markdown: {"edits":[{"n":<số thứ tự>,"after":"<trọn thẻ sau khi viết lại>","plain":"<chỉ với thẻ ĐANG GƯỢNG: trọn thẻ không có từ khóa>"}]}
+        PROMPT;
+
+        // AI phụ hay chép nguyên chữ "[Từ khóa]" của khung mẫu vào câu: điền sẵn từ khóa thật.
+        $prompt = $this->fill_keyword($prompt, $keyword);
+
+        $partner_id = (int) get_post_meta($post_id, 'pg_partner', true);
+        $texts = [];
+        if (!$strong) {
+            try {
+                $texts = (new SOCGemini())->askAssistTogether($partner_id, ['a' => [$prompt], 'b' => [$prompt]], 'Bạn là biên tập viên tiếng Việt, viết câu gọn và tự nhiên. Chỉ trả về JSON.', fn() => $this->set_progress($post_id, 1));
+            } catch (Throwable $e) {
+                error_log("request_keyword_rewrites [{$post_id}]: " . $e->getMessage());
+            }
+        }
+        $rewrites = $this->read_keyword_rewrites($texts);
+        if ($rewrites === null) {
+            $result = $this->call_gemini_v3($partner_id, [$prompt], true, null, '', false, $post_id);
+            $rewrites = is_array($result) && $this->is_valid_response_v3($result) ? $this->read_keyword_rewrites([(string) ($result['text'] ?? '')]) : null;
+        }
+
+        return $rewrites;
+    }
+
+    private function fill_keyword(string $text, string $keyword): string
+    {
+        $first = mb_strtoupper(mb_substr($keyword, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($keyword, 1, null, 'UTF-8');
+
+        return strtr($text, ['[Từ khóa]' => $first, '[từ khóa]' => $keyword]);
+    }
+
+    /** @return array<int, string[]>|null */
+    private function read_keyword_rewrites(array $texts): ?array
+    {
+        $rewrites = null;
+        foreach ($texts as $text) {
+            $data = $this->handle_gemini_json((string) $text);
+            if (!is_array($data) || !is_array($data['edits'] ?? null)) {
+                continue;
+            }
+            $rewrites ??= [];
+            foreach ($data['edits'] as $edit) {
+                if (is_array($edit) && is_numeric($edit['n'] ?? null) && is_string($edit['after'] ?? null)) {
+                    $rewrites[(int) $edit['n']][] = trim($edit['after']);
+                    if (is_string($edit['plain'] ?? null) && trim($edit['plain']) !== '') {
+                        $rewrites[(int) $edit['n']][] = trim($edit['plain']);
+                    }
+                }
+            }
+        }
+
+        return $rewrites;
+    }
+
+    /** Số từ bài còn được dài thêm. */
+    private function keyword_room(int $post_id, string $content): int
+    {
+        $limit = $this->get_length_limits($post_id)['article'] ?? [];
+
+        return !empty($limit['max']) && $limit['unit'] === 'word' ? $this->length_cap($limit) - $this->count_length($content, 'word') : 9999;
+    }
+
+    /**
+     * Nhận các thẻ viết lại đạt yêu cầu, ưu tiên chỗ xa những chỗ đã có từ khóa. $spread: bỏ qua thẻ đứng ngay cạnh một thẻ đã có.
+     * $awkward: thẻ đã có từ khóa nhưng gượng, được thay bằng bản xuôi hơn. $most: mức gượng còn nhận; lượt chót nới ra để đạt mật độ.
+     */
+    private function apply_keyword_rewrites(int $post_id, string $content, string $keyword, int $need, array $rewrites, bool $spread = true, array $awkward = [], float $most = self::AWKWARD): string
+    {
+        $blocks = $this->keyword_blocks($content, $keyword);
+        $size = $this->count_length($keyword, 'word');
+        $room = $this->keyword_room($post_id, $content);
+        $usable = [];
+        $versions = [];
+        $plainer = [];
+        foreach ($rewrites as $index => $list) {
+            foreach (isset($blocks[$index]) ? $list : [] as $after) {
+                $fixing = in_array($index, $awkward, true);
+                // Thẻ đang gượng thì không nhận bản mới vẫn là vế đệm.
+                if ($fixing && $this->is_filler($after, $keyword)) {
+                    continue;
+                }
+                if ((!$blocks[$index]['has'] || $fixing) && $this->keyword_rewrite_ok($blocks[$index]['html'], $after, $keyword, $size)) {
+                    $versions[] = [$index, $after];
+                } elseif ($fixing && $index !== 0 && $this->keyword_rewrite_ok($blocks[$index]['html'], $after, $keyword, $size, 0)) {
+                    $plainer[$index] = $after;
+                }
+            }
+        }
+        // Mỗi thẻ có thể có hai bản: giữ bản đọc xuôi hơn.
+        $scores = $this->awkward_scores(array_column($versions, 1), $keyword);
+        $best_score = [];
+        foreach ($versions as $number => [$index, $after]) {
+            $score = $scores[$number] ?? 0.0;
+            if ($score < $most && $score < ($best_score[$index] ?? 1)) {
+                $usable[$index] = $after;
+                $best_score[$index] = $score;
+            }
+        }
+        // Câu gượng không cứu được thì bỏ từ khóa, chỗ khác bù vào.
+        $plainer = array_diff_key($plainer, $usable);
+        $need += count($plainer);
+        $chosen = [];
+        foreach (array_intersect_key($usable, array_flip($awkward)) + $plainer as $index => $after) {
+            $grow = $this->count_length($after, 'word') - $this->count_length($blocks[$index]['html'], 'word');
+            if ($grow <= max(0, $room)) {
+                $chosen[$index] = $after;
+                $room -= $grow;
+            }
+        }
+        $usable = array_diff_key($usable, array_flip($awkward));
+        $need += count($chosen);
+
+        $taken = array_values(array_diff(array_keys(array_filter($blocks, static fn(array $block): bool => $block['has'] > 0)), array_keys($plainer)));
+        $headings = count(array_filter($blocks, static fn(array $block): bool => $block['has'] > 0 && $block['tag'][0] === 'h'));
+        // Nhiều câu cùng mở đầu bằng từ khóa thì đọc như liệt kê từ khóa.
+        $starts = fn(string $html): bool => mb_stripos($this->plain_length_text($html), $keyword) === 0;
+        $opened = count(array_filter($blocks, static fn(array $block): bool => $block['tag'][0] !== 'h' && $starts($block['html'])));
+        $fillers = count(array_filter($blocks, fn(array $block, int $index): bool => !in_array($index, $awkward, true) && $this->is_filler($block['html'], $keyword), ARRAY_FILTER_USE_BOTH));
+        while ($usable && count($chosen) < $need) {
+            $best = null;
+            $far = -1;
+            foreach ($usable as $index => $after) {
+                $gap = $taken ? min(array_map(static fn(int $other): int => abs($other - $index), $taken)) : 99;
+                // Đoạn mở đầu bắt buộc có từ khóa.
+                $gap = $index === 0 ? 100 : $gap;
+                if ($gap > $far) {
+                    [$best, $far] = [$index, $gap];
+                }
+            }
+            $after = $usable[$best];
+            unset($usable[$best]);
+            $grow = $this->count_length($after, 'word') - $this->count_length($blocks[$best]['html'], 'word');
+            $heading = $blocks[$best]['tag'][0] === 'h';
+            $opens = !$heading && $starts($after);
+            $filler = !$heading && $this->is_filler($after, $keyword);
+            if (($filler && $fillers >= self::FILLERS) || $grow > max(0, $room) || ($heading && $headings >= 6) || ($opens && $opened >= 4) || ($spread && $far < 2)) {
+                continue;
+            }
+            $room -= $grow;
+            $headings += $heading ? 1 : 0;
+            $opened += $opens ? 1 : 0;
+            $fillers += $filler ? 1 : 0;
+            $chosen[$best] = $after;
+            $taken[] = $best;
+        }
+
+        krsort($chosen);
+        foreach ($chosen as $index => $after) {
+            $content = substr_replace($content, $after, $blocks[$index]['offset'], strlen($blocks[$index]['html']));
+        }
+
+        return $content;
+    }
+
+    /** Thẻ viết lại có đúng $times lần từ khóa, cùng thẻ HTML, cùng số liệu và giữ gần hết chữ cũ. */
+    private function keyword_rewrite_ok(string $before, string $after, string $keyword, int $size, int $times = 1): bool
+    {
+        $tags = static function (string $html): array {
+            preg_match_all('~</?[a-z][^>]*>~i', $html, $m);
+
+            return $m[0];
+        };
+        $numbers = static function (string $html): array {
+            preg_match_all('/\d+(?:[.,]\d+)*/', wp_strip_all_tags($html), $m);
+            sort($m[0]);
+
+            return $m[0];
+        };
+        // Số trong từ khóa, ví dụ "phòng 20m2", không phải số liệu mới.
+        $plain = static fn(string $html): string => str_ireplace($keyword, '', $html);
+        if ($this->keyword_count($after, $keyword) !== $times || $tags($before) !== $tags($after) || $numbers($plain($before)) !== $numbers($plain($after))) {
+            return false;
+        }
+
+        $words = fn(string $html): array => preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($this->plain_length_text($html), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        [$old, $new, $own] = [$words($before), $words($after), $words($keyword)];
+        $kept = array_diff($old, $own);
+        // Từ phủ định hoặc điều kiện mất đi là đổi nghĩa.
+        foreach (['không', 'chưa', 'đừng', 'tránh', 'nếu', 'trừ', 'chỉ'] as $word) {
+            if (in_array($word, $kept, true) && !in_array($word, $new, true)) {
+                return false;
+            }
+        }
+
+        // Bỏ từ khóa và vài chữ nối đi mà còn y câu cũ, từ khóa lại đứng cuối vế: chỉ là gắn đuôi.
+        $heading = preg_match('~^\s*<h[23]~i', $before) === 1;
+        if (!$heading) {
+            $text = fn(string $html): string => ' ' . implode(' ', $words($html)) . ' ';
+            [$left, $right] = explode(' ' . implode(' ', $own) . ' ', $text($after), 2) + ['', ''];
+            $line = $this->plain_length_text($after);
+            $opening = preg_match('~(?:^|[.!?:;])[^.!?:;]{0,30}' . preg_quote($keyword, '~') . '~iu', $line) === 1
+                || !preg_match('~(?<!của )' . preg_quote($keyword, '~') . '\s*(?:[.,;:!?)]|$)~iu', $line);
+            $lead = explode(' ', trim($left));
+            for ($cut = 0; !$opening && $cut <= 5 && $cut <= count($lead); $cut++) {
+                $rest = trim(implode(' ', array_slice($lead, 0, count($lead) - $cut)) . ' ' . trim($right));
+                if ($rest === trim($text($before))) {
+                    return false;
+                }
+            }
+        }
+
+        return count($new) - count($old) <= $size + 5
+            && (!$kept || count(array_intersect($kept, $new)) >= count($kept) * ($heading ? 0.4 : 0.6));
+    }
+
     // ─── Báo kết quả ───────────────────────────────────────────────────────────
 
     /**
@@ -355,8 +804,21 @@ trait SOCPostGenerationTextLengthTrait
             $report[$key] = [
                 'count' => $this->count_length($text, $unit) . ' ' . ($unit === 'word' ? __('từ', 'spg') : __('ký tự', 'spg')),
                 'limit' => $limit ? $this->length_text($limit) : '',
-                // Bài viết được lệch 10%: ép đúng số từ dễ làm bài lan man.
-                'ok' => $gap === 0 || ($key === 'article' && $gap <= ($limit['max'] ?: $limit['min']) * 0.1),
+                'ok' => $gap === 0 || ($key === 'article' && $gap <= ($limit['max'] ? $this->length_cap($limit) - $limit['max'] : $limit['min'] * 0.1)),
+            ];
+        }
+
+        $goal = $this->keyword_density_goal($post_id);
+        $keyword = $this->focus_keyword($post_id);
+        $words = $this->count_length($texts['article'] ?? '', 'word');
+        if ($goal && $keyword !== '' && $words) {
+            $times = $this->keyword_count($texts['article'], $keyword);
+            $density = round($times / $words * 100, 2);
+            $percent = static fn(float $value): string => str_replace('.', ',', (string) $value) . '%';
+            $report['keyword_density'] = [
+                'count' => sprintf(__('%1$s (%2$d lần)', 'spg'), $percent($density), $times),
+                'limit' => $percent($goal[0]) . '–' . $percent($goal[1]),
+                'ok' => $density >= $goal[0] && $density <= $goal[1],
             ];
         }
 

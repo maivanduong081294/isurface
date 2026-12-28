@@ -1,10 +1,31 @@
 <?php
+
+/**
+ * Chữ viết tắt tên tác giả, thay cho ảnh khi hồ sơ chưa có ảnh. Là SVG nên chữ
+ * to nhỏ theo khung.
+ *
+ * @param int  $author_id User ID.
+ * @param bool $cover     Khung có chiều cao (tỉ lệ) riêng: phủ kín khung.
+ * @return string
+ */
+function silver_image_author_initials($author_id, $cover)
+{
+	return sprintf(
+		'<svg role="img" aria-label="%s" viewBox="0 0 100 100" style="display:block;width:100%%;height:%s;background-color:color-mix(in srgb, var(--fs-color-primary) 10%%, #fff)"><text x="50" y="50" dy=".35em" text-anchor="middle" font-size="34" font-weight="700" fill="var(--fs-color-primary)">%s</text></svg>',
+		esc_attr(get_the_author_meta('display_name', $author_id)),
+		$cover ? '100%;position:absolute;inset:0' : 'auto',
+		esc_html(silver_author_initials($author_id))
+	);
+}
+
 function ux_image($atts, $content = null)
 {
 	extract(ux_builder_shortcode_atts(array(
 		'_id'                 => 'image_' . rand(),
 		'class'               => '',
 		'visibility'          => '',
+		'image_source'        => '', // '' = thư viện | author = ảnh trong hồ sơ tác giả.
+		'author'              => 'current',
 		'image_id'            => '',
 		'org_img'             => '',
 		'caption'             => '',
@@ -37,7 +58,17 @@ function ux_image($atts, $content = null)
 		'rel'                 => '',
 	) + silver_builder_box_shadow_atts(), $atts));
 
-	if (empty($image_id)) {
+	$author_id = 'author' === $image_source ? silver_ux_author_id($author) : 0;
+	if ('author' === $image_source) {
+		// Tác giả đã xóa, hoặc "đang xem" ở trang không có tác giả.
+		if (! $author_id || ! get_userdata($author_id)) {
+			return silver_post_item_is_builder() ? '<div class="uxb-no-content uxb-image">Ảnh tác giả</div>' : '';
+		}
+		$photo    = (int) get_user_meta($author_id, SILVER_AUTHOR_PHOTO, true);
+		$image_id = $photo && wp_attachment_is_image($photo) ? $photo : 0;
+		$org_img  = '';
+		if (! $image_id) $lightbox = '';
+	} elseif (empty($image_id)) {
 		return '<div class="uxb-no-content uxb-image">Upload Image...</div>';
 	}
 
@@ -52,7 +83,7 @@ function ux_image($atts, $content = null)
 	if ($visibility) $classes[] = $visibility;
 
 	$classes_inner = array('img-inner');
-	$image_meta    = wp_prepare_attachment_for_js($image_id);
+	$image_meta    = $image_id ? wp_prepare_attachment_for_js($image_id) : null;
 	$image_title   = filter_var($image_title, FILTER_VALIDATE_BOOLEAN);
 	$link_atts     = array(
 		'target' => $target,
@@ -145,7 +176,7 @@ function ux_image($atts, $content = null)
 		<?php if ($parallax) echo '<div ' . $parallax . '>'; ?>
 		<?php if ($animate) echo '<div data-animate="' . esc_attr($animate) . '">'; ?>
 		<div class="<?php echo esc_attr($classes_inner); ?> dark" <?php if ($inner_style !== '') echo 'style="' . esc_attr($inner_style) . '"'; ?>>
-			<?php echo silver_get_image($image_id, $image_size, $caption, false, $image_title); ?>
+			<?php echo $image_id ? silver_get_image($image_id, $image_size, $caption, false, $image_title) : silver_image_author_initials($author_id, (bool) $height); ?>
 			<?php if ($image_overlay) { ?>
 				<div class="overlay" style="<?php echo esc_attr( silver_overlay_style( $image_overlay ) ); ?>"></div>
 			<?php } ?>

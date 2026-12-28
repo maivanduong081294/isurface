@@ -141,6 +141,11 @@ trait SOCPostGenerationImageTrait
             $prompts[] = $position_prompt;
         }
 
+        $card_data = $this->get_image_look($partner_id, $post_id) === 'photo_text' ? $this->product_card_data($post_id) : [];
+        if ($card_data) {
+            $prompts[] = $this->product_card_position_prompt($card_data);
+        }
+
         $gemini = new SOCGemini();
         $partnerApiKey = $this->getApiKeyContent($partner_id);
         if ($partnerApiKey) {
@@ -154,7 +159,28 @@ trait SOCPostGenerationImageTrait
         if ($this->is_valid_response($response)) {
             $data = $this->handle_gemini_json($response);
             if (is_array($data) && $this->positions_have_section_summaries($data)) {
-                $data = $this->place_image_flags($post_id, $ctx['content'], $content, $blocks, array_values($data));
+                $data = array_values($data);
+                if ($this->get_image_look($partner_id, $post_id) === 'photo_text') {
+                    $cards = [];
+                    foreach ($data as $index => $item) {
+                        $number = is_scalar($item['block'] ?? null) && preg_match('/\d+/', (string) $item['block'], $match) ? (int) $match[0] : 0;
+                        $data[$index]['section_table'] = isset($blocks[$number])
+                            ? $this->section_compare_table($content, $blocks[$number]['start'], implode(' ', array_filter([$item['caption'] ?? '', $item['heading'] ?? ''], 'is_string')))
+                            : [];
+                        // Bảng size, đồ trong hộp, kích thước: hai ảnh cùng mục thì chỉ ảnh đầu dùng.
+                        $offset = isset($blocks[$number]) ? $blocks[$number]['start'] : -1;
+                        foreach ([
+                            'section_size' => $offset < 0 ? [] : $this->section_size_table($content, $offset),
+                            'section_inbox' => $offset < 0 ? [] : $this->section_inbox_items($content, $offset, get_the_title($post_id) . ' ' . $ctx['primary_kw']),
+                            'section_dims' => $offset < 0 ? [] : $this->section_dimensions($content, $offset, get_the_title($post_id) . ' ' . $ctx['primary_kw']),
+                        ] as $field => $found) {
+                            $data[$index][$field] = $found && !in_array($found, $cards, true) ? $found : [];
+                            $cards[] = $found;
+                        }
+                    }
+                    $data = $this->attach_product_card_data($data, $card_data);
+                }
+                $data = $this->place_image_flags($post_id, $ctx['content'], $content, $blocks, $data);
                 if ($this->get_image_look($partner_id, $post_id) === 'blog') {
                     $data = $this->blog_proofread_positions($data, $post_id, $partner_id);
                 }
@@ -196,6 +222,178 @@ trait SOCPostGenerationImageTrait
         }
 
         return $blocks;
+    }
+
+    /**
+     * Bảng so sánh 2 đến 3 sản phẩm nằm cùng mục (giữa hai heading) với đoạn đặt ảnh, rút gọn cho vừa ảnh.
+     * Ô dài được cắt ở dấu phẩy hoặc chấm phẩy, không viết lại chữ; ô không cắt gọn được thì bỏ dòng đó.
+     *
+     * main '*': cột nổi bật chỉ xét theo từ khoá chính của bài.
+     *
+     * @return array{columns?: string[], main?: string, rows?: array<int, array{name: string, cells: string[]}>, long?: bool}
+     */
+    private function section_compare_table(string $content, int $offset, string $topic): array
+    {
+        if (!preg_match('/so sánh|khác nhau|khác biệt|khác gì|\bvs\b|(?<!\p{L})hay(?!\p{L})/iu', $topic)) {
+            return [];
+        }
+        preg_match_all('~<h[1-6]\b~i', $content, $headings, PREG_OFFSET_CAPTURE);
+        $from = 0;
+        $to = strlen($content);
+        foreach ($headings[0] as [, $at]) {
+            if ($at <= $offset) {
+                $from = $at;
+            } else {
+                $to = $at;
+                break;
+            }
+        }
+        if (!preg_match('~<table\b.*?</table>~is', substr($content, $from, $to - $from), $table)) {
+            return [];
+        }
+        preg_match_all('~<tr\b[^>]*>(.*?)</tr>~is', $table[0], $lines);
+        $grid = array_map(static function (string $line): array {
+            preg_match_all('~<t[hd]\b[^>]*>(.*?)</t[hd]>~is', $line, $cells);
+
+            return array_map(static fn(string $cell): string => trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(wp_strip_all_tags(str_ireplace(['<br>', '<br/>', '<br />', '</p>', '</li>'], ', ', $cell)), ENT_QUOTES | ENT_HTML5, 'UTF-8')), " \t\n,.;"), $cells[1]);
+        }, $lines[1]);
+        $columns = array_slice(array_shift($grid) ?: [], 1);
+        $size = count($columns);
+        // Cột không phải sản phẩm ("Gợi ý", "Lý do") thì đây không phải bảng so sánh.
+        if ($size < 2 || $size > 3 || preg_grep('/^$|^.{25,}$|^(gợi ý|lý do|ghi chú|lưu ý|giải pháp|mô tả|chi tiết|giá|nên|không nên|ưu điểm|nhược điểm|kết luận|điểm khác)|nên chọn|lưu ý|gợi ý|đề xuất|nguyên nhân|phù hợp với/iu', $columns)) {
+            return [];
+        }
+        $short = static function (string $text, int $limit): string {
+            $out = '';
+            // Dấu phẩy trong số ("4,5 kg") không phải chỗ cắt.
+            foreach (preg_split('/([,;.]\s+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE) as $part) {
+                if (mb_strlen($out . $part) > $limit) {
+                    break;
+                }
+                $out .= $part;
+            }
+            $out = trim($out, ' ,;.');
+            // Cắt giữa ngoặc thì bỏ cả ngoặc mở.
+            $out = substr_count($out, '(') > substr_count($out, ')') ? trim((string) preg_replace('/\s*\([^)]*$/u', '', $out), ' ,;.') : $out;
+
+            return $out === '' ? '' : mb_strtoupper(mb_substr($out, 0, 1)) . mb_substr($out, 1);
+        };
+        $rows = [];
+        foreach ($grid as $line) {
+            $name = $short($line[0] ?? '', 18);
+            $cells = array_map(static fn(string $cell): string => $short($cell, 26), array_slice($line, 1));
+            // Rút gọn xong mà các bên giống nhau thì dòng đó không còn cho thấy điểm khác.
+            if ($name !== '' && count($cells) === $size && !in_array('', $cells, true) && count(array_unique(array_map('mb_strtolower', $cells))) > 1) {
+                $rows[] = ['name' => $name, 'cells' => $cells];
+            }
+        }
+
+        if (count($rows) >= 3) {
+            return ['columns' => $columns, 'main' => '*', 'rows' => array_slice($rows, 0, 4)];
+        }
+        // Ô toàn câu dài: giữ nguyên văn, lúc tạo ảnh mới nhờ AI trích cụm ngắn.
+        $long = [];
+        foreach ($grid as $line) {
+            if (count($line) === $size + 1 && !in_array('', $line, true)) {
+                $long[] = ['name' => $line[0], 'cells' => array_slice($line, 1)];
+            }
+        }
+
+        return count($long) >= 3 ? ['columns' => $columns, 'main' => '*', 'rows' => array_slice($long, 0, 8), 'long' => true] : [];
+    }
+
+    /**
+     * Rút ô dài của bảng trong bài thành cụm ngắn. AI chỉ được trích từ của đúng ô đó, đúng thứ tự: cụm không nằm trong ô,
+     * hoặc bỏ mất từ phủ định hay con số ở giữa, thì loại cả dòng. Còn dưới 3 dòng thì không dùng bảng này.
+     */
+    private function shorten_compare_table(array $table, int $partner_id): array
+    {
+        $gemini = new SOCGemini();
+        $key = $this->getApiKeyContent($partner_id);
+        if ($key) {
+            $gemini->setDefaultAPIKey($key);
+        }
+        $size = count($table['columns']);
+        $system = "Bạn rút gọn bảng so sánh để in lên ảnh. Với mỗi dòng, giữ nguyên id và trả về name cùng đúng {$size} cells, đúng thứ tự cột."
+            . "\n- Mỗi cell là MỘT cụm từ liền nhau, chép nguyên văn từ chính ô đó, tối đa 24 ký tự, đọc riêng vẫn trọn nghĩa. Được bỏ vài từ nối ở giữa; không thêm, không đổi chữ, không đảo thứ tự."
+            . "\n- Cụm có từ phủ định hoặc giới hạn (không, chưa, ít, khó, hạn chế) thì giữ cả từ đó."
+            . "\n- Các cell trong một dòng phải cho thấy điểm khác nhau, hai bên giống nhau thật thì ghi giống nhau. name chép một cụm trong tên tiêu chí, tối đa 18 ký tự."
+            . "\n- Dòng nào không trích được thì bỏ dòng đó."
+            . "\nChỉ trả về JSON: {\"rows\": [{\"id\": 0, \"name\": \"...\", \"cells\": [" . implode(', ', array_fill(0, $size, '"..."')) . ']}]}';
+        $source = [];
+        foreach ($table['rows'] as $id => $row) {
+            $source[] = ['id' => $id] + $row;
+        }
+        $words = static function (string $text): array {
+            preg_match_all('/\d+(?:[.,]\d+)*|[\p{L}\p{M}]+|[%°²³]/u', mb_strtolower($text), $found);
+
+            return $found[0];
+        };
+        $keep = '/^(?:không|chưa|ít|khó|hạn|chế|giảm|tránh|đừng|chẳng|dưới|trên|hơn|kém|\d.*)$/u';
+        $part = static function ($text, string $full, int $limit) use ($words, $keep): string {
+            $text = is_scalar($text) ? trim((string) $text, " \t\n.,;") : '';
+            $want = $words($text);
+            $have = $words($full);
+            if (!$want || mb_strlen($text) > $limit) {
+                return '';
+            }
+            foreach (array_keys($have, $want[0], true) as $start) {
+                if ($start && preg_match($keep, $have[$start - 1]) && !preg_match('/^\d/', $have[$start - 1])) {
+                    continue;
+                }
+                $at = $start;
+                $skipped = 0;
+                foreach (array_slice($want, 1) as $word) {
+                    for ($at++; isset($have[$at]) && $have[$at] !== $word; $at++) {
+                        $skipped += preg_match($keep, $have[$at]) ? 99 : 1;
+                    }
+                }
+                if (isset($have[$at]) && $skipped <= 3) {
+                    return mb_strtoupper(mb_substr($text, 0, 1)) . mb_substr($text, 1);
+                }
+            }
+
+            return '';
+        };
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $response = $gemini->generate_content_AI([wp_json_encode(['columns' => $table['columns'], 'rows' => $source], JSON_UNESCAPED_UNICODE)], [], [], $system);
+            if (!is_string($response) || !$this->is_valid_response($response)) {
+                return [];
+            }
+            $data = $this->handle_gemini_json($response);
+            $rows = [];
+            foreach (is_array($data['rows'] ?? null) ? $data['rows'] : [] as $row) {
+                $origin = is_array($row) && is_numeric($row['id'] ?? null) ? ($table['rows'][(int) $row['id']] ?? null) : null;
+                if (!$origin || !is_array($row['cells'] ?? null) || count($row['cells']) !== count($origin['cells'])) {
+                    continue;
+                }
+                $name = $part($row['name'] ?? '', $origin['name'], 18);
+                $cells = array_map(static fn($cell, string $full): string => $part($cell, $full, 26), array_values($row['cells']), $origin['cells']);
+                if ($name !== '' && !in_array('', $cells, true) && count(array_unique(array_map('mb_strtolower', $cells))) > 1) {
+                    $rows[(int) $row['id']] = ['name' => $name, 'cells' => $cells];
+                }
+            }
+            if (count($rows) >= 3) {
+                ksort($rows);
+
+                return ['columns' => $table['columns'], 'main' => '*', 'rows' => array_slice(array_values($rows), 0, 4)];
+            }
+        }
+
+        return [];
+    }
+
+    /** "Nồi chiên không dầu và lò nướng": tiêu đề gọi đủ hai bên của bảng. Dài quá thì trả rỗng để giữ tiêu đề cũ. */
+    private function compare_table_title(array $columns, string $context): string
+    {
+        if (count($columns) !== 2) {
+            return '';
+        }
+        // Tên riêng ("Laptop 7") giữ chữ hoa; tên chung thì viết thường ở giữa câu.
+        $lower = mb_strtolower(mb_substr($columns[1], 0, 1)) . mb_substr($columns[1], 1);
+        $title = $columns[0] . ' và ' . (str_contains($context, $lower) ? $lower : $columns[1]);
+
+        return mb_strlen($title) <= 44 ? $title : '';
     }
 
     private function number_content_blocks(string $content, array $blocks): string
@@ -388,6 +586,17 @@ trait SOCPostGenerationImageTrait
                 }
                 if ($look === 'photo_text') {
                     $variant = $this->plan_image_text((int) $partner_id, $caption, $section_summary, is_array($item['overlay'] ?? null) ? $item['overlay'] : [], $variant);
+                    // Bảng lấy thẳng từ bài đúng từng ô, hơn bảng AI chép lại.
+                    if (!empty($item['section_table']) && is_array($item['section_table'])) {
+                        $table = !empty($item['section_table']['long']) ? $this->shorten_compare_table($item['section_table'], (int) $partner_id) : $item['section_table'];
+                        if ($table) {
+                            $variant['text']['table'] = $table;
+                            $variant['text']['title'] = $this->compare_table_title($table['columns'], $caption . ' ' . $section_summary) ?: $variant['text']['title'];
+                        }
+                    }
+                }
+                if ($look === 'photo_text') {
+                    $variant['text'] = array_filter(['size' => $item['section_size'] ?? [], 'inbox' => $item['section_inbox'] ?? [], 'dims' => $item['section_dims'] ?? []], static fn($found): bool => is_array($found) && $found !== []) + $variant['text'];
                 }
                 // Ảnh blog: mẫu dựng theo khung 1600 × 900. Ảnh minh hoạ ngang 16:9 với dạng có sẵn chỗ ảnh,
                 // dọc 9:16 với dạng chữ (ảnh nằm ở ô dọc bên phải). Ảnh luôn bám tiêu đề bài và từ khoá chính.
@@ -421,6 +630,10 @@ trait SOCPostGenerationImageTrait
                 $gemini->setImageSize($this->image_resolution((int) $partner_id, 'post'));
                 // Ảnh đầu bài: dựng ảnh bìa từ ảnh sản phẩm đã tách nền (nhãn đúng như thật, không tốn lượt AI vẽ).
                 $poster = (int) $idx === 0 && $look === 'photo_text' ? $this->product_poster_image((int) $post_id, (int) $partner_id, (string) $ratio, $variant) : [];
+                // Mục có bảng size, danh sách đồ trong hộp hoặc kích thước: dựng từ ảnh sản phẩm thật; không có ảnh tách nền thì AI vẽ như thường.
+                if (!$poster && $look === 'photo_text') {
+                    $poster = $this->product_card_image((int) $post_id, (int) $partner_id, (string) $ratio, $variant);
+                }
                 for ($try = $poster ? 2 : 0; $try < 2; $try++) {
                     $new_images = $gemini->generator_image_AI_raw_v3($prompts, $ratio, $system_prompt);
                     if (!$this->is_valid_response_v3($new_images)) {

@@ -330,6 +330,62 @@ Silver_Option::add_field( 'option', array(
 	'default'  => 1,
 ) );
 
+// Related posts (inc/structure/structure-related-posts.php).
+$silver_blog_related_on = array(
+	array(
+		'setting'  => 'blog_related',
+		'operator' => '==',
+		'value'    => true,
+	),
+);
+
+Silver_Option::add_field( 'option', array(
+	'type'        => 'checkbox',
+	'settings'    => 'blog_related',
+	'label'       => __( 'Bài viết liên quan', 'silver' ),
+	'description' => __( 'Khối dưới bài viết: ưu tiên bài cùng taxonomy riêng (vd: danh mục dịch vụ), rồi cùng thẻ, rồi cùng danh mục. Kiểu thẻ và số cột theo trang danh sách bài.', 'silver' ),
+	'section'     => 'blog-single',
+	'default'     => 0,
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'            => 'select',
+	'settings'        => 'blog_related_position',
+	'label'           => __( 'Bài viết liên quan: vị trí', 'silver' ),
+	'section'         => 'blog-single',
+	'default'         => 'section',
+	'choices'         => array(
+		'article' => __( 'Trong bài viết (cuối bài, rộng bằng nội dung)', 'silver' ),
+		'section' => __( 'Ngoài bài viết (section riêng, rộng cả trang)', 'silver' ),
+	),
+	'active_callback' => $silver_blog_related_on,
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'              => 'text',
+	'settings'          => 'blog_related_title',
+	'label'             => __( 'Bài viết liên quan: tiêu đề', 'silver' ),
+	'section'           => 'blog-single',
+	'default'           => __( 'Bài viết liên quan', 'silver' ),
+	'sanitize_callback' => 'sanitize_text_field',
+	'active_callback'   => $silver_blog_related_on,
+) );
+
+Silver_Option::add_field( 'option', array(
+	'type'            => 'slider',
+	'settings'        => 'blog_related_number',
+	'label'           => __( 'Bài viết liên quan: số bài', 'silver' ),
+	'section'         => 'blog-single',
+	'default'         => 6,
+	'choices'         => array(
+		'min'  => 1,
+		'max'  => 12,
+		'step' => 1,
+	),
+	'active_callback' => $silver_blog_related_on,
+) );
+unset( $silver_blog_related_on );
+
 Silver_Option::add_field( 'option', array(
 	'type'        => 'checkbox',
 	'settings'    => 'blog_single_comments',

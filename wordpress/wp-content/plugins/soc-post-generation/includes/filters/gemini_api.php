@@ -10,4 +10,5 @@ $provider = sanitize_key($_GET['pg_api_provider'] ?? '');
     <option value=""><?php esc_html_e('Tất cả loại AI', 'spg'); ?></option>
     <option value="gemini" <?php selected($provider, 'gemini'); ?>>Gemini</option>
     <option value="agnes" <?php selected($provider, 'agnes'); ?>>Agnes</option>
+    <option value="tavily" <?php selected($provider, 'tavily'); ?>>Tavily</option>
 </select>

@@ -17,6 +17,23 @@ add_ux_builder_shortcode('ux_counter', array(
 		array('name' => '200%', 'content' => '[ux_counter value="200%" label="counterfeit refund"]'),
 	),
 	'options'   => array(
+		'value_source' => array(
+			'type'    => 'select',
+			'heading' => __('Nguồn số', 'silver'),
+			'default' => '',
+			'options' => array(
+				''             => __('Nhập tay', 'silver'),
+				'author_posts' => __('Số bài viết của tác giả', 'silver'),
+			),
+		),
+		'author'   => array(
+			'type'        => 'select',
+			'heading'     => __('Tác giả', 'silver'),
+			'description' => __('Đếm bài viết đã xuất bản. Trong Value, {count} là số bài, vd. "{count} bài viết"; không có {count} thì chỉ hiện số.', 'silver'),
+			'conditions'  => 'value_source === "author_posts"',
+			'default'     => 'current',
+			'options'     => array_diff_key(silver_ux_author_options(''), array('' => 0)),
+		),
 		'value'    => array(
 			'type'        => 'textfield',
 			'heading'     => __('Value', 'silver'),

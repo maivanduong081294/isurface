@@ -129,6 +129,7 @@ if (! function_exists('silver_ux_builder_link_options')) {
               'post'    => __('Post'),
               'term'    => __('Taxonomy'),
               'archive' => __('Archive'),
+              'author'  => __('Tác giả', 'silver'),
               'home'    => __('Trang chủ', 'silver'),
               'current' => __('Link hiện tại', 'silver'),
             ),
@@ -159,6 +160,14 @@ if (! function_exists('silver_ux_builder_link_options')) {
             'default'    => '',
             'conditions' => 'link_type === "archive"',
             'options'    => $archive_options,
+          ),
+          // Đổi đường dẫn hay slug của tác giả thì link tự đổi theo.
+          'link_author' => array(
+            'type'       => 'select',
+            'heading'    => __('Tác giả', 'silver'),
+            'default'    => '',
+            'conditions' => 'link_type === "author"',
+            'options'    => function_exists('silver_ux_author_options') ? silver_ux_author_options(__('Select...')) : array('' => __('Select...')),
           ),
           'link_label' => array(
             'type'        => 'textfield',

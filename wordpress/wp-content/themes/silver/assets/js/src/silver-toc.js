@@ -267,7 +267,15 @@
 
 		var offset = topOffset();
 		var rect = bar.toc.content.getBoundingClientRect();
-		var visible = MOBILE.matches && rect.top < offset + 24 && rect.bottom > offset + 80;
+		var bottom = rect.bottom;
+		// In a collapsed Read more, the content goes on (hidden) below the
+		// clipped box: the bar leaves with what is shown.
+		var readmore = collapsedReadmore(bar.toc.content);
+		var clip = readmore && readmore.querySelector('.ux-readmore__content');
+		if (clip) {
+			bottom = Math.min(bottom, clip.getBoundingClientRect().bottom);
+		}
+		var visible = MOBILE.matches && rect.top < offset + 24 && bottom > offset + 80;
 
 		bar.el.style.top = (offset + 8) + 'px';
 		if (visible === bar.visible) return;

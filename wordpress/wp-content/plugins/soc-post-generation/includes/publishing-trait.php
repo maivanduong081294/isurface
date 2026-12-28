@@ -151,7 +151,10 @@ trait SOCPostGenerationPublishingTrait
                 }
                 return $this->done($post_id, $step_advance);
             }
-            $prompts = [];
+            $required_keys = array_merge(
+                $prompt_meta ? ['meta_title', 'meta_description'] : [],
+                $prompt_excerpt ? ['short_description'] : []
+            );
 
             $keywords = (array) get_post_meta($post_id, 'pg_crawl_handle_kw', true);
             if (empty($keywords)) {
@@ -173,43 +176,38 @@ trait SOCPostGenerationPublishingTrait
             } else {
                 $interaction_ids = [];
                 $interaction_id = '';
-
-                $primary_keyword = $keywords['primary'] ?? get_post_meta($post_id, 'rank_math_focus_keyword', true);
-                $primary_keyword = is_scalar($primary_keyword) ? $primary_keyword : wp_json_encode($primary_keyword, JSON_UNESCAPED_UNICODE);
-                $prompts[] = <<<PROMPT
-                                `[PRIMARY KEYWORD]`: {$primary_keyword}
-                                PROMPT;
-
-                $content = '<h1>' . get_post_field('post_title', $post_id, 'raw') . '</h1>' . get_post_field('post_content', $post_id, 'raw');
-
-                $prompts[] = <<<PROMPT
-                                `[CONTENT]`:
-                                {$content}
-                                PROMPT;
-
                 $call_system = true;
             }
 
+            $primary_keyword = $keywords['primary'] ?? get_post_meta($post_id, 'rank_math_focus_keyword', true);
+            $primary_keyword = is_scalar($primary_keyword) ? $primary_keyword : wp_json_encode($primary_keyword, JSON_UNESCAPED_UNICODE);
+            $content = '<h1>' . get_post_field('post_title', $post_id, 'raw') . '</h1>' . get_post_field('post_content', $post_id, 'raw');
+            $article_prompts = [
+                "`[PRIMARY KEYWORD]`: {$primary_keyword}",
+                "`[CONTENT]`:\n{$content}",
+            ];
+
             // $saved = $this->meta_generate_and_save($post_id, $partner_id, $prompt_meta, $keywords);
             // Meta và mô tả ngắn dùng chung một lượt gọi AI.
-            $prompts[] = implode("\n\n", array_filter([$prompt_meta, $prompt_excerpt]))
+            $request = implode("\n\n", array_filter([$prompt_meta, $prompt_excerpt]))
                 . $this->length_instruction($post_id, [...($prompt_meta ? ['meta_title', 'meta_description'] : []), ...($prompt_excerpt ? ['short_description'] : [])])
                 . $this->meta_output_format((bool) $prompt_meta, (bool) $prompt_excerpt);
 
-            $result = $this->call_gemini_v3($partner_id, $prompts, $call_system, $gemini, $interaction_id, false, $post_id);
-            if (empty($result) || isset($result['error'])) {
-                if ($result['error']['code'] == 'not_found') {
-                    update_post_meta($post_id, 'pg_crawl_key', '');
+            // Bản Lite viết meta đúng độ dài hơn Agnes. Lite lỗi, hết lượt hoặc trả thiếu phần thì dùng AI của cấu hình như cũ.
+            $data = $this->ask_lite_json($partner_id, [...$article_prompts, $request], (string) ($this->get_article_prompt_config_for_post($post_id)['system_intro'] ?? ''), $required_keys);
+            $result = [];
+            if (!$data) {
+                $prompts = $call_system ? [...$article_prompts, $request] : [$request];
+                $result = $this->call_gemini_v3($partner_id, $prompts, $call_system, $gemini, $interaction_id, false, $post_id, 'assist');
+                if (empty($result) || isset($result['error'])) {
+                    if (($result['error']['code'] ?? '') == 'not_found') {
+                        update_post_meta($post_id, 'pg_crawl_key', '');
+                    }
+                    return $this->done($post_id);
                 }
-                return $this->done($post_id);
+                $data = $this->handle_gemini_json($result['text']);
             }
 
-            $data = $this->handle_gemini_json($result['text']);
-
-            $required_keys = array_merge(
-                $prompt_meta ? ['meta_title', 'meta_description'] : [],
-                $prompt_excerpt ? ['short_description'] : []
-            );
             foreach ($required_keys as $key) {
                 if (!is_array($data) || !is_string($data[$key] ?? null) || trim($data[$key]) === '') {
                     return $this->done($post_id, $this->ai_output_rejected($post_id, 'meta', __('AI không viết được meta hoặc mô tả ngắn. Hãy viết lại riêng phần đó.', 'spg'))
@@ -231,7 +229,7 @@ trait SOCPostGenerationPublishingTrait
                 ]));
             }
             $interaction_ids = is_array($interaction_ids) ? $interaction_ids : [];
-            $interaction_ids['meta'] = $result['id'];
+            $interaction_ids['meta'] = $result['id'] ?? '';
 
             update_post_meta($post_id, 'pg_crawl_interaction_ids', $interaction_ids);
 
@@ -243,6 +241,28 @@ trait SOCPostGenerationPublishingTrait
             error_log("handle_article_meta [{$post_id}]: " . $e->getMessage());
             return $this->done($post_id);
         }
+    }
+
+    /**
+     * Hỏi Gemini bản Lite, chỉ với cấu hình chọn Gemini hoặc chia việc cho hai AI.
+     *
+     * @param string[] $required_keys Các khoá phải có chữ.
+     * @return array<string, mixed> Rỗng khi không được dùng Lite hoặc trả lời không dùng được.
+     */
+    private function ask_lite_json(int $partner_id, array $prompts, string $system, array $required_keys): array
+    {
+        if (!SOCGemini::usesFullFlow($partner_id)) {
+            return [];
+        }
+        $text = (new SOCGemini())->askLite($prompts, $system);
+        $data = $text !== '' ? $this->handle_gemini_json($text) : null;
+        foreach ($required_keys as $key) {
+            if (!is_array($data) || !is_string($data[$key] ?? null) || trim($data[$key]) === '') {
+                return [];
+            }
+        }
+
+        return is_array($data) ? $data : [];
     }
 
     private function meta_generate_and_save(
@@ -492,7 +512,11 @@ trait SOCPostGenerationPublishingTrait
             }
 
             $data = $this->handle_gemini_json($result);
-            if (is_array($data) && !empty($data['nhom']) && is_array($data['nhom'])) {
+            if (!is_array($data) || empty($data['nhom']) || !is_array($data['nhom'])) {
+                $data = $this->salvage_checklist($result);
+            }
+            if (!empty($data['nhom'])) {
+                $data = $this->fill_checklist_descriptions($data, $prompt_check_list);
                 break;
             }
             $data = [];
@@ -520,6 +544,84 @@ trait SOCPostGenerationPublishingTrait
         update_post_meta($post_id, 'pg_crawl_interaction_ids', $interaction_ids);
 
         return true;
+    }
+
+    /**
+     * JSON hỏng ở một chỗ, như thiếu ngoặc giữa hai nhóm: đọc riêng từng tiêu chí. Chỉ nhận khi đọc được đủ mọi tiêu chí,
+     * vì tiêu chí bị mất có thể chính là lỗi cần sửa.
+     */
+    private function salvage_checklist(string $text): array
+    {
+        $total = preg_match_all('/\{\s*"index"\s*:/', $text);
+        // Câu trả lời bị cắt giữa chừng thì phần đọc được vẫn thiếu tiêu chí.
+        if (!$total || !str_ends_with(rtrim($text, " \n\r\t`"), '}')) {
+            return [];
+        }
+        $groups = [];
+        foreach (preg_split('/(?=\{\s*"(?:id|index)"\s*:)/', $text) ?: [] as $piece) {
+            if (preg_match('/^\{\s*"id"\s*:\s*"([^"]*)"\s*,\s*"ten"\s*:\s*"([^"]*)"/u', $piece, $m)) {
+                $groups[] = ['id' => $m[1], 'ten' => $m[2], 'tieu_chi' => []];
+                continue;
+            }
+            if (!preg_match('/^\{\s*"index"/', $piece)) {
+                continue;
+            }
+            for ($end = strrpos($piece, '}'); $end !== false && $end > 0; $end = strrpos(substr($piece, 0, $end), '}')) {
+                $json = substr($piece, 0, $end + 1);
+                $item = json_decode($json, true) ?? json_decode($this->repair_json($json), true);
+                if (is_array($item) && isset($item['ten'], $item['dat'])) {
+                    $groups = $groups ?: [['id' => 'A', 'ten' => '', 'tieu_chi' => []]];
+                    $groups[count($groups) - 1]['tieu_chi'][] = $item;
+                    $total--;
+                    break;
+                }
+            }
+        }
+
+        return $total === 0 ? ['nhom' => $groups] : [];
+    }
+
+    /** Mô tả tiêu chí lấy từ prompt trong cấu hình, để AI không phải chép lại. Chỉ dùng để hiển thị. */
+    private function fill_checklist_descriptions(array $data, string $prompt): array
+    {
+        $key = static fn(string $text): string => mb_strtolower(trim((string) preg_replace('/^[\s\d.\-*]+/u', '', $text)));
+        $lines = array_values(array_filter(array_map(static fn(string $line): string => trim((string) preg_replace('/^[\s\d.\-*]+/u', '', $line)), preg_split('/\R/u', $prompt) ?: [])));
+        $words = static fn(string $text): array => array_unique(preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        foreach ($data['nhom'] as &$group) {
+            if (!is_array($group) || !is_array($group['tieu_chi'] ?? null)) {
+                continue;
+            }
+            foreach ($group['tieu_chi'] as &$item) {
+                if (!is_array($item) || (string) (is_scalar($item['mo_ta'] ?? '') ? $item['mo_ta'] ?? '' : '') !== '') {
+                    continue;
+                }
+                $item['mo_ta'] = '';
+                $needle = mb_substr($key(is_scalar($item['ten'] ?? null) ? (string) $item['ten'] : ''), 0, 30);
+                foreach ($needle === '' ? [] : $lines as $line) {
+                    if (str_starts_with($key($line), $needle)) {
+                        $item['mo_ta'] = $line;
+                        break;
+                    }
+                }
+                if ($item['mo_ta'] !== '' || $needle === '') {
+                    continue;
+                }
+                // AI rút gọn tên tiêu chí: lấy dòng chứa nhiều chữ của tên nhất.
+                $name = $words($key((string) $item['ten']));
+                $best = 0.7 * count($name);
+                foreach ($lines as $line) {
+                    $same = count(array_intersect($name, $words($key(explode('Cách chấm', $line)[0]))));
+                    if ($same > $best) {
+                        $best = $same;
+                        $item['mo_ta'] = $line;
+                    }
+                }
+            }
+            unset($item);
+        }
+        unset($group);
+
+        return $data;
     }
 
     /** Phần bổ sung vào system prompt: cách làm việc và cách chấm độ dài. */
@@ -584,8 +686,7 @@ trait SOCPostGenerationPublishingTrait
             "tieu_chi": [
                 {
                 "index": <số thứ tự trong nhóm, bắt đầu từ 1>,
-                "ten": "<tên tiêu chí>",
-                "mo_ta": "<full mô tả tiêu chí>",
+                "ten": "<chép nguyên văn phần đầu của tiêu chí, tối đa 20 từ, không chép phần Cách chấm>",
                 "pham_vi": "<loại mục/đoạn tiêu chí này áp dụng>",
                 "dat": <"DAT" | "KHONG_DAT" | "KHONG_AP_DUNG">,
                 "ly_do": "<string> hoặc [<array>]"
@@ -611,7 +712,7 @@ trait SOCPostGenerationPublishingTrait
         ## QUY TẮC "ly_do"
 
         ### dat = "DAT"
-        → string: trích đoạn văn trong bài chứng minh tiêu chí được đáp ứng.
+        → string: trích tối đa 12 từ trong bài chứng minh tiêu chí được đáp ứng. Vẫn phải đọc hết bài trước khi kết luận đạt.
 
         ### dat = "KHONG_AP_DUNG"
         → string theo mẫu:
@@ -1154,7 +1255,7 @@ trait SOCPostGenerationPublishingTrait
             'pg_field_category' => ['name' => 'category', 'value' => $category],
             'pg_field_post_id' => ['name' => 'post_id', 'value' => $post_id],
             'pg_field_title' => ['name' => 'post_title', 'value' => get_post_field('post_title', $post_id, 'raw')],
-            'pg_field_slug' => ['name' => 'post_name', 'value' => get_post_field('post_name', $post_id, 'raw') ?: sanitize_title(get_post_field('post_title', $post_id, 'raw'))],
+            'pg_field_slug' => ['name' => 'post_name', 'value' => $this->output_slug($post_id)],
             'pg_field_description' => ['name' => 'post_content', 'value' => $content],
             'pg_field_meta_title' => ['name' => 'meta_title', 'value' => get_post_meta($post_id, 'rank_math_title', true)],
             'pg_field_meta_description' => ['name' => 'meta_description', 'value' => get_post_meta($post_id, 'rank_math_description', true)],
@@ -1906,7 +2007,7 @@ trait SOCPostGenerationPublishingTrait
                     $field_condition_style = $field_condition_attributes ? ' style="display:none;"' : '';
                     $render .= '<div class="spg-meta-box-group-field"' . $field_condition_attributes . $field_condition_style . '>';
                     $required_mark = !empty($field['required']) ? ' <span class="spg-meta-box-required-mark">*</span>' : '';
-                    $render .= '<label class="spg-meta-box-group-label" for="' . esc_attr($field_id) . '">' . esc_html($field_args['title']) . $required_mark . '</label>';
+                    $render .= $this->field_label((string) $field_args['title'], $required_mark, $field_id, 'spg-meta-box-group-label');
                     $render .= '<div class="spg-meta-box-group-value">';
                     $render .= $this->render_field($field_args, 2);
                     $render .= '</div></div>';
@@ -2056,9 +2157,10 @@ trait SOCPostGenerationPublishingTrait
             }
         } else {
             $condition_style = ($type === 'hidden' || $condition_attributes) ? ' style="display:none;"' : '';
-            $html  = '<div class="spg-meta-box"' . $condition_attributes . $condition_style . '>';
+            $html  = '<div class="spg-meta-box pg-type-' . esc_attr(str_replace('/', '-', $type)) . '"' . $condition_attributes . $condition_style . '>';
             if ($title) {
-                $html .= '<div class="spg-meta-box-label"><label>' . esc_html($title) . $required_mark . '</label></div>';
+                $has_input = in_array($type, ['text', 'number', 'email', 'tel', 'date', 'time', 'search', 'password', 'textarea', 'select', 'true/false'], true);
+                $html .= '<div class="spg-meta-box-label">' . $this->field_label((string) $title, $required_mark, $has_input ? (string) ($args['id'] ?? '') : '') . '</div>';
             }
             $html .= '<div class="spg-meta-box-value spg-meta-box-' . esc_attr($type) . '">' . $render . '</div>';
             $html .= '</div>';
@@ -2135,7 +2237,7 @@ trait SOCPostGenerationPublishingTrait
             $field_condition_attributes = $this->get_field_condition_attributes($field_args);
             $field_condition_style = $field_condition_attributes ? ' style="display:none;"' : '';
             $html .= '<div class="spg-repeater-field"' . $field_condition_attributes . $field_condition_style . '>';
-            $html .= '<label class="spg-repeater-field-label" for="' . esc_attr($field_id) . '">' . esc_html($field_title) . $required_mark . '</label>';
+            $html .= $this->field_label((string) $field_title, $required_mark, $field_id, 'spg-repeater-field-label');
             $html .= '<div class="spg-repeater-field-value">' . $this->render_field($field_args, 2) . '</div>';
             $html .= '</div>';
         }

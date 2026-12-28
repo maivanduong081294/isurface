@@ -1,0 +1,330 @@
+/* Bố cục các khung cấu hình bài viết. */
+.pg-cfg,
+.pg-cfg-nav {
+  --cfg-accent: var(--wp-admin-theme-color, #3858e9);
+  --cfg-navy: #182250;
+  --cfg-tint: #f3f5fd;
+  --cfg-line: #dde1ec;
+  --cfg-control: #b3bbd0;
+  --cfg-muted: #50575e;
+}
+.postbox:has(.pg-cfg) {
+  scroll-margin-top: 96px;
+}
+#poststuff .postbox:has(.pg-cfg) > .inside {
+  margin: 0;
+  padding: 0;
+}
+
+/* Nhảy nhanh */
+.pg-cfg-nav {
+  position: sticky;
+  z-index: 20;
+  top: 32px;
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--cfg-navy);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pg-cfg-nav a {
+  flex-shrink: 0;
+  padding: 9px 14px;
+  border-radius: 6px;
+  color: #dbe1f7;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.pg-cfg-nav a:hover {
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+.pg-cfg-nav a[aria-current] {
+  background: #fff;
+  color: var(--cfg-navy);
+}
+.pg-cfg-nav a:focus-visible {
+  outline: 2px solid #ffe27a;
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* Nhóm */
+.pg-cfg > * {
+  padding: 24px;
+}
+.pg-cfg > * + * {
+  border-top: 1px solid var(--cfg-line);
+}
+.pg-cfg h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.pg-cfg .description {
+  margin: 2px 0 0;
+  color: var(--cfg-muted);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.5;
+}
+.pg-cfg-head {
+  margin-bottom: 16px;
+}
+.pg-cfg-fold > summary {
+  position: relative;
+  margin: -24px;
+  padding: 18px 56px 18px 24px;
+  list-style: none;
+  cursor: pointer;
+}
+.pg-cfg summary::-webkit-details-marker {
+  display: none;
+}
+.pg-cfg-fold[open] > summary {
+  margin-bottom: 0;
+}
+.pg-cfg-fold > summary::after,
+.pg-cfg-step > summary::after {
+  content: "\f347";
+  position: absolute;
+  top: calc(50% - 10px);
+  right: 20px;
+  color: var(--cfg-muted);
+  font: 20px/1 dashicons;
+}
+.pg-cfg details[open] > summary::after {
+  content: "\f343";
+}
+.pg-cfg summary:hover {
+  background: var(--cfg-tint);
+}
+.pg-cfg summary:focus-visible {
+  outline: 2px solid var(--cfg-accent);
+  outline-offset: -2px;
+}
+
+/* Ô nhập: ô ngắn xếp hai cột, ô dài chiếm cả hàng. */
+.pg-cfg-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 20px 24px;
+}
+.pg-cfg-fields > :is(.pg-type-textarea, .pg-type-editor, .pg-type-group, .pg-type-repeater),
+.pg-cfg-fields > .pg-type-true-false:has(.pg-cfg-help),
+.pg-cfg-fields > :has(> .spg-meta-box-value > #pg_ai_content) {
+  grid-column: 1 / -1;
+}
+.pg-cfg .spg-meta-box-label {
+  margin-bottom: 6px;
+}
+.pg-cfg label:not(.spg-switch, .spg-checkbox-group-item, .spg-radio-group-item) {
+  display: block;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.pg-cfg :is(input[type="text"], input[type="number"], input[type="password"], textarea, select) {
+  box-sizing: border-box;
+  max-width: none;
+  margin: 0;
+  border-color: var(--cfg-control);
+  border-radius: 6px;
+  font-size: 14px !important;
+}
+.pg-cfg :is(input[type="text"], input[type="number"], input[type="password"]) {
+  min-height: 40px;
+  padding: 0 12px;
+}
+/* Ô trống vẫn cao khoảng 6 dòng; nội dung dài thì tự cao thêm. */
+#poststuff .pg-cfg textarea {
+  min-height: 160px !important; /* theme silver ép 36px bằng selector mạnh hơn */
+  max-height: 60vh;
+  padding: 12px;
+  line-height: 1.6;
+  field-sizing: content;
+  resize: vertical;
+}
+.pg-cfg .select2-container .select2-selection--single {
+  border-color: var(--cfg-control);
+  border-radius: 6px;
+}
+.pg-cfg .select2-container--default .select2-selection--single .select2-selection__rendered {
+  font-size: 14px !important;
+}
+.pg-cfg .spg-switch input:checked + .spg-switch-track {
+  border-color: var(--cfg-accent);
+  background: var(--cfg-accent);
+}
+
+/* Nút bật tắt: tên bên trái, công tắc bên phải. */
+.pg-cfg-fields > .pg-type-true-false {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--cfg-tint);
+}
+.pg-type-true-false > .spg-meta-box-label {
+  margin: 0;
+}
+.pg-type-true-false > .spg-meta-box-value {
+  flex-shrink: 0;
+}
+
+/* Từng bước viết bài */
+.pg-cfg-steps {
+  counter-reset: step;
+}
+.pg-cfg-step {
+  position: relative;
+  padding-left: 44px;
+}
+.pg-cfg-step:not(.is-shared) {
+  counter-increment: step;
+}
+.pg-cfg-step::before {
+  content: counter(step);
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cfg-navy);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pg-cfg-step.is-shared::before {
+  content: "\f333";
+  border: 2px solid var(--cfg-navy);
+  background: #fff;
+  color: var(--cfg-navy);
+  font: 16px/1 dashicons;
+}
+.pg-cfg-step:not(:last-child, .is-shared)::after {
+  content: "";
+  position: absolute;
+  top: 37px;
+  bottom: -9px;
+  left: 13px;
+  width: 2px;
+  background: var(--cfg-control);
+}
+.pg-cfg-step > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 8px 52px 8px 12px;
+  border-radius: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+.pg-cfg-step > summary::after {
+  right: 14px;
+}
+.pg-cfg-step-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pg-cfg-size {
+  flex-shrink: 0;
+  color: var(--cfg-muted);
+  font-size: 13px;
+}
+.pg-cfg-size.is-empty {
+  color: #8a5a00;
+}
+.pg-cfg-step > .spg-meta-box {
+  padding: 4px 12px 16px;
+}
+/* Tên ô đã nằm ở dòng bước. */
+.pg-cfg-step > .spg-meta-box > .spg-meta-box-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Nhóm ô và ô lặp */
+.pg-cfg .spg-meta-box-group-fields {
+  margin: 0;
+  border: 0;
+}
+.pg-cfg :is(.spg-meta-box-group-field, .spg-repeater-field) {
+  padding: 0 0 16px;
+  border: 0;
+  background: none;
+}
+.pg-cfg .spg-meta-box-group-field:last-child {
+  padding-bottom: 0;
+}
+.pg-cfg-section > .pg-cfg-fields > .pg-type-group:only-child > .spg-meta-box-label,
+.pg-cfg-section > .pg-cfg-fields > .pg-type-repeater:only-child > .spg-meta-box-label {
+  display: none;
+}
+.pg-cfg :is(.spg-meta-box-group-value, .spg-repeater-field-value) {
+  margin-top: 6px;
+}
+.pg-cfg .spg-repeater {
+  text-align: left;
+}
+.pg-cfg .spg-repeater-table {
+  margin-bottom: 12px;
+  border: 0;
+}
+.pg-cfg .spg-repeater-table td {
+  border: 1px solid var(--cfg-line);
+}
+.pg-cfg .spg-repeater-table .spg-repeater-index-cell {
+  width: 40px;
+  background: var(--cfg-tint);
+  color: var(--cfg-navy);
+}
+.pg-cfg .spg-repeater-fields {
+  padding: 16px 16px 0;
+}
+.pg-cfg .spg-repeater-remove {
+  top: 48px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (max-width: 782px) {
+  .pg-cfg-nav {
+    top: 46px;
+  }
+  .pg-cfg-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-cfg > * {
+    padding: 16px;
+  }
+  .pg-cfg-fold > summary {
+    margin: -16px;
+    padding-left: 16px;
+  }
+}

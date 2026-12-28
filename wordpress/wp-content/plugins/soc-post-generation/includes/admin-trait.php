@@ -423,9 +423,30 @@ trait SOCPostGenerationAdminTrait
         $this->register_taxonomies();
 
         $this->remove_sheet_cron_events();
+        $this->shift_article_steps();
         $this->soc_add_event('pg_set_partner_schedule', '', 'pg_schedule_partner');
         $this->soc_add_event('pg_push_cms_auto_handle', '', 'pg_schedule_article');
         $this->soc_add_event('pg_handle_off_gemini_api', '', 'hourly');
+    }
+
+    /** Bốn bước dẫn nguồn cũ (6 đến 9) đã bỏ: dời một lần số bước của các bài đang viết dở để không nhảy sai bước. */
+    private function shift_article_steps(): void
+    {
+        if (get_option('spg_source_steps_removed') || !add_option('spg_source_steps_removed', 1)) {
+            return;
+        }
+
+        $posts = get_posts([
+            'post_type' => 'post_generation_item',
+            'post_status' => 'any',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'suppress_filters' => true,
+            'meta_query' => [['key' => 'pg_crawl_step', 'value' => 6, 'compare' => '>=', 'type' => 'NUMERIC']],
+        ]);
+        foreach ($posts as $post_id) {
+            update_post_meta($post_id, 'pg_crawl_step', max(6, (int) get_post_meta($post_id, 'pg_crawl_step', true) - 4));
+        }
     }
 
     /** Dọn một lần các lịch chạy của phần Google Sheet và internal link đã bỏ. */
@@ -534,6 +555,14 @@ trait SOCPostGenerationAdminTrait
     {
         add_action('wp', [$this, 'wp']);
         add_action('before_delete_post', [$this, 'cancel_deleted_article_jobs'], 10, 2);
+        add_filter('add_post_metadata', [$this, 'block_duplicate_api_key'], 10, 4);
+        add_filter('update_post_metadata', [$this, 'block_duplicate_api_key'], 10, 4);
+        // Sau save_post của plugin, khi key vừa nhập đã được ghi.
+        add_action('save_post', [$this, 'draft_duplicate_api_key'], 30);
+        add_filter('redirect_post_location', [$this, 'duplicate_api_key_location'], 10, 2);
+        add_action('admin_notices', [$this, 'duplicate_api_key_notice']);
+        $this->register_api_key_import_hooks();
+        $this->register_ai_model_hooks();
         add_action('before_delete_post', [$this, 'delete_post_generation_item_attachments'], 10, 2);
         add_action('trashed_post', [$this, 'pause_trashed_article_jobs']);
         add_action('untrashed_post', [$this, 'resume_srcset_article_jobs']);
@@ -563,6 +592,8 @@ trait SOCPostGenerationAdminTrait
         add_action('add_meta_boxes_post_generation', [$this, 'register_srcset_token_meta_box']);
         add_action('save_post_post_generation', [$this, 'save_srcset_token_meta_box']);
         add_action('pg_handle_article_by_post_id', [$this, 'handle_article_by_post_id'], 10, 1);
+        add_action('wp_ajax_pg_continue_article', [$this, 'continue_article_request']);
+        add_action('wp_ajax_nopriv_pg_continue_article', [$this, 'continue_article_request']);
         add_action('pg_generate_handle_insert_content_auto_images', [$this, 'generate_handle_insert_content_auto_images'], 10, 2);
         add_action('pg_push_cms_auto_handle', [$this, 'pg_push_cms_auto_handle'], 10);
         add_action('pg_handle_push_partner_cms', [$this, 'handle_push_partner_cms'], 10, 1);
@@ -577,8 +608,6 @@ trait SOCPostGenerationAdminTrait
         add_action('pg_manual_process_sequence_index', [$this, 'pg_manual_process_sequence_index'], 10, 2);
         add_action('pg_handle_off_gemini_api', [$this, 'pg_handle_off_gemini_api']);
 
-        add_action('added_post_meta', [$this, 'pg_on_sources_prompt_allow_change'], 10, 4);
-        add_action('updated_post_meta', [$this, 'pg_on_sources_prompt_allow_change'], 10, 4);
 
         $user = wp_get_current_user();
         add_filter('add_meta_boxes', [$this, 'add_meta_boxes'], 10, 2);
@@ -678,6 +707,82 @@ trait SOCPostGenerationAdminTrait
         }
     }
 
+    /** @var array<int, int> Mục vừa bị chặn key trùng => mục đang giữ key đó. */
+    private array $duplicate_api_keys = [];
+
+    /** Mục API khác đang chứa đúng key này, 0 nếu không có. Mục trong thùng rác không tính. */
+    private function find_duplicate_api_key(int $post_id, string $key): int
+    {
+        $key = trim($key);
+        if ($key === '') {
+            return 0;
+        }
+        global $wpdb;
+
+        // So BINARY vì key phân biệt chữ hoa, chữ thường.
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT p.ID FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id
+            WHERE m.meta_key = 'pg_gemini_api_key' AND BINARY TRIM(m.meta_value) = %s
+            AND p.post_type = 'gemini_api' AND p.post_status NOT IN ('trash', 'auto-draft', 'inherit') AND p.ID <> %d
+            ORDER BY p.ID LIMIT 1",
+            $key,
+            $post_id
+        ));
+    }
+
+    /** Không ghi key đã có ở mục khác, dù lưu bằng cách nào. Mục đang sửa giữ nguyên key cũ. */
+    public function block_duplicate_api_key($check, $post_id, $meta_key, $meta_value)
+    {
+        if ($meta_key !== 'pg_gemini_api_key' || !is_string($meta_value) || get_post_type($post_id) !== 'gemini_api') {
+            return $check;
+        }
+        $other = $this->find_duplicate_api_key((int) $post_id, $meta_value);
+        if (!$other) {
+            return $check;
+        }
+        $this->duplicate_api_keys[(int) $post_id] = $other;
+
+        return false;
+    }
+
+    /** Mục chưa có key riêng thì không để ở trạng thái đang dùng. */
+    public function draft_duplicate_api_key($post_id): void
+    {
+        $post_id = (int) $post_id;
+        if (get_post_type($post_id) !== 'gemini_api') {
+            return;
+        }
+        $key = trim((string) get_post_meta($post_id, 'pg_gemini_api_key', true));
+        $other = $this->find_duplicate_api_key($post_id, $key);
+        if ($other) {
+            $this->duplicate_api_keys[$post_id] = $other;
+        }
+        if (get_post_status($post_id) === 'publish' && ($other || ($key === '' && isset($this->duplicate_api_keys[$post_id])))) {
+            wp_update_post(['ID' => $post_id, 'post_status' => 'draft']);
+        }
+    }
+
+    public function duplicate_api_key_location($location, $post_id)
+    {
+        $other = $this->duplicate_api_keys[(int) $post_id] ?? 0;
+
+        return $other ? add_query_arg('spg_duplicate_key', $other, remove_query_arg('message', $location)) : $location;
+    }
+
+    public function duplicate_api_key_notice(): void
+    {
+        $other = absint($_GET['spg_duplicate_key'] ?? 0);
+        if (!$other || get_post_type($other) !== 'gemini_api' || !current_user_can('edit_post', $other)) {
+            return;
+        }
+        printf(
+            '<div class="notice notice-error"><p>%s <a href="%s">%s</a></p></div>',
+            esc_html__('Key này đã có trong danh sách API nên không được lưu.', 'spg'),
+            esc_url((string) get_edit_post_link($other, 'raw')),
+            esc_html(sprintf(__('Mở mục #%d đang dùng key này', 'spg'), $other))
+        );
+    }
+
     public function save_post(int $post_id)
     {
         if (self::$is_saving_order) {
@@ -735,7 +840,6 @@ trait SOCPostGenerationAdminTrait
                 $this->show_cron();
             }
             // $post_id = 2496;
-            // $this->handle_article_find_source($post_id);
             //             $prompt = <<<PROMPT
             //             ## Chủ đề:
             //                 Hàm lượng vitamin C trong sơ ri tươi đạt 1.677mg/100g, cao gấp hơn 30 lần cam.

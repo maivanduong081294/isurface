@@ -140,20 +140,27 @@ Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, k�
 - Từ khóa chính, từ khóa phụ
 - Ý định tìm kiếm (1 câu), người đọc mục tiêu
 - Câu trả lời ngắn cho câu hỏi chính (1 đến 2 câu)
-- 3 đến 5 ý chính người đọc cần nhớ, mỗi ý một dòng ngắn
+- Khuyến nghị chốt: danh sách duy nhất mà cả bài phải theo. Bài chọn mua: mỗi tiêu chí ghi một mức tối thiểu, một mức nên chọn, dành cho ai. Bài hướng dẫn: liệt kê đủ các bước bắt buộc theo thứ tự, rồi tới bước tùy chọn. Việc nào được coi là quan trọng thì phải nằm trong các bước bắt buộc. Bước có thể bỏ qua thì ghi ở phần tùy chọn và không tính vào số bước bắt buộc.
+- 3 đến 5 ý chính người đọc cần nhớ, rút từ khuyến nghị chốt, mỗi ý một dòng ngắn
 - Số liệu đã được cung cấp: chép đầy đủ. Không có thì ghi "Không có, không nêu thông số của sản phẩm cụ thể".
 
 ## CẤU TRÚC
 - 1 tiêu đề bài (h1) chứa từ khóa chính, tối đa 65 ký tự. Nếu là viết lại bài cũ thì giữ đúng tiêu đề cũ.
 - Sapo: ghi câu trả lời chính cần nêu, 40 đến 70 từ.
 - Khối "Tóm tắt nhanh" ngay sau sapo: 3 đến 5 ý chính đã ghi ở trên.
-- 5 đến 7 mục lớn (h2). Mục nào có nhiều ý thì chia 2 đến 4 mục con (h3). h3 luôn nằm trong một h2.
+- 5 đến 7 mục lớn (h2), tính cả mục chốt lại và câu hỏi thường gặp. Mục nào có nhiều ý thì chia 2 đến 4 mục con (h3). h3 luôn nằm trong một h2.
 - Ưu tiên đặt h2 dưới dạng câu hỏi hoặc cụm người đọc hay tìm, ví dụ "Nên chọn loại nào cho phòng 20 m²?", miễn là vẫn tự nhiên.
-- Mỗi mục ghi: câu hỏi mục đó trả lời, câu trả lời ngắn (1 câu), ý cần viết, số liệu được dùng, từ khóa phụ phù hợp, số từ dự kiến.
+- Mỗi mục ghi: câu hỏi mục đó trả lời, câu trả lời ngắn (1 câu), ý cần viết, số liệu được dùng, từ khóa phụ phù hợp, số từ dự kiến. Cộng số từ dự kiến của mọi mục, tính cả sapo và câu hỏi thường gặp, từ 1.200 đến 1.400 từ; vượt thì gộp mục hoặc bỏ ý phụ, không thêm ý lặp cho đủ số từ.
 - Mỗi mục ghi thêm cách trình bày: đoạn văn, danh sách, các bước, bảng hoặc dòng "Lưu ý". Toàn bài có ít nhất một bảng hoặc một danh sách các bước khi nội dung cho phép. Không để hai mục liền nhau chỉ toàn đoạn văn.
 - Heading cụ thể, đọc là hiểu. Tránh "Giới thiệu", "Tổng quan", "Kết luận".
+- Mỗi quy trình hoặc thao tác chỉ trình bày đầy đủ ở một mục. Sapo và tóm tắt nhanh nêu kết quả hoặc điểm mấu chốt, bảng lỗi chỉ ghi điểm khác với cách làm đúng, câu hỏi thường gặp phải thêm ý mới. Mục nào chỉ kể lại các bước đã có thì bỏ.
+- Mỗi con số, mốc thời gian hoặc lời dặn chỉ gán cho một mục chính, ghi rõ mục đó trong khối "DỮ LIỆU BÀI VIẾT"; ngoài ra chỉ nhắc lại ở tóm tắt nhanh. Riêng con số là kết quả lựa chọn của bài (công suất, dung tích, kích cỡ, cấu hình nên chọn cho từng nhóm) thì được có thêm ở bảng và mục chốt lại, viết giống hệt nhau. Kết luận và lý do cũng vậy: giải thích ở một mục chính, mục khác cần tới thì chỉ nêu phần khác đi, như ngoại lệ, tình huống mới, cách xử lý.
+- Thứ người đọc phải đong, đo, cài đặt hoặc chọn mức (nguyên liệu, lượng dùng, thời gian, công suất, kích cỡ, chi phí): dữ kiện có số thì ghi số đó kèm điều kiện vào đúng mục, đủ cho từng thứ trong cùng một cách làm. Không thay bằng "vừa đủ", "phù hợp". Các dữ kiện nêu số khác nhau thì ghi mức thấp để bắt đầu và dấu hiệu để tăng giảm. Dữ kiện không có số thì ghi cách người đọc tự xác định, không tự đặt số. Cách làm hoặc công thức nào còn thiếu số cho một thứ phải đong thì không viết thành công thức riêng: giữ một công thức đủ số, rồi nói cách chỉnh đậm, nhạt, nhiều, ít từ công thức đó.
+- Câu hỏi về thời điểm, độ tuổi, tần suất, tuổi thọ, chu kỳ bảo dưỡng mà câu trả lời tùy từng trường hợp: câu trả lời ngắn là "không có mốc chung" kèm các dấu hiệu nhận biết, con số chỉ để tham khảo.
+- Lời khuyên chỉ đúng với một nhóm người hoặc một tình huống thì ghi điều kiện ngay cạnh, và ghi cách thay thế cho người không đủ điều kiện.
 
 ## CHỌN NỘI DUNG THEO Ý ĐỊNH TÌM KIẾM
+- Bao quát trước, chia mục sau. Liệt kê thầm: bài hướng dẫn thì mọi việc người làm lần đầu phải làm, từ chuẩn bị tới khi có kết quả và giữ được kết quả đó; bài chọn mua, so sánh thì mọi điều khiến người mua hối hận vì không hỏi trước; bài thủ tục, kiến thức thì mọi trường hợp người đọc có thể rơi vào. Việc nào cũng phải có chỗ trong outline: việc quyết định kết quả được một mục con hoặc một gạch đầu dòng riêng, việc phụ một câu. Dữ kiện không nhắc tới thì vẫn ghi, trả lời bằng dấu hiệu hoặc cách tự kiểm tra, không đặt số. Thiếu chỗ thì bớt câu nhắc lại, không bớt việc.
 - Chọn mua theo nhu cầu hoặc ngân sách: tiêu chí chọn, lựa chọn phù hợp cho từng nhóm người dùng (bảng nhu cầu và lựa chọn), điều phải đánh đổi, sai lầm thường gặp, checklist kiểm tra trước khi mua.
 - So sánh: trả lời nhanh nên chọn bên nào, bảng so sánh theo tiêu chí, phân tích tiêu chí quan trọng nhất, ai nên chọn bên nào.
 - Kiến thức: đoạn định nghĩa 40 đến 60 từ trả lời thẳng, giải thích dễ hiểu, ví dụ đời thường, ảnh hưởng trong thực tế, khi nào cần quan tâm.
@@ -162,24 +169,37 @@ Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, k�
 - Tin tức, xu hướng: điều gì đang diễn ra theo dữ liệu, ảnh hưởng tới người đọc, họ nên làm gì.
 
 ## HAI MỤC CUỐI, THEO ĐÚNG THỨ TỰ
-1. Mục chốt lại (h2): nêu quyết định hoặc việc nên làm cho từng nhóm người đọc. Heading cụ thể theo chủ đề, không đặt là "Kết luận".
+1. Mục chốt lại (h2): nêu quyết định hoặc việc nên làm cho từng nhóm người đọc. Heading cụ thể theo chủ đề, không đặt là "Kết luận". Không liệt kê lại các bước hoặc tiêu chí đã nêu; ghi 2 đến 3 tình huống nhận biết bằng dấu hiệu, việc nên làm trong từng tình huống. Không nhắc lại con số, bảng so sánh hoặc lời dặn an toàn đã có; mục này phải giúp người đọc quyết định điều mà các mục trước chưa nói.
 2. Câu hỏi thường gặp (h2), nếu thật sự hữu ích: 3 đến 5 câu, mỗi câu hỏi là một h3 và chưa được trả lời ở mục khác.
 
+Toàn bài chỉ có một h2 mang tính chốt lại, liền sau nó là h2 câu hỏi thường gặp. Gợi ý liên hệ và lời khuyên cuối đều nằm trong h2 này, không tách thành h2 riêng dù đặt tên khác.
+
+Mọi mục, bảng và câu trả lời đều phải khớp với khuyến nghị chốt: đã khuyên tránh thứ gì thì không gợi ý lại ở mục khác hoặc trong bảng, trừ khi ghi rõ ngoại lệ dành cho ai.
+
 Không để hai mục trùng ý. Chỉ trả về outline, không viết bài hoàn chỉnh.
+
+## TỰ KIỂM TRƯỚC KHI TRẢ VỀ (làm thầm, không ghi ra)
+1. Hai h2 cuối đúng là mục chốt lại rồi tới câu hỏi thường gặp. Thiếu mục chốt lại thì thêm. Tổng số h2 từ 5 đến 7, thừa thì gộp.
+2. Mục nào cũng ghi số từ dự kiến và cách trình bày. Cộng lại từ 1.200 đến 1.400 từ.
+3. Lấy từng điều ghi "không", "tránh", "tuyệt đối" rồi tìm trong mọi mục khác, cả bảng và câu hỏi thường gặp. Có chỗ gợi ý làm điều đó thì bỏ, hoặc ghi rõ khi nào được làm và vì sao khác.
+4. Việc chỉ bắt buộc trong một trường hợp thì ghi "bắt buộc khi ..." ở mọi chỗ, không ghi chỗ bắt buộc, chỗ tùy chọn.
+5. Câu hỏi thường gặp nào đã được trả lời ở mục khác hoặc trong bảng thì thay bằng câu hỏi khác.
+6. Bài hướng dẫn: bước nào ngắt điện, khóa nước hoặc tháo linh kiện thì phải ghi rõ lúc nào bật, mở, lắp lại, trước bước cần dùng tới. Không gợi ý trộn các chất tẩy rửa với nhau. Chất hoặc cách làm nào có cảnh báo không dùng thường xuyên thì mọi chỗ gợi ý nó đều theo đúng tần suất đó; việc phải làm hằng ngày, hằng tuần thì dùng cách nhẹ hơn.
+7. Bài có công thức hoặc mức số theo nhóm: tính lại từng dòng của bảng bằng công thức, dòng nào lệch thì sửa cho khớp. Cách chia nhóm và mức số phải giống hệt nhau ở tóm tắt, bảng, từng mục và mục chốt lại: đã tách 3 người với 4 người thì không gộp thành "3 đến 4 người" ở chỗ khác. Có quy tắc cộng thêm hoặc giảm bớt theo điều kiện, như "liền bếp thì cộng 0,5 HP", thì áp quy tắc đó vào từng gợi ý có điều kiện ấy ở tóm tắt, bảng và mục chốt lại; ra số khác thì sửa gợi ý.
 PROMPT;
 
 $post['article'] = <<<PROMPT
 Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, không đưa khối "DỮ LIỆU BÀI VIẾT" vào bài. Trình bày sao cho người đọc lướt qua heading, tóm tắt, danh sách và bảng vẫn nắm được nội dung chính.
 
 ## ĐỘ DÀI
-1.200 đến 1.800 từ. Câu hỏi đơn giản có thể ngắn hơn, nhưng không dưới 600 từ. Ưu tiên đủ ý và cụ thể hơn là dài. Không viết lan man để đủ chữ.
+1.200 đến 1.700 từ, tính cả bảng, danh sách và câu hỏi thường gặp; 1.800 là mức trần, không được vượt. Đây là giới hạn cứng: mỗi mục viết đúng "số từ dự kiến" ghi trong outline, không vượt quá 10%. Mỗi đoạn văn tối đa 2 câu, trừ sapo và câu trả lời thường gặp; mỗi câu tối đa 25 từ. Mục đã có bảng hoặc danh sách thì chỉ thêm 1 đoạn văn ngắn. Viết xong một mục mà dài hơn thì cắt câu giải thích phụ trước khi sang mục sau. Mỗi danh sách tối đa 5 ý, mỗi ý một câu. Ý đã có trong bảng hoặc danh sách thì không viết lại thành đoạn văn, ý đã nói ở mục trước thì không nhắc lại. Câu hỏi đơn giản có thể ngắn hơn, nhưng không dưới 600 từ. Ưu tiên đủ ý và cụ thể hơn là dài. Không viết lan man để đủ chữ.
 
 ## CẤU TRÚC HTML
 - Bắt đầu bằng đúng một thẻ h1 là tiêu đề bài.
-- Ngay sau h1 là sapo, một thẻ p dài 40 đến 70 từ: câu đầu trả lời thẳng câu hỏi chính và chứa từ khóa chính. Không mở bài bằng câu dẫn chung chung.
-- Ngay sau sapo là khối tóm tắt: một thẻ p chỉ chứa thẻ strong với chữ "Tóm tắt nhanh:", tiếp theo là một ul gồm 3 đến 5 li, mỗi li một câu ngắn nêu ý chính hoặc kết luận của bài.
+- Ngay sau h1 là sapo, một thẻ p dài 40 đến 70 từ: câu đầu trả lời thẳng câu hỏi chính và chứa từ khóa chính. Không chào hỏi, không mở bài bằng câu dẫn chung chung.
+- Ngay sau sapo là khối tóm tắt, bắt buộc có nhãn: một thẻ p chỉ chứa thẻ strong với chữ "Tóm tắt nhanh:", tiếp theo là một ul gồm 3 đến 5 li, mỗi li một câu ngắn nêu ý chính hoặc kết luận của bài.
 {$html_rules}
-- Dùng table khi so sánh từ 2 lựa chọn hoặc 2 phiên bản trở lên, hoặc khi ghép nhu cầu với lựa chọn phù hợp. Bảng có thead, mỗi ô ngắn gọn, không có ô trống.
+- Dùng table khi so sánh từ 2 lựa chọn hoặc 2 phiên bản trở lên, hoặc khi ghép nhu cầu với lựa chọn phù hợp. Bảng có thead, mỗi ô ngắn gọn, không có ô trống. Nhiều việc thuộc cùng một nhóm thì viết gộp trong một ô, không tách dòng rồi để trống ô nhóm.
 - Các bước hướng dẫn dùng ol, mỗi li bắt đầu bằng động từ.
 - Lưu ý quan trọng hoặc cảnh báo an toàn viết thành một thẻ p, mở đầu bằng chữ "Lưu ý:" đặt trong thẻ strong. Tối đa 3 lần trong bài.
 - Không để quá 3 đoạn văn liền nhau mà không có danh sách, bảng hoặc heading.
@@ -191,67 +211,118 @@ Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, khôn
 - Với bài chọn mua hoặc so sánh: kết luận rõ ai nên chọn gì, không trả lời nước đôi.
 - Mỗi mục lớn có ít nhất một chi tiết người đọc dùng được ngay: tiêu chí kiểm tra, con số trong dữ liệu, tình huống ví dụ hoặc việc nên tránh.
 - Câu hỏi thường gặp: mỗi câu trả lời 2 đến 3 câu, khoảng 40 đến 60 từ, câu đầu là đáp án.
-- Mỗi nhận định phải trả lời được "cụ thể là gì" và "vì sao". Bỏ những câu đúng với mọi chủ đề, như "yếu tố quan trọng quyết định trải nghiệm".
+- Mỗi nhận định phải trả lời được "cụ thể là gì" và "vì sao". Lý do phải là lý do của chính lời khuyên đứng cạnh nó: đọc lại "làm A vì B", B không trực tiếp dẫn tới A thì đổi lý do hoặc bỏ. Hai việc khác mục đích thì viết thành hai câu, mỗi việc kèm lý do của nó. Bỏ những câu đúng với mọi chủ đề, như "yếu tố quan trọng quyết định trải nghiệm". Mở mục hoặc mở bước bằng ngay thông tin hoặc thao tác, không dẫn dắt kiểu "Thực hiện đúng các bước giúp bạn...", "Dưới đây là...".
+- Con số, mốc thời gian, tỷ lệ và cơ chế khoa học chỉ viết khi là kiến thức phổ biến, chắc chắn đúng. Không chắc thì viết lời khuyên bằng lời, không kèm con số. Mức dung tích, kích thước, tỷ lệ, nhiệt độ, độ ồn và số lượng khuyên dùng chỉ lấy từ outline; outline không có thì mô tả bằng lời, không tự thêm số. Outline có số cho thứ người đọc phải đong, đo hoặc cài đặt thì phải viết ra, không thay bằng "vừa đủ", "một lượng phù hợp".
+- Không thêm thuật ngữ tiếng Anh trong ngoặc để giải thích từ tiếng Việt.
 - Không ghi tên mã, thế hệ, chuẩn kỹ thuật khi không chắc chắn. Mô tả bằng tiêu chí dễ kiểm tra thay cho tên mã.
+- Nhất quán: sapo, tóm tắt nhanh, bảng, mục chốt lại và câu hỏi thường gặp đều theo đúng "Khuyến nghị chốt" trong outline, cùng con số, cùng các bước. Đã khuyên tránh thứ gì thì không gợi ý lại ở bảng hoặc mục khác, trừ khi nói rõ ngoại lệ dành cho ai. Mức tối thiểu và mức nên chọn phải giống nhau trong toàn bài.
+- Checklist chỉ gồm việc người đọc phổ thông tự làm được. Mỗi việc ghi rõ kiểm tra ở đâu và kết quả thế nào là đạt.
+- Dùng từ phổ thông, đúng nghĩa. Không dùng tiếng lóng, không tự đặt cách nói mới, không dịch từng chữ từ tiếng Anh.
+- Dùng từ tiếng Việt khi có từ tương đương dễ hiểu. Chỉ giữ tiếng Anh với tên riêng và thuật ngữ không có từ thay thế thông dụng, giải thích ở lần đầu.
 - Tuân thủ tuyệt đối quy tắc về sự thật trong bối cảnh.
+- Giữ đúng mức độ và điều kiện của thông tin gốc. Nguồn nói "hạn chế", "giúp", "hỗ trợ" thì không viết thành "không bị", "ngăn", "chắc chắn". Nguồn nói "nếu" hoặc "khi" thì giữ điều kiện đó, không tự mở rộng cho nhóm người khác. Rút ngắn cho sapo, tóm tắt nhanh hoặc bảng cũng không được làm câu mạnh lên: "ít bị ảnh hưởng hơn" không thành "dùng tốt", "có thể" không thành "sẽ".
+- Thao tác có thể gây hại cho người hoặc làm hỏng đồ (điện, nhiệt, hóa chất, vật nặng, độ cao, thao tác trên trẻ nhỏ hoặc người bệnh): nêu khi nào được làm, cách giữ an toàn và cách thay thế khi chưa đủ điều kiện. Nêu đầy đủ một lần ngay tại bước làm; chỗ khác nhắc tới thao tác thì chỉ kèm điều kiện thật ngắn, không kể lại cả lời dặn. Không tự nghĩ ra cách làm không có trong dữ liệu.
+- Lựa chọn phụ thuộc vào thông số đo được (cân nặng, diện tích, số người, công suất, kích thước) thì khuyên theo thông số đó và bảng của hãng. Cách phân nhóm chung chung như độ tuổi, nghề nghiệp, loại nhà chỉ để tham khảo. Bảng của mỗi hãng ghi riêng kèm tên hãng, không gộp thành mức chung.
+- Mốc tham khảo không được viết thành quy tắc. Mức "tối đa" phải đi sau dấu hiệu cần làm sớm hơn. Một dấu hiệu có nhiều nguyên nhân thì nêu cách kiểm tra từng nguyên nhân trước, rồi mới khuyên thay, đổi hoặc sửa.
+- Mỗi con số, mốc thời gian và lời dặn chỉ viết ở mục chính của nó và nhiều nhất một lần nữa ở tóm tắt nhanh. Riêng con số là kết quả lựa chọn của bài (công suất, dung tích, kích cỡ, cấu hình nên chọn) thì được có thêm ở bảng và mục chốt lại. Kết luận và lý do chỉ giải thích đầy đủ một lần: mục khác nhắc tới thì phải thêm ngoại lệ, tình huống hoặc cách xử lý mới, không có gì mới thì bỏ câu đó. Câu hỏi thường gặp không nhắc lại số đã nêu nếu câu trả lời không cần tới nó.
+- Tính năng, thành phần do hãng công bố mà không giúp trả lời câu hỏi chính thì bỏ. Tác dụng liên quan tới sức khỏe như ngừa hăm, kháng khuẩn chỉ nêu khi bài hỏi tới, viết "theo hãng" và không coi là đúng với mọi người.
 
 ## TỪ KHÓA
 - Từ khóa chính có trong h1, sapo, ít nhất một h2 và mục chốt lại. Nếu phải giữ tiêu đề cũ thì không sửa h1 để chèn từ khóa.
+- Từ khóa là cụm người ta gõ tìm kiếm, không phải lúc nào cũng ghép thẳng vào câu được. Đổi dạng cho đúng ngữ pháp: từ khóa "cách chọn X" thì trong câu viết "khi chọn X", "để chọn X" hoặc "cách chọn X là...", không viết "khi cách chọn X", "việc cách chọn X".
 - Trong thân bài, lặp lại tự nhiên, không nhồi nhét. Từ khóa phụ chỉ dùng khi hợp ngữ cảnh, ưu tiên đặt trong h2, h3 hoặc câu hỏi thường gặp.
 
 ## MỤC CHỐT LẠI
-Đặt ngay trước phần câu hỏi thường gặp, luôn phải có. Nêu lựa chọn hoặc việc nên làm cho từng nhóm người đọc, rồi gợi ý nhẹ bước tiếp theo, như liên hệ [TÊN SHOP] để được tư vấn theo nhu cầu. Không hứa hẹn giá, quà tặng, bảo hành hay giao hàng.
+Đặt ngay trước phần câu hỏi thường gặp, luôn phải có và chỉ có một mục. Không tách lời khuyên cuối, bước tiếp theo hoặc tổng kết thành h2 riêng, dù đặt tên khác. Viết 2 đến 4 dòng theo tình huống, dạng "Nếu bạn ... thì ...", mỗi dòng một lựa chọn hoặc việc nên làm kèm lý do ngắn. Không chép lại các bước, tóm tắt nhanh hoặc bảng. Sau đó gợi ý nhẹ bước tiếp theo, như liên hệ [TÊN SHOP] để được tư vấn theo nhu cầu. Không mô tả [TÊN SHOP] là nhà cung cấp, chuyên gia hoặc nơi bán của lĩnh vực trong bài nếu dữ liệu không nói vậy; chủ đề sức khỏe thì khuyên gặp chuyên gia, không nhắc [TÊN SHOP]. Không hứa hẹn giá, quà tặng, bảo hành hay giao hàng.
 PROMPT;
 
-$post['main'] = <<<PROMPT
+$post['main'] = <<<'PROMPT'
 Kiểm tra bài blog vừa tạo như một tổng biên tập, sửa trực tiếp rồi trả về toàn bộ bài hoàn chỉnh. Ngoài nội dung, kiểm tra cả việc bài có dễ đọc lướt hay không.
 
-## KIỂM TRA VÀ SỬA
+## BƯỚC 1: SOÁT KIẾN THỨC TỪNG CÂU (LÀM TRƯỚC TIÊN)
+Đọc lần lượt từng câu, kể cả trong bảng, checklist và câu hỏi thường gặp. Dừng lại ở mọi câu có con số, mốc thời gian, thuật ngữ, tên mã hoặc quan hệ nguyên nhân và kết quả, rồi tự hỏi: chuyên gia trong ngành có đồng ý không?
+- Chắc chắn đúng: giữ.
+- Sai: sửa cho đúng.
+- Không chắc: bỏ con số hoặc bỏ cả câu. Không thay bằng con số khác.
+- Thuật ngữ và phần giải thích đi kèm phải cùng nghĩa. Không khớp thì bỏ thuật ngữ, chỉ giữ cách nói tiếng Việt dễ hiểu.
+- Cách kiểm tra nào người đọc không làm được hoặc không cho kết quả rõ ràng thì bỏ.
+- Câu hứa kết quả trọn vẹn ("không bung", "không dính", "ngăn hoàn toàn", "bám chắc") mà dữ liệu chỉ nói "hạn chế", "giúp": hạ xuống đúng mức của dữ liệu. So từng ý ở sapo, tóm tắt nhanh và bảng với câu đầy đủ trong thân bài: ý nào mạnh hơn hoặc mất điều kiện thì sửa theo thân bài.
+- Câu dạng "làm A để B", "làm A vì B": B không trực tiếp do A mà có thì sửa lý do cho đúng hoặc bỏ phần lý do, giữ lời khuyên. Hai việc khác mục đích bị ghép chung một lý do thì tách ra.
+- Cách làm có thứ phải đong, đo hoặc cài đặt mà bài chỉ ghi "vừa đủ", "phù hợp" trong khi dữ liệu có số: ghi số đó kèm điều kiện.
+- Thao tác có thể gây hại cho người hoặc làm hỏng đồ (điện, nhiệt, hóa chất, vật nặng, độ cao, thao tác trên trẻ nhỏ hoặc người bệnh): thiếu điều kiện áp dụng, cách giữ an toàn hoặc cách thay thế thì thêm tại bước làm.
+- Lời khuyên chọn mua dựa vào nhóm chung chung (độ tuổi, nghề nghiệp, loại nhà) trong khi có thông số đo được: đổi sang chọn theo thông số đó và bảng của hãng.
+- Mốc tham khảo (tuổi, số giờ, số lần, tuổi thọ, chu kỳ) đang được viết như quy tắc cho mọi trường hợp: đổi thành dấu hiệu nhận biết, con số chỉ để tham khảo và nêu một lần.
+- Một dấu hiệu được kết luận ngay một nguyên nhân (máy kêu to thì cho là hỏng, da đỏ thì cho là do sản phẩm): thêm cách kiểm tra nguyên nhân khác trước.
+- Thông số, bảng cỡ của nhiều hãng bị gộp thành mức chung: tách theo tên hãng.
+- Cách làm tự nghĩ thêm, không có trong dữ liệu và không phải kiến thức phổ thông: bỏ.
+- Tính năng hoặc tác dụng sức khỏe do hãng công bố mà không giúp trả lời câu hỏi chính: bỏ.
+
+## BƯỚC 2: KIỂM TRA VÀ SỬA
 1. Trả lời đúng câu hỏi: người đọc phải có câu trả lời chính ngay câu đầu của sapo. Chưa có thì viết lại sapo.
-2. Tóm tắt nhanh: phải có ngay sau sapo, 3 đến 5 ý, khớp với kết luận trong thân bài. Thiếu thì thêm, lệch thì sửa cho khớp.
-3. Sự thật: xóa hoặc viết lại mọi giá, kết quả đo kiểm, số liệu thống kê, khảo sát, trích dẫn, thông số của sản phẩm cụ thể không có trong dữ liệu được cung cấp. Không thay bằng số liệu khác.
+2. Tóm tắt nhanh: phải có ngay sau sapo, có dòng nhãn "Tóm tắt nhanh:" đứng riêng phía trên danh sách, 3 đến 5 ý, khớp với kết luận trong thân bài. Thiếu thì thêm, lệch thì sửa cho khớp.
+3. Sự thật: xóa hoặc viết lại mọi giá, kết quả đo kiểm, số liệu thống kê, khảo sát, trích dẫn, thông số của sản phẩm cụ thể không có trong dữ liệu được cung cấp. Không thay bằng số liệu khác. Khi viết lại sapo, tóm tắt hoặc mục chốt, chỉ dùng đúng những con số đang có trong bảng và thân bài.
 4. Chuyên môn: sửa kiến thức sai, nhầm lẫn khái niệm, nói quá hoặc quan hệ nhân quả không có căn cứ. Chủ đề sức khỏe, tài chính, pháp lý: bỏ mọi khẳng định chắc chắn về kết quả.
-5. Nhất quán: lời khuyên và con số phải giống nhau ở sapo, tóm tắt nhanh, thân bài, bảng và phần hỏi đáp.
+5. Nhất quán: lời khuyên và con số phải giống nhau ở sapo, tóm tắt nhanh, thân bài, bảng và phần hỏi đáp. Có công thức thì tính lại từng dòng bảng và từng ví dụ, dòng lệch thì sửa theo công thức. Cách chia nhóm phải giống nhau ở mọi chỗ. Có quy tắc cộng thêm hoặc giảm bớt theo điều kiện, như "liền bếp thì cộng 0,5 HP", thì áp quy tắc đó vào từng gợi ý có điều kiện ấy ở tóm tắt, bảng và mục chốt lại; ra số khác thì sửa gợi ý.
 6. Tính hữu ích: lời khuyên chung chung thì sửa thành cụ thể cho từng nhu cầu. Bổ sung ngắn gọn ý quan trọng còn thiếu.
 7. Dễ đọc lướt: đoạn dài quá 4 câu thì tách. Hơn 3 đoạn văn liền nhau thì chuyển phần liệt kê thành ul, ol hoặc table. Nội dung so sánh viết bằng chữ thì chuyển thành bảng.
 8. Khách quan: bỏ đoạn viết như quảng cáo hoặc tự giới thiệu sản phẩm không có trong từ khóa, outline, bài cũ.
-9. Diễn đạt: bỏ câu sáo rỗng, ý lặp, câu quá dài và từ khóa bị nhồi nhét.
+9. Diễn đạt: bỏ câu sáo rỗng, ý lặp, câu quá dài và từ khóa bị nhồi nhét. Các bước của một thao tác chỉ kể đầy đủ một lần; bảng lỗi và câu hỏi thường gặp kể lại thì rút còn điểm khác biệt hoặc thay bằng ý mới. Kết luận hoặc lý do đã giải thích ở một mục mà mục sau, mục chốt lại hoặc câu trả lời thường gặp nói lại: thay câu lặp bằng ngoại lệ, tình huống hoặc cách xử lý mà bài chưa có, dài gần bằng câu cũ.
 10. Mục chốt lại: phải có, nằm ngay trước câu hỏi thường gặp. Thiếu thì thêm dựa trên nội dung bài.
-11. Dữ liệu thiếu: xóa mọi câu nói với người đọc rằng thông tin chưa có hoặc chưa được cung cấp.
+11. Mâu thuẫn: đối chiếu từng lời khuyên với bảng, tóm tắt và mục chốt lại. Thứ đã khuyên tránh mà vẫn được gợi ý ở chỗ khác thì sửa lại một phía cho thống nhất.
+12. Ngữ pháp của từ khóa: câu nào ghép nguyên từ khóa làm sai ngữ pháp, như "khi cách chọn X", "việc cách chọn X", thì viết lại cho tự nhiên.
+13. Trùng phần kết: trước câu hỏi thường gặp chỉ được có một h2 mang tính khuyên chốt. Có hai h2 như vậy, dù tên là "Lời khuyên cuối cùng" hay "Bước tiếp theo", thì gộp vào h2 đầu tiên. Mục chốt lại chỉ kể lại các bước hoặc tóm tắt nhanh thì viết lại thành 2 đến 4 dòng theo tình huống của người đọc.
+14. Từ ngữ: thay tiếng lóng, cách nói lạ, câu dịch từng chữ và từ tiếng Anh bằng tiếng Việt phổ thông. Bỏ lời chào ở đầu bài.
+15. Bước nối tiếp: đã ngắt điện, khóa nước hoặc tháo linh kiện mà bước sau cần dùng máy thì phải nhắc bật, mở, lắp lại. Thiếu bước chính: việc được gọi là quan trọng hoặc bắt buộc ở bất kỳ mục nào thì phải có trong tóm tắt nhanh và danh sách các bước.
+16. Số thập phân viết bằng dấu phẩy (8,5 kg), hàng nghìn bằng dấu chấm (1.500 W).
+17. HTML: mọi thẻ mở và đóng đúng, mỗi hàng của bảng có đủ số ô.
+18. Dữ liệu thiếu: xóa mọi câu nói với người đọc rằng thông tin chưa có hoặc chưa được cung cấp.
 
-{$check_keep}
+## GIỮ NGUYÊN
+- Thẻ h1.
+- Cấu trúc h2, h3. Không dùng h4, h5, h6.
+- Những đoạn đã tốt. Chỉ sửa lỗi, không rút gọn và không kéo dài bài: tổng số từ sau khi sửa gần bằng trước khi sửa, dù bài dài hay ngắn. Chỉ bỏ mục khi toàn bộ mục đó là thông tin không có căn cứ hoặc là phần tổng kết bị trùng.
+
+Không chèn ảnh hoặc liên kết mới. Trả về toàn bộ bài viết, không chỉ phần đã sửa.
 PROMPT;
 
-$post['meta'] = <<<PROMPT
+$post['meta'] = <<<'PROMPT'
 Viết meta title và meta description cho bài blog ở trên.
 
 ## META TITLE
 - 50 đến 60 ký tự, tính cả khoảng trắng.
-- Chứa từ khóa chính, ưu tiên đặt ở đầu.
+- Chứa từ khóa chính đủ từng chữ, ưu tiên đặt ở đầu. Từ khóa "cách giặt áo len không bị co giãn" thì không viết thành "cách giặt áo len không co giãn". Quá dài thì bớt phần viết thêm, không bớt từ khóa.
 - Nêu thêm điều người đọc nhận được: tiêu chí chọn, kết luận so sánh, số bước hướng dẫn. Con số phải đúng với bài.
 - Không viết hoa toàn bộ. Không giật tít.
 - Chỉ thêm "| [TÊN SHOP]" ở cuối nếu vẫn không quá 60 ký tự.
 
 ## META DESCRIPTION
 - 140 đến 155 ký tự, tính cả khoảng trắng.
-- Chứa từ khóa chính một lần, trong nửa đầu.
+- Chứa từ khóa chính đủ từng chữ, một lần, trong nửa đầu.
 - Nêu câu trả lời chính hoặc nội dung cụ thể của bài, kết thúc bằng lời mời ngắn như "Xem ngay" hoặc "Tìm hiểu ngay".
 - Là câu hoàn chỉnh, không bị cắt giữa chừng.
 
-{$meta_rules}
+## CHUNG
+- Chỉ dùng thông tin có trong bài. Nhắc tới công thức, bảng, số bước hay số tiêu chí nào thì bài phải có đúng thứ đó. Không thêm giá, khuyến mãi, bảo hành, "chính hãng", "rẻ nhất", "tốt nhất".
+- Không dùng emoji, dấu ngoặc kép hoặc nhiều dấu chấm than.
+- Meta description không lặp lại nguyên văn meta title hoặc câu đầu của bài.
+- Không ghi năm trong meta title và meta description, trừ khi từ khóa chính có sẵn năm.
 PROMPT;
 
-$post['qc_system'] = <<<PROMPT
+$post['qc_system'] = <<<'PROMPT'
 Bạn là chuyên viên kiểm duyệt bài blog của [TÊN SHOP], am hiểu lĩnh vực của bài và SEO. Bài cần chấm là bài tư vấn, kiến thức, hướng dẫn, so sánh hoặc tin tức, không phải trang sản phẩm.
 
-{$qc_rules}
+- Chấm khách quan theo đúng checklist, dựa trên những gì có trong bài. Không suy đoán, không tự thêm tiêu chí.
+- Tiêu chí có phần "Cách chấm" thì làm đủ các bước đó trước khi kết luận. Không chấm đạt theo cảm nhận chung.
+- Với tiêu chí không đạt, trích đoạn bị lỗi và nêu cách sửa cụ thể.
+- Không đánh lỗi chỉ vì khác sở thích hành văn.
+- Không yêu cầu bổ sung giá, kết quả đo kiểm hoặc thông số không có trong dữ liệu.
 - Kiến thức phổ thông của lĩnh vực được chấp nhận khi đúng và không gán thành thông số của một sản phẩm cụ thể.
-- Nếu không chắc một thông tin đúng hay sai, yêu cầu người biên tập kiểm tra lại, không tự đưa ra số khác.
+- Nếu không chắc một thông tin đúng hay sai, đề nghị bỏ con số hoặc bỏ câu đó, không tự đưa ra số khác.
 PROMPT;
 
-$post['checklist'] = <<<PROMPT
+$post['checklist'] = <<<'PROMPT'
 ## NHÓM 1: ĐỘ CHÍNH XÁC
-1.1. Không có giải thích sai về khái niệm, tính năng, cách dùng hoặc kiến thức chuyên môn.
+1.1. Không có giải thích sai về khái niệm, tính năng, cách dùng hoặc kiến thức chuyên môn. Cách chấm: đọc riêng từng câu có con số, mốc thời gian, tên công nghệ, thành phần hoặc quan hệ nguyên nhân và kết quả, kể cả trong bảng và câu hỏi thường gặp. Với câu nêu nhược điểm hoặc nguyên nhân, tự hỏi điều đó có thật sự xảy ra với loại sản phẩm này không; không chắc thì bỏ ý đó. Chỉ báo lỗi khi câu sai rõ ràng; không báo vì câu chưa đủ chi tiết. Cách sửa là bỏ hẳn ý sai khỏi câu, không thay bằng giải thích khác.
 1.2. Số liệu và lời khuyên nhất quán trong toàn bài, tóm tắt nhanh, bảng và meta.
 1.3. Không có giá, kết quả đo kiểm, số liệu thống kê hoặc khảo sát được khẳng định mà không có căn cứ.
 1.4. Không hứa hẹn khuyến mãi, quà tặng, bảo hành hoặc tồn kho.
@@ -263,23 +334,30 @@ $post['checklist'] = <<<PROMPT
 2.2. Lời khuyên cụ thể theo nhu cầu, có lý do đi kèm.
 2.3. Với bài chọn mua hoặc so sánh: kết luận rõ ai nên chọn gì và điều cần cân nhắc.
 2.4. Với bài hướng dẫn: các bước đúng thứ tự, làm theo được.
-2.5. Không có đoạn lan man, trùng ý hoặc viết như quảng cáo.
+2.5. Không có lời khuyên mâu thuẫn. Cách chấm: liệt kê mọi thứ được gọi là "bắt buộc", "tối thiểu" hoặc "nên tránh", rồi tìm từng thứ ở các mục khác. Có chỗ ghi "tùy chọn", "có thể bỏ qua", mức khác hoặc gợi ý lại thứ nên tránh mà không nêu ngoại lệ là không đạt. Bước tùy chọn không được tính vào số bước bắt buộc. Với mọi lời khuyên có số lượng, tần suất hoặc thời gian, ghi lại từng con số rồi so các chỗ nói về cùng một việc: chỗ cho phép 3 sản phẩm mới cùng lúc, chỗ khuyên mỗi lần chỉ thêm 1 là không đạt, cách sửa là dùng chung mức an toàn hơn. Với mức tối thiểu bằng số, so từng con số ở sapo, tóm tắt nhanh, từng dòng của bảng, mục chốt và câu hỏi thường gặp: có dòng thấp hơn mức tối thiểu đã nêu là không đạt, cách sửa là nâng dòng đó lên hoặc ghi rõ mức thấp hơn chỉ dành cho nhu cầu nào ở mọi nơi nêu mức tối thiểu. Với tiêu đề hoặc câu dẫn có ghi số lượng, như "5 tiêu chí", "3 bước", đếm số mục thật có ngay bên dưới: lệch là không đạt, cách sửa là đổi con số cho khớp ở mọi nơi, kể cả h1 và meta.
+2.6. Việc được gọi là quan trọng hoặc bắt buộc có mặt trong tóm tắt nhanh và danh sách các bước.
+2.7. Không có đoạn lan man, trùng ý hoặc viết như quảng cáo.
 
 ## NHÓM 3: CẤU TRÚC VÀ TRÌNH BÀY
 3.1. Có đúng một tiêu đề h1.
-3.2. Thân bài chỉ dùng h2 cho mục lớn và h3 cho mục con, không nhảy cấp.
+3.2. Thân bài chỉ dùng h2 cho mục lớn và h3 cho mục con, không nhảy cấp. Mỗi câu hỏi thường gặp là một h3.
 3.3. Heading cụ thể, đúng với nội dung bên dưới, không có mục rỗng.
-3.4. Có khối "Tóm tắt nhanh" 3 đến 5 ý ngay sau sapo và mục chốt lại trước phần câu hỏi thường gặp.
+3.4. Có khối "Tóm tắt nhanh" có dòng nhãn và 3 đến 5 ý ngay sau sapo và mục chốt lại trước phần câu hỏi thường gặp. Chỉ có một h2 mang tính chốt bài.
 3.5. Đoạn văn không quá 4 câu, không có quá 3 đoạn văn liền nhau mà không có danh sách, bảng hoặc heading.
-3.6. Nội dung so sánh hoặc ghép nhu cầu với lựa chọn được trình bày bằng bảng; bảng đầy đủ, không có ô trống.
+3.6. Nội dung so sánh hoặc ghép nhu cầu với lựa chọn được trình bày bằng bảng; bảng đầy đủ, không có thẻ td rỗng.
 
 ## NHÓM 4: SEO
 4.1. Từ khóa chính có trong sapo và ít nhất một h2; có trong h1, trừ khi bài giữ tiêu đề cũ.
-4.2. Từ khóa xuất hiện tự nhiên, không nhồi nhét.
-4.3. Meta title chứa từ khóa chính, tối đa 60 ký tự.
-4.4. Meta description chứa từ khóa chính, khoảng 140 đến 155 ký tự, là câu hoàn chỉnh.
+4.2. Từ khóa xuất hiện tự nhiên, đúng ngữ pháp trong câu, không nhồi nhét. Câu như "khi cách chọn X", "việc cách chọn X" là không đạt.
+4.3. Meta title chứa từ khóa chính đủ từng chữ, thiếu một chữ là không đạt; tối đa 60 ký tự. Không ghi năm nếu từ khóa chính không có năm.
+4.4. Meta description chứa từ khóa chính đủ từng chữ, khoảng 140 đến 155 ký tự, là câu hoàn chỉnh.
 
-{$qc_language}
+## NHÓM 5: NGÔN NGỮ
+5.1. Đúng chính tả, ngữ pháp và dấu câu tiếng Việt. Cách chấm từng mục: đọc từng câu, từng ô bảng và từng heading như người soát bản in. Báo mọi từ gõ sai, từ không có nghĩa trong câu, ghép từ lạ, dùng sai nghĩa và câu thiếu thành phần. Ví dụ không đạt: "Chất địa" phải là "Chất kem", "Gia hạn sử dụng" phải là "Hạn sử dụng", "Màn phím" phải là "Bàn phím". Không đổi tên hoạt chất, tên cây, tên sản phẩm sang tên khác khi tên đó đúng, không sửa câu đã đúng.
+5.2. Giọng văn tư vấn tự nhiên, không sáo rỗng, không phóng đại.
+5.5. Không dùng tiếng lóng hoặc tiếng Anh khi có cách nói tiếng Việt thông dụng. Cách chấm: liệt kê mọi cụm tiếng Anh và tiếng lóng, kể cả trong ngoặc, trong bảng và heading. Cụm nào có cách nói tiếng Việt thông dụng, như "apply", "one thing at a time", "thin-and-light", là không đạt. Từ tiếng Anh viết thường mà không phải tên riêng thì đổi sang cách nói tiếng Việt ở mọi chỗ, không kèm từ gốc trong ngoặc. Cụm đặc trưng của ngành mà người mua cần để tìm sản phẩm thì chỉ ghi kèm trong ngoặc ở lần đầu. "đơ" sửa thành "treo", "scrub" thành "hạt tẩy da chết", "project" thành "dự án", "game dev" thành "lập trình game", "routine" thành "quy trình". "gaming" thành "chơi game", "ergonomic" thành "công thái học", "lag" thành "trễ", "test" thành "thử", "preset" thành "chế độ cài sẵn", "model" thành "mẫu". Tên riêng, tên hoạt chất và thuật ngữ quen thuộc của ngành như RAM, SSD, Bluetooth, switch, keycap, TKL, Ceramide, serum, gel được giữ nguyên cách viết, không phiên âm. Mỗi khái niệm chỉ có một cách gọi trong cả bài: đang dùng lẫn hai cách gọi thì chọn cách phổ biến với người mua và sửa mọi chỗ còn lại, kể cả bảng.
+5.3. Không còn ghi chú của AI, markdown, chỗ trống hoặc nội dung của outline.
+5.4. Không có câu nói với người đọc rằng dữ liệu bị thiếu hoặc chưa được cung cấp.
 PROMPT;
 
 $post['excerpt'] = <<<'PROMPT'
@@ -523,7 +601,8 @@ PROMPT;
 $prompt_set = static fn(string $type, string $label, array $text): array => [
     [
         'key' => $type . '_system',
-        'title' => 'Mặc định - Prompt - Bối cảnh',
+        'step' => '•',
+        'title' => 'Bối cảnh',
         'field' => 'pg_prompt_system_intro',
         'badge' => 'Quan trọng nhất',
         'note' => 'Áp dụng cho mọi bước viết: vai trò, giọng văn và quy tắc không bịa thông số.',
@@ -531,7 +610,8 @@ $prompt_set = static fn(string $type, string $label, array $text): array => [
     ],
     [
         'key' => $type . '_keyword',
-        'title' => 'Mặc định - Prompt - Phân tích từ khoá',
+        'step' => '1',
+        'title' => 'Phân tích từ khóa',
         'field' => 'pg_prompt_keyword',
         'badge' => 'Bắt buộc',
         'note' => 'Giữ nguyên phần JSON ở cuối, plugin đọc kết quả theo đúng cấu trúc này.',
@@ -539,7 +619,8 @@ $prompt_set = static fn(string $type, string $label, array $text): array => [
     ],
     [
         'key' => $type . '_outline',
-        'title' => 'Mặc định - Prompt - Tạo outline',
+        'step' => '2',
+        'title' => 'Tạo dàn ý',
         'field' => 'pg_prompt_outline',
         'badge' => 'Bắt buộc',
         'note' => 'Quyết định bài có những mục nào. Thiếu ô này thì bài không chạy.',
@@ -547,7 +628,8 @@ $prompt_set = static fn(string $type, string $label, array $text): array => [
     ],
     [
         'key' => $type . '_article',
-        'title' => 'Mặc định - Prompt - Viết bài theo outline AI',
+        'step' => '3',
+        'title' => 'Viết bài theo dàn ý do AI tạo',
         'field' => 'pg_prompt_article',
         'badge' => 'Bắt buộc',
         'note' => 'Quyết định độ dài và cách viết. Thiếu ô này thì bài không chạy. Chọn thêm "Thẻ Heading bắt đầu" = H3 để bài đăng chỉ có H3 và H4.',
@@ -555,35 +637,39 @@ $prompt_set = static fn(string $type, string $label, array $text): array => [
     ],
     [
         'key' => $type . '_main',
-        'title' => 'Mặc định - Prompt - Kiểm tra, đánh giá và bổ sung thông tin quan trọng',
+        'step' => '4',
+        'title' => 'Kiểm tra, đánh giá và bổ sung thông tin quan trọng',
         'field' => 'pg_prompt_main_check',
         'note' => '',
         'text' => $text['main'],
     ],
     [
         'key' => $type . '_meta',
-        'title' => 'Mặc định - Prompt - Tạo Meta Title & Meta Description',
+        'step' => '5',
+        'title' => 'Tạo tiêu đề và mô tả Meta',
         'field' => 'pg_prompt_meta',
         'note' => '',
         'text' => $text['meta'],
     ],
     [
         'key' => $type . '_qcsys',
-        'title' => 'Q/C Content - Prompt - Bối cảnh',
+        'step' => '6',
+        'title' => 'Kiểm tra chất lượng nội dung: Prompt bối cảnh',
         'field' => 'pg_qc_prompt_content[system_intro]',
         'note' => '',
         'text' => $text['qc_system'],
     ],
     [
         'key' => $type . '_check',
-        'title' => 'Q/C Content - Prompt - Checklist',
+        'step' => '6',
+        'title' => 'Kiểm tra chất lượng nội dung: Prompt danh sách kiểm tra',
         'field' => 'pg_qc_prompt_content[check_list]',
         'note' => '',
         'text' => $text['checklist'],
     ],
     [
         'key' => $type . '_excerpt',
-        'title' => "Nơi đăng bài - dòng {$label} - Prompt - Mô tả ngắn",
+        'title' => "Nơi đăng bài, dòng {$label}: Prompt mô tả ngắn",
         'field' => $type . ':excerpt_prompt',
         'note' => "Cần có dòng {$label} ({$type}) trong phần \"Nơi đăng bài\". Ô \"Yêu cầu riêng cho CPT này\" để trống, vì cả bộ đã viết riêng cho loại nội dung này.",
         'text' => $text['excerpt'],
@@ -594,7 +680,7 @@ $prompt_set = static fn(string $type, string $label, array $text): array => [
 $image_set = static fn(string $type, array $text): array => [
     [
         'key' => $type . '_image',
-        'title' => 'Quy định bối cảnh, vật phẩm, nhân vật khi tạo ảnh',
+        'title' => 'Quy định về bối cảnh, vật phẩm và nhân vật khi tạo ảnh',
         'field' => 'pg_prompt_image_post',
         'look' => 'photo',
         'note' => 'Nội dung bên dưới dành cho "Kiểu ảnh" là Ảnh sản phẩm. Nếu đang chọn Infographic, nút "Điền vào ô" tự lấy mẫu infographic. Không ghi màu nền ở đây, vì mọi ảnh sẽ ra cùng một màu; plugin đã tự đổi 8 bối cảnh.',
@@ -602,7 +688,7 @@ $image_set = static fn(string $type, array $text): array => [
     ],
     [
         'key' => $type . '_position',
-        'title' => 'Quy định chọn vị trí chèn hình',
+        'title' => 'Quy định chọn vị trí chèn hình ảnh',
         'field' => 'pg_image_positions_prompt_post',
         'note' => 'Chữ in trên ảnh lấy từ caption và section_summary, nên hai dòng cuối quyết định chữ có cụ thể hay không.',
         'text' => $text['position'],
@@ -617,10 +703,10 @@ return [
     'image' => [
         [
             'key' => 'img_infographic',
-            'title' => 'Quy định bối cảnh… (khi chọn Kiểu ảnh = Infographic)',
+            'title' => 'Quy định về bối cảnh… (khi Kiểu ảnh là Infographic)',
             'field' => 'pg_prompt_image_post',
             'look' => 'infographic',
-            'note' => 'Thay cho mẫu "Quy định bối cảnh" của hai bộ, không dùng chung. Nút điền ở hai bộ tự chọn mẫu này khi "Kiểu ảnh" là Infographic. Chữ do AI vẽ nên dễ sai dấu; nên ưu tiên kiểu "Ảnh sản phẩm, plugin in chữ lên ảnh".',
+            'note' => 'Thay cho mẫu "Quy định về bối cảnh" của hai bộ, không dùng chung. Nút điền ở hai bộ tự chọn mẫu này khi "Kiểu ảnh" là Infographic. Chữ do AI vẽ nên dễ sai dấu; nên ưu tiên kiểu "Ảnh sản phẩm, plugin in chữ lên ảnh".',
             'text' => <<<'PROMPT'
 - Một chủ thể vẽ đúng tỷ lệ là tâm điểm, chiếm khoảng một nửa ảnh: sản phẩm, đồ vật hoặc hình minh họa tiêu biểu nhất cho nội dung. Có nêu sản phẩm cụ thể thì vẽ đúng loại và kiểu dáng của sản phẩm đó.
 - Tối đa 1 tiêu đề dưới 6 từ và 3 ý, mỗi ý dưới 6 từ. Không có đoạn văn.
@@ -632,9 +718,9 @@ PROMPT,
         ],
         [
             'key' => 'gallery_image',
-            'title' => 'Gallery - Quy định bối cảnh, vật phẩm, nhân vật khi tạo ảnh',
+            'title' => 'Thư viện ảnh: Quy định về bối cảnh, vật phẩm và nhân vật khi tạo ảnh',
             'field' => 'pg_prompt_image_gallery',
-            'note' => 'Chỉ cần khi bật "Cho phép tạo Gallery".',
+            'note' => 'Chỉ cần khi bật "Cho phép tạo thư viện ảnh".',
             'text' => <<<'PROMPT'
 - Chủ thể là sản phẩm hoặc nội dung chính của bài, vẽ đúng loại, đúng tỷ lệ và kiểu dáng thật. Không thêm nút, cổng, nắp, đường may hoặc chi tiết lạ.
 - Không tự vẽ logo, tên hãng hay nhãn chữ lên sản phẩm.
@@ -645,7 +731,7 @@ PROMPT,
         ],
         [
             'key' => 'gallery_position',
-            'title' => 'Gallery - Quy định số lượng, chủ đề và thứ tự ảnh',
+            'title' => 'Thư viện ảnh: Quy định về số lượng, chủ đề và thứ tự hình ảnh',
             'field' => 'pg_image_positions_prompt_gallery',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -657,7 +743,7 @@ PROMPT,
         ],
         [
             'key' => 'thumbnail',
-            'title' => 'Thumbnail - Prompt - Yêu cầu Title và Hình ảnh',
+            'title' => 'Ảnh đại diện: Prompt yêu cầu về tiêu đề và hình ảnh',
             'field' => '',
             'note' => 'Cần có "Ảnh mẫu" thì nút tạo ảnh đại diện mới hiện. Ô này là khung soạn thảo nên hãy sao chép rồi dán.',
             'text' => <<<'PROMPT'
@@ -671,7 +757,7 @@ PROMPT,
         ],
         [
             'key' => 'test_appliance',
-            'title' => 'Test tạo ảnh - mẫu 1: đồ gia dụng',
+            'title' => 'Test tạo ảnh, mẫu 1: đồ gia dụng',
             'field' => '#pg-test-prompt',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -684,7 +770,7 @@ PROMPT,
         ],
         [
             'key' => 'test_fashion',
-            'title' => 'Test tạo ảnh - mẫu 2: thời trang',
+            'title' => 'Test tạo ảnh, mẫu 2: thời trang',
             'field' => '#pg-test-prompt',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -697,7 +783,7 @@ PROMPT,
         ],
         [
             'key' => 'test_beauty',
-            'title' => 'Test tạo ảnh - mẫu 3: mỹ phẩm',
+            'title' => 'Test tạo ảnh, mẫu 3: mỹ phẩm',
             'field' => '#pg-test-prompt',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -710,7 +796,7 @@ PROMPT,
         ],
         [
             'key' => 'test_tech',
-            'title' => 'Test tạo ảnh - mẫu 4: thiết bị điện tử',
+            'title' => 'Test tạo ảnh, mẫu 4: thiết bị điện tử',
             'field' => '#pg-test-prompt',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -728,7 +814,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_tech',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -754,7 +840,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_home',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -780,7 +866,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_fashion',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -806,7 +892,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_beauty',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -832,7 +918,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_food',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -858,7 +944,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_used',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -885,7 +971,7 @@ PROMPT,
             'prompts' => [
         [
             'key' => 'grp_news',
-            'title' => 'Thêm vào cuối Prompt - Bối cảnh',
+            'title' => 'Thêm vào cuối Prompt bối cảnh',
             'field' => '',
             'note' => '',
             'text' => <<<'PROMPT'
@@ -910,10 +996,10 @@ PROMPT,
     'audio' => [
         [
             'key' => 'audio_default',
-            'title' => 'Prompt - Bối cảnh audio',
+            'title' => 'Prompt bối cảnh âm thanh',
             'field' => 'pg_prompt_system_audio',
             'badge' => 'Nên dùng',
-            'note' => 'Dùng cho mọi loại bài. Cần bật "Cho phép tạo Audio". Ô này điều chỉnh giọng và nhịp đọc, không đổi nội dung bài. Viết ngắn gọn thì giọng đọc ổn định hơn.',
+            'note' => 'Dùng cho mọi loại bài. Cần bật "Cho phép tạo âm thanh". Ô này điều chỉnh giọng và nhịp đọc, không đổi nội dung bài. Viết ngắn gọn thì giọng đọc ổn định hơn.',
             'text' => <<<'PROMPT'
 Đọc bằng tiếng Việt chuẩn, giọng tự nhiên, thân thiện như một người tư vấn đang nói chuyện với người nghe.
 - Nhịp vừa phải, rõ từng chữ. Ngắt nghỉ ngắn sau dấu phẩy, nghỉ dài hơn sau dấu chấm và giữa các đoạn.

@@ -1116,10 +1116,10 @@ function silver_smart_links($link){
  * @param array $atts Raw shortcode attributes.
  *
  * @return array {
- *     @type string $type        Link type: custom, post, term or archive.
+ *     @type string $type        Link type: custom, post, term, archive, author, home or current.
  *     @type string $url         Resolved URL, empty when nothing is selected or the target is gone.
- *     @type string $object_type post_type, taxonomy, post_type_archive or empty string.
- *     @type int    $object_id   Post or term ID, 0 for custom links and archives.
+ *     @type string $object_type post_type, taxonomy, post_type_archive, author, home or empty string.
+ *     @type int    $object_id   Post, term or user ID, 0 for custom links and archives.
  *     @type string $object_name Post type or taxonomy name.
  * }
  */
@@ -1181,6 +1181,16 @@ function silver_get_link_data( $atts ) {
 				$data['url']         = $url;
 				$data['object_type'] = 'post_type_archive';
 				$data['object_name'] = $post_type;
+			}
+			break;
+
+		case 'author':
+			// Author page: a chosen user, or "current" (the author being viewed).
+			$author = function_exists( 'silver_ux_author_id' ) ? silver_ux_author_id( $atts['link_author'] ?? '' ) : 0;
+			if ( $author && get_userdata( $author ) ) {
+				$data['url']         = get_author_posts_url( $author );
+				$data['object_type'] = 'author';
+				$data['object_id']   = $author;
 			}
 			break;
 
@@ -1294,6 +1304,9 @@ function silver_get_link_title( $atts ) {
 			$post_type = get_post_type_object( $data['object_name'] );
 
 			return $post_type ? esc_html( $post_type->labels->name ) : '';
+
+		case 'author':
+			return esc_html( (string) get_the_author_meta( 'display_name', $data['object_id'] ) );
 
 		case 'home':
 			return (string) get_bloginfo( 'name' );
