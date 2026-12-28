@@ -644,7 +644,7 @@ function silver_single_post_meta() {
 		<?php else : ?>
 		<span class="entry-meta__author byline vcard">
 		<?php endif; ?>
-			<?php echo get_avatar( $author_id, 64, '', '', array( 'class' => 'entry-meta__avatar' ) ); ?>
+			<?php echo silver_author_avatar( $author_id, 64, 'entry-meta__avatar' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in the function. ?>
 			<span class="fn"><?php echo esc_html( get_the_author() ); ?></span>
 		<?php echo $author_link ? '</a>' : '</span>'; ?>
 		<?php echo implode( '', $items ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above. ?>

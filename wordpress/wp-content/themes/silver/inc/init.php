@@ -92,6 +92,7 @@ if ( is_woocommerce_activated() ) { require get_template_directory() . '/inc/hel
   require get_template_directory() . '/inc/structure/structure-header.php';
   require get_template_directory() . '/inc/structure/structure-pages.php';
   require get_template_directory() . '/inc/structure/structure-posts.php';
+  require get_template_directory() . '/inc/structure/structure-related-posts.php';
   require get_template_directory() . '/inc/structure/structure-term-blocks.php';
   require get_template_directory() . '/inc/structure/structure-search-types.php';
   require get_template_directory() . '/inc/structure/structure-breadcrumbs-visibility.php';
@@ -167,6 +168,7 @@ require get_template_directory() . '/inc/shortcodes/ux_lottie.php';
 require get_template_directory() . '/inc/shortcodes/post_item.php';
 require get_template_directory() . '/inc/shortcodes/term_item.php';
 require get_template_directory() . '/inc/shortcodes/ux_posts.php';
+require get_template_directory() . '/inc/shortcodes/user_meta.php';
 require get_template_directory() . '/inc/shortcodes/ux_mega_menu.php';
 require get_template_directory() . '/inc/shortcodes/ux_shortcode.php';
 require get_template_directory() . '/inc/shortcodes/ux_counter.php';

@@ -62,23 +62,41 @@ if ( $silver_footer_meta || $silver_share ) : ?>
 	</footer>
 <?php endif; ?>
 
-<?php if ( get_theme_mod( 'blog_author_box', 1 ) ) :
+<?php
+// Author: photo, name, job title, biography (user profile) and the link to
+// the author page with the number of posts.
+if ( get_theme_mod( 'blog_author_box', 1 ) ) :
 	$silver_author_id   = (int) get_the_author_meta( 'ID' );
 	$silver_author_desc = get_the_author_meta( 'description' );
+	$silver_author_job  = (string) get_user_meta( $silver_author_id, SILVER_AUTHOR_JOB, true );
+	$silver_author_url  = silver_blog_author_link_enabled() ? get_author_posts_url( $silver_author_id ) : '';
 	?>
 	<div class="entry-author author-box">
 		<div class="blog-author-image">
-			<?php echo get_avatar( $silver_author_id, apply_filters( 'silver_author_bio_avatar_size', 144 ) ); ?>
+			<?php echo silver_author_avatar( $silver_author_id, (int) apply_filters( 'silver_author_bio_avatar_size', 144 ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in the function. ?>
 		</div>
 		<div class="entry-author__body">
 			<span class="entry-author__label"><?php esc_html_e( 'Written by', 'silver' ); ?></span>
-			<div class="author-name heading-font"><?php the_author_meta( 'display_name' ); ?></div>
+			<div class="author-name heading-font">
+				<?php if ( $silver_author_url ) : ?>
+					<a href="<?php echo esc_url( $silver_author_url ); ?>" rel="author"><?php the_author_meta( 'display_name' ); ?></a>
+				<?php else : ?>
+					<?php the_author_meta( 'display_name' ); ?>
+				<?php endif; ?>
+			</div>
+			<?php if ( '' !== $silver_author_job ) : ?>
+				<div class="entry-author__job"><?php echo esc_html( $silver_author_job ); ?></div>
+			<?php endif; ?>
 			<?php if ( $silver_author_desc ) : ?>
 				<p class="author-desc"><?php echo wp_kses_post( $silver_author_desc ); ?></p>
 			<?php endif; ?>
-			<?php if ( silver_blog_author_link_enabled() ) : ?>
-			<a class="entry-author__link" href="<?php echo esc_url( get_author_posts_url( $silver_author_id ) ); ?>">
-				<?php esc_html_e( 'View all posts', 'silver' ); ?> <?php echo get_silver_icon( 'icon-angle-right' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+			<?php if ( $silver_author_url ) : ?>
+			<a class="entry-author__link" href="<?php echo esc_url( $silver_author_url ); ?>">
+				<?php
+				/* translators: %s: number of posts of the author. */
+				echo esc_html( sprintf( __( 'Xem hồ sơ và %s bài viết', 'silver' ), number_format_i18n( count_user_posts( $silver_author_id, 'post', true ) ) ) );
+				?>
+				<?php echo get_silver_icon( 'icon-angle-right' ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 			</a>
 			<?php endif; ?>
 		</div>
@@ -88,3 +106,8 @@ if ( $silver_footer_meta || $silver_share ) : ?>
 <?php if ( get_theme_mod( 'blog_single_next_prev_nav', 1 ) ) :
 	silver_content_nav( 'nav-below' );
 endif; ?>
+
+<?php
+// Related posts at the end of the article (inc/structure/structure-related-posts.php).
+silver_related_posts( 'article' );
+?>

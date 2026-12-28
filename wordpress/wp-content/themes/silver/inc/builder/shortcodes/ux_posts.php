@@ -285,6 +285,13 @@ add_ux_builder_shortcode('ux_posts', array(
 					'description' => __('-1 để lấy tất cả.', 'silver'),
 					'default'     => '8',
 				),
+				'author'    => array(
+					'type'        => 'select',
+					'heading'     => __('Tác giả', 'silver'),
+					'description' => __('Chỉ lấy bài của một tác giả. "Tác giả đang xem": trang tác giả hoặc bài đang mở.', 'silver'),
+					'default'     => '',
+					'options'     => silver_ux_author_options(__('Tất cả', 'silver')),
+				),
 				'offset'    => array(
 					'type'       => 'textfield',
 					'heading'    => __('Offset', 'silver'),

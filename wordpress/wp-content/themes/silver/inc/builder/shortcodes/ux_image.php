@@ -26,9 +26,28 @@ add_ux_builder_shortcode('ux_image', array(
 
     'options' => array(
 
+        // Ảnh tác giả: field ảnh trong hồ sơ, đổi ảnh ở đó thì mọi chỗ đổi theo.
+        'image_source' => array(
+            'type' => 'select',
+            'heading' => __('Nguồn ảnh', 'silver'),
+            'default' => '',
+            'options' => array(
+                ''       => __('Thư viện', 'silver'),
+                'author' => __('Ảnh tác giả', 'silver'),
+            ),
+        ),
+        'author' => array(
+            'type' => 'select',
+            'heading' => __('Tác giả', 'silver'),
+            'description' => __('Lấy ảnh trong hồ sơ người dùng. Chưa có ảnh thì hiện chữ viết tắt của tên.', 'silver'),
+            'conditions' => 'image_source === "author"',
+            'default' => 'current',
+            'options' => array_diff_key(silver_ux_author_options(''), array('' => 0)),
+        ),
         'image_id' => array(
             'type' => 'image',
             'heading' => __('Image'),
+            'conditions' => 'image_source !== "author"',
             'default' => ''
         ),
         'image_size' => array(
