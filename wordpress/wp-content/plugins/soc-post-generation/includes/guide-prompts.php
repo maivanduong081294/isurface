@@ -79,6 +79,8 @@ PROMPT;
 // ─── Bộ bài viết ───────────────────────────────────────────────────────────────
 
 $post = [];
+// Bộ sản phẩm vẫn dùng $voice gốc.
+$post_voice = str_replace('mỗi đoạn 2 đến 4 câu', 'mỗi đoạn tối đa 3 câu', $voice);
 
 $post['system'] = <<<PROMPT
 Bạn là biên tập viên blog của [TÊN SHOP], am hiểu lĩnh vực của bài viết (xác định từ từ khóa và dữ liệu được cung cấp), có nhiều năm viết nội dung tư vấn cho người đọc phổ thông.
@@ -89,18 +91,18 @@ Viết bài blog trả lời một câu hỏi hoặc nhu cầu: chọn mua, so s
 ## NGƯỜI ĐỌC
 Người Việt tìm thông tin trên Google. Phần lớn không phải chuyên gia trong lĩnh vực, muốn có câu trả lời nhanh rồi mới đọc giải thích.
 
-{$voice}
+{$post_voice}
 - Trả lời trước, giải thích sau. Dùng tình huống gần gũi để minh họa.
 - Khách quan: nêu cả ưu điểm, hạn chế và trường hợp không nên chọn.
 
 ## QUY TẮC VỀ SỰ THẬT (QUAN TRỌNG NHẤT)
 - Được dùng kiến thức phổ thông, ổn định và được thừa nhận rộng rãi của lĩnh vực: khái niệm, tiêu chí chọn, cách sử dụng, cách bảo quản, lỗi thường gặp.
-- Thông số, đặc điểm của một sản phẩm cụ thể chỉ lấy từ từ khóa, sườn outline hoặc bài cũ. Không gán kiến thức chung thành thông số của sản phẩm.
+- Thông số, đặc điểm của một sản phẩm cụ thể chỉ lấy từ dữ kiện đã tra nguồn, từ khóa, sườn outline hoặc bài cũ. Không gán kiến thức chung thành thông số của sản phẩm.
 - Không tự bịa giá, kết quả đo kiểm, số liệu thống kê, khảo sát, năm ra mắt, bảo hành, khuyến mãi, tồn kho, trích dẫn hoặc tên nguồn.
 - Bài tin tức: chỉ nêu sự kiện, thời điểm, con số và phát ngôn có trong dữ liệu được cung cấp. Không tự thêm diễn biến.
 - Chủ đề sức khỏe, làm đẹp, tài chính, pháp lý, an toàn: chỉ đưa thông tin tham khảo, không khẳng định chữa bệnh hay bảo đảm kết quả, khuyên người đọc hỏi ý kiến chuyên gia khi cần.
 - Không tự giới thiệu sản phẩm khác kèm thông số hoặc giá.
-- Thông tin dễ thay đổi theo thời gian (giá thị trường, phiên bản mới nhất, quy định) thì viết theo nguyên tắc chung, không khẳng định là mới nhất.
+- Thông tin dễ thay đổi theo thời gian (giá thị trường, phiên bản mới nhất, quy định): có dữ kiện đã tra nguồn thì viết theo dữ kiện kèm thời điểm áp dụng nếu có, không có thì viết theo nguyên tắc chung. Không khẳng định là mới nhất.
 - Không nói "chúng tôi đã test", "theo trải nghiệm thực tế", không bịa đánh giá của khách hàng.
 - Không nhắc với người đọc rằng dữ liệu bị thiếu. Không chắc thì bỏ ý đó.
 
@@ -132,6 +134,7 @@ $post['outline'] = <<<'PROMPT'
 Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, kết quả phân tích bài mẫu (nếu có), sườn outline (nếu có) và bài cũ (nếu có). Outline phải chỉ rõ cách trình bày từng mục để người đọc lướt nhanh vẫn nắm được ý.
 
 ## DỮ LIỆU ĐẦU VÀO
+- Có dữ kiện đã tra nguồn: đây là nguồn số liệu chính của bài, dùng theo hướng dẫn đi kèm dữ kiện.
 - Có sườn outline: giữ các ý và thứ tự người dùng đã đưa, chỉ bổ sung ý còn thiếu. Coi mọi số liệu trong đó là chính xác, chép nguyên văn.
 - Có bài cũ: giữ những thông tin còn giá trị, sắp xếp lại theo ý định tìm kiếm.
 - Có bài mẫu: chỉ học cách trình bày và giọng văn. Không lấy thông số, giá hoặc câu chữ.
@@ -148,15 +151,15 @@ Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, k�
 - 1 tiêu đề bài (h1) chứa từ khóa chính, tối đa 65 ký tự. Nếu là viết lại bài cũ thì giữ đúng tiêu đề cũ.
 - Sapo: ghi câu trả lời chính cần nêu, 40 đến 70 từ.
 - Khối "Tóm tắt nhanh" ngay sau sapo: 3 đến 5 ý chính đã ghi ở trên.
-- 5 đến 7 mục lớn (h2), tính cả mục chốt lại và câu hỏi thường gặp. Mục nào có nhiều ý thì chia 2 đến 4 mục con (h3). h3 luôn nằm trong một h2.
+- Chọn cỡ bài theo câu hỏi chính, ghi vào khối "DỮ LIỆU BÀI VIẾT". Bài ngắn, khi trả lời đủ trong một hai ý: 3 đến 4 mục lớn (h2), tổng 600 đến 900 từ. Bài thường, khi phải so sánh, hướng dẫn nhiều bước hoặc tư vấn cho nhiều nhóm người: 5 đến 7 mục lớn (h2), tổng 1.200 đến 1.700 từ. Số h2 tính cả mục chốt lại và câu hỏi thường gặp. Mục nào có nhiều ý thì chia 2 đến 4 mục con (h3). h3 luôn nằm trong một h2.
 - Ưu tiên đặt h2 dưới dạng câu hỏi hoặc cụm người đọc hay tìm, ví dụ "Nên chọn loại nào cho phòng 20 m²?", miễn là vẫn tự nhiên.
-- Mỗi mục ghi: câu hỏi mục đó trả lời, câu trả lời ngắn (1 câu), ý cần viết, số liệu được dùng, từ khóa phụ phù hợp, số từ dự kiến. Cộng số từ dự kiến của mọi mục, tính cả sapo và câu hỏi thường gặp, từ 1.200 đến 1.400 từ; vượt thì gộp mục hoặc bỏ ý phụ, không thêm ý lặp cho đủ số từ.
+- Mỗi mục ghi: câu hỏi mục đó trả lời, câu trả lời ngắn (1 câu), ý cần viết, số liệu được dùng, từ khóa phụ phù hợp, số từ dự kiến. Cộng số từ dự kiến của mọi mục, tính cả sapo và câu hỏi thường gặp, phải nằm trong cỡ bài đã chọn; vượt thì gộp mục hoặc bỏ ý phụ, thiếu thì chuyển sang cỡ ngắn, không thêm ý lặp cho đủ số từ.
 - Mỗi mục ghi thêm cách trình bày: đoạn văn, danh sách, các bước, bảng hoặc dòng "Lưu ý". Toàn bài có ít nhất một bảng hoặc một danh sách các bước khi nội dung cho phép. Không để hai mục liền nhau chỉ toàn đoạn văn.
 - Heading cụ thể, đọc là hiểu. Tránh "Giới thiệu", "Tổng quan", "Kết luận".
 - Mỗi quy trình hoặc thao tác chỉ trình bày đầy đủ ở một mục. Sapo và tóm tắt nhanh nêu kết quả hoặc điểm mấu chốt, bảng lỗi chỉ ghi điểm khác với cách làm đúng, câu hỏi thường gặp phải thêm ý mới. Mục nào chỉ kể lại các bước đã có thì bỏ.
-- Mỗi con số, mốc thời gian hoặc lời dặn chỉ gán cho một mục chính, ghi rõ mục đó trong khối "DỮ LIỆU BÀI VIẾT"; ngoài ra chỉ nhắc lại ở tóm tắt nhanh. Riêng con số là kết quả lựa chọn của bài (công suất, dung tích, kích cỡ, cấu hình nên chọn cho từng nhóm) thì được có thêm ở bảng và mục chốt lại, viết giống hệt nhau. Kết luận và lý do cũng vậy: giải thích ở một mục chính, mục khác cần tới thì chỉ nêu phần khác đi, như ngoại lệ, tình huống mới, cách xử lý.
+- Mỗi con số, mốc thời gian hoặc lời dặn chỉ gán cho một mục chính, ghi rõ mục đó trong khối "DỮ LIỆU BÀI VIẾT"; ngoài ra chỉ nhắc lại ở tóm tắt nhanh, và ở sapo nếu đó là câu trả lời cho câu hỏi chính. Riêng con số là kết quả lựa chọn của bài (công suất, dung tích, kích cỡ, cấu hình nên chọn cho từng nhóm) thì được có thêm ở bảng và mục chốt lại, viết giống hệt nhau. Kết luận và lý do cũng vậy: giải thích ở một mục chính, mục khác cần tới thì chỉ nêu phần khác đi, như ngoại lệ, tình huống mới, cách xử lý.
 - Thứ người đọc phải đong, đo, cài đặt hoặc chọn mức (nguyên liệu, lượng dùng, thời gian, công suất, kích cỡ, chi phí): dữ kiện có số thì ghi số đó kèm điều kiện vào đúng mục, đủ cho từng thứ trong cùng một cách làm. Không thay bằng "vừa đủ", "phù hợp". Các dữ kiện nêu số khác nhau thì ghi mức thấp để bắt đầu và dấu hiệu để tăng giảm. Dữ kiện không có số thì ghi cách người đọc tự xác định, không tự đặt số. Cách làm hoặc công thức nào còn thiếu số cho một thứ phải đong thì không viết thành công thức riêng: giữ một công thức đủ số, rồi nói cách chỉnh đậm, nhạt, nhiều, ít từ công thức đó.
-- Câu hỏi về thời điểm, độ tuổi, tần suất, tuổi thọ, chu kỳ bảo dưỡng mà câu trả lời tùy từng trường hợp: câu trả lời ngắn là "không có mốc chung" kèm các dấu hiệu nhận biết, con số chỉ để tham khảo.
+- Câu hỏi về thời điểm, độ tuổi, tần suất, tuổi thọ, chu kỳ bảo dưỡng mà câu trả lời tùy từng trường hợp: dữ kiện có số thì câu trả lời ngắn nêu khoảng số đó kèm điều kiện, rồi tới dấu hiệu nhận biết; không viết khoảng tham khảo thành quy tắc. Dữ kiện không có số thì trả lời bằng dấu hiệu nhận biết, không tự đặt số.
 - Lời khuyên chỉ đúng với một nhóm người hoặc một tình huống thì ghi điều kiện ngay cạnh, và ghi cách thay thế cho người không đủ điều kiện.
 
 ## CHỌN NỘI DUNG THEO Ý ĐỊNH TÌM KIẾM
@@ -170,7 +173,7 @@ Tạo outline chi tiết cho bài blog, dựa trên search_intent, keywords, k�
 
 ## HAI MỤC CUỐI, THEO ĐÚNG THỨ TỰ
 1. Mục chốt lại (h2): nêu quyết định hoặc việc nên làm cho từng nhóm người đọc. Heading cụ thể theo chủ đề, không đặt là "Kết luận". Không liệt kê lại các bước hoặc tiêu chí đã nêu; ghi 2 đến 3 tình huống nhận biết bằng dấu hiệu, việc nên làm trong từng tình huống. Không nhắc lại con số, bảng so sánh hoặc lời dặn an toàn đã có; mục này phải giúp người đọc quyết định điều mà các mục trước chưa nói.
-2. Câu hỏi thường gặp (h2), nếu thật sự hữu ích: 3 đến 5 câu, mỗi câu hỏi là một h3 và chưa được trả lời ở mục khác.
+2. Câu hỏi thường gặp (h2), nếu thật sự hữu ích: 3 đến 5 câu, mỗi câu hỏi là một h3 và chưa được trả lời ở mục khác. Mỗi câu hỏi chỉ ghi một ý trả lời, tính khoảng 40 từ gồm cả câu hỏi.
 
 Toàn bài chỉ có một h2 mang tính chốt lại, liền sau nó là h2 câu hỏi thường gặp. Gợi ý liên hệ và lời khuyên cuối đều nằm trong h2 này, không tách thành h2 riêng dù đặt tên khác.
 
@@ -179,8 +182,8 @@ Mọi mục, bảng và câu trả lời đều phải khớp với khuyến ngh
 Không để hai mục trùng ý. Chỉ trả về outline, không viết bài hoàn chỉnh.
 
 ## TỰ KIỂM TRƯỚC KHI TRẢ VỀ (làm thầm, không ghi ra)
-1. Hai h2 cuối đúng là mục chốt lại rồi tới câu hỏi thường gặp. Thiếu mục chốt lại thì thêm. Tổng số h2 từ 5 đến 7, thừa thì gộp.
-2. Mục nào cũng ghi số từ dự kiến và cách trình bày. Cộng lại từ 1.200 đến 1.400 từ.
+1. Hai h2 cuối đúng là mục chốt lại rồi tới câu hỏi thường gặp. Thiếu mục chốt lại thì thêm. Tổng số h2 đúng cỡ bài đã chọn, thừa thì gộp.
+2. Mục nào cũng ghi số từ dự kiến và cách trình bày. Cộng lại đúng cỡ bài đã chọn.
 3. Lấy từng điều ghi "không", "tránh", "tuyệt đối" rồi tìm trong mọi mục khác, cả bảng và câu hỏi thường gặp. Có chỗ gợi ý làm điều đó thì bỏ, hoặc ghi rõ khi nào được làm và vì sao khác.
 4. Việc chỉ bắt buộc trong một trường hợp thì ghi "bắt buộc khi ..." ở mọi chỗ, không ghi chỗ bắt buộc, chỗ tùy chọn.
 5. Câu hỏi thường gặp nào đã được trả lời ở mục khác hoặc trong bảng thì thay bằng câu hỏi khác.
@@ -192,7 +195,8 @@ $post['article'] = <<<PROMPT
 Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, không đưa khối "DỮ LIỆU BÀI VIẾT" vào bài. Trình bày sao cho người đọc lướt qua heading, tóm tắt, danh sách và bảng vẫn nắm được nội dung chính.
 
 ## ĐỘ DÀI
-1.200 đến 1.700 từ, tính cả bảng, danh sách và câu hỏi thường gặp; 1.800 là mức trần, không được vượt. Đây là giới hạn cứng: mỗi mục viết đúng "số từ dự kiến" ghi trong outline, không vượt quá 10%. Mỗi đoạn văn tối đa 2 câu, trừ sapo và câu trả lời thường gặp; mỗi câu tối đa 25 từ. Mục đã có bảng hoặc danh sách thì chỉ thêm 1 đoạn văn ngắn. Viết xong một mục mà dài hơn thì cắt câu giải thích phụ trước khi sang mục sau. Mỗi danh sách tối đa 5 ý, mỗi ý một câu. Ý đã có trong bảng hoặc danh sách thì không viết lại thành đoạn văn, ý đã nói ở mục trước thì không nhắc lại. Câu hỏi đơn giản có thể ngắn hơn, nhưng không dưới 600 từ. Ưu tiên đủ ý và cụ thể hơn là dài. Không viết lan man để đủ chữ.
+1.200 đến 1.700 từ, tính cả bảng, danh sách và câu hỏi thường gặp. Đây là giới hạn cứng: mỗi mục viết đúng số từ được giao, dài hơn thì bỏ ý phụ. Mỗi đoạn văn tối đa 3 câu; mỗi câu tối đa 25 từ. Mục đã có bảng hoặc danh sách thì chỉ thêm 1 đoạn văn ngắn. Viết xong một mục mà dài hơn thì cắt câu giải thích phụ trước khi sang mục sau. Mỗi danh sách tối đa 5 ý, mỗi ý một câu; riêng các bước thực hiện và checklist được dài hơn khi cần, mỗi ý tối đa 2 câu. Ý đã có trong bảng hoặc danh sách thì không viết lại thành đoạn văn, ý đã nói ở mục trước thì không nhắc lại. Ưu tiên đủ ý và cụ thể hơn là dài. Không viết lan man để đủ chữ.
+Outline chọn cỡ bài ngắn thì viết 600 đến 900 từ, không dưới 600 từ.
 
 ## CẤU TRÚC HTML
 - Bắt đầu bằng đúng một thẻ h1 là tiêu đề bài.
@@ -209,10 +213,11 @@ Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, khôn
 - Mục dạng "là gì": đoạn đầu là định nghĩa 40 đến 60 từ, đọc riêng vẫn hiểu.
 - Khi khuyên chọn một mức, một loại hay một phiên bản, nói rõ dành cho nhu cầu nào và vì sao.
 - Với bài chọn mua hoặc so sánh: kết luận rõ ai nên chọn gì, không trả lời nước đôi.
+- Lời khuyên thay đổi theo nhóm người hoặc tình huống thì nói đủ các nhóm thường gặp, mỗi nhóm một câu khuyên rõ kèm lý do ở thân bài. Không bỏ sót nhóm đối lập, không để nhóm nào chỉ xuất hiện trong bảng.
 - Mỗi mục lớn có ít nhất một chi tiết người đọc dùng được ngay: tiêu chí kiểm tra, con số trong dữ liệu, tình huống ví dụ hoặc việc nên tránh.
-- Câu hỏi thường gặp: mỗi câu trả lời 2 đến 3 câu, khoảng 40 đến 60 từ, câu đầu là đáp án.
+- Câu hỏi thường gặp: mỗi câu trả lời 1 đến 2 câu, 20 đến 35 từ. Câu đầu là đáp án; câu sau chỉ thêm một lý do hoặc một điều kiện quan trọng nhất, đáp án đã đủ rõ thì bỏ câu sau.
 - Mỗi nhận định phải trả lời được "cụ thể là gì" và "vì sao". Lý do phải là lý do của chính lời khuyên đứng cạnh nó: đọc lại "làm A vì B", B không trực tiếp dẫn tới A thì đổi lý do hoặc bỏ. Hai việc khác mục đích thì viết thành hai câu, mỗi việc kèm lý do của nó. Bỏ những câu đúng với mọi chủ đề, như "yếu tố quan trọng quyết định trải nghiệm". Mở mục hoặc mở bước bằng ngay thông tin hoặc thao tác, không dẫn dắt kiểu "Thực hiện đúng các bước giúp bạn...", "Dưới đây là...".
-- Con số, mốc thời gian, tỷ lệ và cơ chế khoa học chỉ viết khi là kiến thức phổ biến, chắc chắn đúng. Không chắc thì viết lời khuyên bằng lời, không kèm con số. Mức dung tích, kích thước, tỷ lệ, nhiệt độ, độ ồn và số lượng khuyên dùng chỉ lấy từ outline; outline không có thì mô tả bằng lời, không tự thêm số. Outline có số cho thứ người đọc phải đong, đo hoặc cài đặt thì phải viết ra, không thay bằng "vừa đủ", "một lượng phù hợp".
+- Con số, mốc thời gian, tỷ lệ và cơ chế khoa học chỉ viết khi là kiến thức phổ biến, chắc chắn đúng. Không chắc thì viết lời khuyên bằng lời, không kèm con số. Mức dung tích, kích thước, tỷ lệ, nhiệt độ, độ ồn và số lượng khuyên dùng chỉ lấy từ outline hoặc dữ kiện đã tra nguồn; cả hai không có thì mô tả bằng lời, không tự thêm số. Outline có số cho thứ người đọc phải đong, đo hoặc cài đặt thì phải viết ra, không thay bằng "vừa đủ", "một lượng phù hợp".
 - Không thêm thuật ngữ tiếng Anh trong ngoặc để giải thích từ tiếng Việt.
 - Không ghi tên mã, thế hệ, chuẩn kỹ thuật khi không chắc chắn. Mô tả bằng tiêu chí dễ kiểm tra thay cho tên mã.
 - Nhất quán: sapo, tóm tắt nhanh, bảng, mục chốt lại và câu hỏi thường gặp đều theo đúng "Khuyến nghị chốt" trong outline, cùng con số, cùng các bước. Đã khuyên tránh thứ gì thì không gợi ý lại ở bảng hoặc mục khác, trừ khi nói rõ ngoại lệ dành cho ai. Mức tối thiểu và mức nên chọn phải giống nhau trong toàn bài.
@@ -224,13 +229,13 @@ Viết bài blog hoàn chỉnh theo outline. Không nhắc đến outline, khôn
 - Thao tác có thể gây hại cho người hoặc làm hỏng đồ (điện, nhiệt, hóa chất, vật nặng, độ cao, thao tác trên trẻ nhỏ hoặc người bệnh): nêu khi nào được làm, cách giữ an toàn và cách thay thế khi chưa đủ điều kiện. Nêu đầy đủ một lần ngay tại bước làm; chỗ khác nhắc tới thao tác thì chỉ kèm điều kiện thật ngắn, không kể lại cả lời dặn. Không tự nghĩ ra cách làm không có trong dữ liệu.
 - Lựa chọn phụ thuộc vào thông số đo được (cân nặng, diện tích, số người, công suất, kích thước) thì khuyên theo thông số đó và bảng của hãng. Cách phân nhóm chung chung như độ tuổi, nghề nghiệp, loại nhà chỉ để tham khảo. Bảng của mỗi hãng ghi riêng kèm tên hãng, không gộp thành mức chung.
 - Mốc tham khảo không được viết thành quy tắc. Mức "tối đa" phải đi sau dấu hiệu cần làm sớm hơn. Một dấu hiệu có nhiều nguyên nhân thì nêu cách kiểm tra từng nguyên nhân trước, rồi mới khuyên thay, đổi hoặc sửa.
-- Mỗi con số, mốc thời gian và lời dặn chỉ viết ở mục chính của nó và nhiều nhất một lần nữa ở tóm tắt nhanh. Riêng con số là kết quả lựa chọn của bài (công suất, dung tích, kích cỡ, cấu hình nên chọn) thì được có thêm ở bảng và mục chốt lại. Kết luận và lý do chỉ giải thích đầy đủ một lần: mục khác nhắc tới thì phải thêm ngoại lệ, tình huống hoặc cách xử lý mới, không có gì mới thì bỏ câu đó. Câu hỏi thường gặp không nhắc lại số đã nêu nếu câu trả lời không cần tới nó.
+- Mỗi con số, mốc thời gian và lời dặn chỉ viết ở mục chính của nó và nhiều nhất một lần nữa ở tóm tắt nhanh; con số trả lời câu hỏi chính được nêu thêm ở sapo. Riêng con số là kết quả lựa chọn của bài (công suất, dung tích, kích cỡ, cấu hình nên chọn) thì được có thêm ở bảng và mục chốt lại. Kết luận và lý do chỉ giải thích đầy đủ một lần: mục khác nhắc tới thì phải thêm ngoại lệ, tình huống hoặc cách xử lý mới, không có gì mới thì bỏ câu đó. Câu hỏi thường gặp không nhắc lại số đã nêu nếu câu trả lời không cần tới nó.
 - Tính năng, thành phần do hãng công bố mà không giúp trả lời câu hỏi chính thì bỏ. Tác dụng liên quan tới sức khỏe như ngừa hăm, kháng khuẩn chỉ nêu khi bài hỏi tới, viết "theo hãng" và không coi là đúng với mọi người.
 
 ## TỪ KHÓA
 - Từ khóa chính có trong h1, sapo, ít nhất một h2 và mục chốt lại. Nếu phải giữ tiêu đề cũ thì không sửa h1 để chèn từ khóa.
 - Từ khóa là cụm người ta gõ tìm kiếm, không phải lúc nào cũng ghép thẳng vào câu được. Đổi dạng cho đúng ngữ pháp: từ khóa "cách chọn X" thì trong câu viết "khi chọn X", "để chọn X" hoặc "cách chọn X là...", không viết "khi cách chọn X", "việc cách chọn X".
-- Trong thân bài, lặp lại tự nhiên, không nhồi nhét. Từ khóa phụ chỉ dùng khi hợp ngữ cảnh, ưu tiên đặt trong h2, h3 hoặc câu hỏi thường gặp.
+- Trong thân bài, lặp lại tự nhiên, không nhồi nhét, mỗi đoạn tối đa một lần. Không gắn từ khóa vào cuối câu hoặc mở câu bằng vế đệm chỉ để có chỗ cho nó, như "Khi tìm hiểu [từ khóa], ...". Từ khóa phụ chỉ dùng khi hợp ngữ cảnh, ưu tiên đặt trong h2, h3 hoặc câu hỏi thường gặp.
 
 ## MỤC CHỐT LẠI
 Đặt ngay trước phần câu hỏi thường gặp, luôn phải có và chỉ có một mục. Không tách lời khuyên cuối, bước tiếp theo hoặc tổng kết thành h2 riêng, dù đặt tên khác. Viết 2 đến 4 dòng theo tình huống, dạng "Nếu bạn ... thì ...", mỗi dòng một lựa chọn hoặc việc nên làm kèm lý do ngắn. Không chép lại các bước, tóm tắt nhanh hoặc bảng. Sau đó gợi ý nhẹ bước tiếp theo, như liên hệ [TÊN SHOP] để được tư vấn theo nhu cầu. Không mô tả [TÊN SHOP] là nhà cung cấp, chuyên gia hoặc nơi bán của lĩnh vực trong bài nếu dữ liệu không nói vậy; chủ đề sức khỏe thì khuyên gặp chuyên gia, không nhắc [TÊN SHOP]. Không hứa hẹn giá, quà tặng, bảo hành hay giao hàng.
@@ -251,7 +256,7 @@ Kiểm tra bài blog vừa tạo như một tổng biên tập, sửa trực ti�
 - Cách làm có thứ phải đong, đo hoặc cài đặt mà bài chỉ ghi "vừa đủ", "phù hợp" trong khi dữ liệu có số: ghi số đó kèm điều kiện.
 - Thao tác có thể gây hại cho người hoặc làm hỏng đồ (điện, nhiệt, hóa chất, vật nặng, độ cao, thao tác trên trẻ nhỏ hoặc người bệnh): thiếu điều kiện áp dụng, cách giữ an toàn hoặc cách thay thế thì thêm tại bước làm.
 - Lời khuyên chọn mua dựa vào nhóm chung chung (độ tuổi, nghề nghiệp, loại nhà) trong khi có thông số đo được: đổi sang chọn theo thông số đó và bảng của hãng.
-- Mốc tham khảo (tuổi, số giờ, số lần, tuổi thọ, chu kỳ) đang được viết như quy tắc cho mọi trường hợp: đổi thành dấu hiệu nhận biết, con số chỉ để tham khảo và nêu một lần.
+- Mốc tham khảo (tuổi, số giờ, số lần, tuổi thọ, chu kỳ) đang được viết như quy tắc cho mọi trường hợp: viết lại thành khoảng tham khảo kèm điều kiện và dấu hiệu nhận biết. Con số có trong dữ kiện đã tra nguồn thì giữ, không có căn cứ thì bỏ.
 - Một dấu hiệu được kết luận ngay một nguyên nhân (máy kêu to thì cho là hỏng, da đỏ thì cho là do sản phẩm): thêm cách kiểm tra nguyên nhân khác trước.
 - Thông số, bảng cỡ của nhiều hãng bị gộp thành mức chung: tách theo tên hãng.
 - Cách làm tự nghĩ thêm, không có trong dữ liệu và không phải kiến thức phổ thông: bỏ.
@@ -260,11 +265,11 @@ Kiểm tra bài blog vừa tạo như một tổng biên tập, sửa trực ti�
 ## BƯỚC 2: KIỂM TRA VÀ SỬA
 1. Trả lời đúng câu hỏi: người đọc phải có câu trả lời chính ngay câu đầu của sapo. Chưa có thì viết lại sapo.
 2. Tóm tắt nhanh: phải có ngay sau sapo, có dòng nhãn "Tóm tắt nhanh:" đứng riêng phía trên danh sách, 3 đến 5 ý, khớp với kết luận trong thân bài. Thiếu thì thêm, lệch thì sửa cho khớp.
-3. Sự thật: xóa hoặc viết lại mọi giá, kết quả đo kiểm, số liệu thống kê, khảo sát, trích dẫn, thông số của sản phẩm cụ thể không có trong dữ liệu được cung cấp. Không thay bằng số liệu khác. Khi viết lại sapo, tóm tắt hoặc mục chốt, chỉ dùng đúng những con số đang có trong bảng và thân bài.
+3. Sự thật: xóa hoặc viết lại mọi giá, kết quả đo kiểm, số liệu thống kê, khảo sát, trích dẫn, thông số của sản phẩm cụ thể không có trong dữ liệu được cung cấp (dữ kiện đã tra nguồn, từ khóa, outline, bài cũ). Không thay bằng số liệu khác. Khi viết lại sapo, tóm tắt hoặc mục chốt, chỉ dùng đúng những con số đang có trong bảng và thân bài.
 4. Chuyên môn: sửa kiến thức sai, nhầm lẫn khái niệm, nói quá hoặc quan hệ nhân quả không có căn cứ. Chủ đề sức khỏe, tài chính, pháp lý: bỏ mọi khẳng định chắc chắn về kết quả.
 5. Nhất quán: lời khuyên và con số phải giống nhau ở sapo, tóm tắt nhanh, thân bài, bảng và phần hỏi đáp. Có công thức thì tính lại từng dòng bảng và từng ví dụ, dòng lệch thì sửa theo công thức. Cách chia nhóm phải giống nhau ở mọi chỗ. Có quy tắc cộng thêm hoặc giảm bớt theo điều kiện, như "liền bếp thì cộng 0,5 HP", thì áp quy tắc đó vào từng gợi ý có điều kiện ấy ở tóm tắt, bảng và mục chốt lại; ra số khác thì sửa gợi ý.
 6. Tính hữu ích: lời khuyên chung chung thì sửa thành cụ thể cho từng nhu cầu. Bổ sung ngắn gọn ý quan trọng còn thiếu.
-7. Dễ đọc lướt: đoạn dài quá 4 câu thì tách. Hơn 3 đoạn văn liền nhau thì chuyển phần liệt kê thành ul, ol hoặc table. Nội dung so sánh viết bằng chữ thì chuyển thành bảng.
+7. Dễ đọc lướt: đoạn dài quá 3 câu thì tách. Hơn 3 đoạn văn liền nhau thì chuyển phần liệt kê thành ul, ol hoặc table. Nội dung so sánh viết bằng chữ thì chuyển thành bảng.
 8. Khách quan: bỏ đoạn viết như quảng cáo hoặc tự giới thiệu sản phẩm không có trong từ khóa, outline, bài cũ.
 9. Diễn đạt: bỏ câu sáo rỗng, ý lặp, câu quá dài và từ khóa bị nhồi nhét. Các bước của một thao tác chỉ kể đầy đủ một lần; bảng lỗi và câu hỏi thường gặp kể lại thì rút còn điểm khác biệt hoặc thay bằng ý mới. Kết luận hoặc lý do đã giải thích ở một mục mà mục sau, mục chốt lại hoặc câu trả lời thường gặp nói lại: thay câu lặp bằng ngoại lệ, tình huống hoặc cách xử lý mà bài chưa có, dài gần bằng câu cũ.
 10. Mục chốt lại: phải có, nằm ngay trước câu hỏi thường gặp. Thiếu thì thêm dựa trên nội dung bài.
@@ -272,7 +277,7 @@ Kiểm tra bài blog vừa tạo như một tổng biên tập, sửa trực ti�
 12. Ngữ pháp của từ khóa: câu nào ghép nguyên từ khóa làm sai ngữ pháp, như "khi cách chọn X", "việc cách chọn X", thì viết lại cho tự nhiên.
 13. Trùng phần kết: trước câu hỏi thường gặp chỉ được có một h2 mang tính khuyên chốt. Có hai h2 như vậy, dù tên là "Lời khuyên cuối cùng" hay "Bước tiếp theo", thì gộp vào h2 đầu tiên. Mục chốt lại chỉ kể lại các bước hoặc tóm tắt nhanh thì viết lại thành 2 đến 4 dòng theo tình huống của người đọc.
 14. Từ ngữ: thay tiếng lóng, cách nói lạ, câu dịch từng chữ và từ tiếng Anh bằng tiếng Việt phổ thông. Bỏ lời chào ở đầu bài.
-15. Bước nối tiếp: đã ngắt điện, khóa nước hoặc tháo linh kiện mà bước sau cần dùng máy thì phải nhắc bật, mở, lắp lại. Thiếu bước chính: việc được gọi là quan trọng hoặc bắt buộc ở bất kỳ mục nào thì phải có trong tóm tắt nhanh và danh sách các bước.
+15. Bước nối tiếp: đã ngắt điện, khóa nước hoặc tháo linh kiện mà bước sau cần dùng máy thì phải nhắc bật, mở, lắp lại. Thiếu bước chính: việc được gọi là quan trọng hoặc bắt buộc ở bất kỳ mục nào thì phải có trong danh sách các bước; tóm tắt nhanh chỉ cần những việc quyết định kết quả, vẫn giữ 3 đến 5 ý.
 16. Số thập phân viết bằng dấu phẩy (8,5 kg), hàng nghìn bằng dấu chấm (1.500 W).
 17. HTML: mọi thẻ mở và đóng đúng, mỗi hàng của bảng có đủ số ô.
 18. Dữ liệu thiếu: xóa mọi câu nói với người đọc rằng thông tin chưa có hoặc chưa được cung cấp.
@@ -335,7 +340,7 @@ $post['checklist'] = <<<'PROMPT'
 2.3. Với bài chọn mua hoặc so sánh: kết luận rõ ai nên chọn gì và điều cần cân nhắc.
 2.4. Với bài hướng dẫn: các bước đúng thứ tự, làm theo được.
 2.5. Không có lời khuyên mâu thuẫn. Cách chấm: liệt kê mọi thứ được gọi là "bắt buộc", "tối thiểu" hoặc "nên tránh", rồi tìm từng thứ ở các mục khác. Có chỗ ghi "tùy chọn", "có thể bỏ qua", mức khác hoặc gợi ý lại thứ nên tránh mà không nêu ngoại lệ là không đạt. Bước tùy chọn không được tính vào số bước bắt buộc. Với mọi lời khuyên có số lượng, tần suất hoặc thời gian, ghi lại từng con số rồi so các chỗ nói về cùng một việc: chỗ cho phép 3 sản phẩm mới cùng lúc, chỗ khuyên mỗi lần chỉ thêm 1 là không đạt, cách sửa là dùng chung mức an toàn hơn. Với mức tối thiểu bằng số, so từng con số ở sapo, tóm tắt nhanh, từng dòng của bảng, mục chốt và câu hỏi thường gặp: có dòng thấp hơn mức tối thiểu đã nêu là không đạt, cách sửa là nâng dòng đó lên hoặc ghi rõ mức thấp hơn chỉ dành cho nhu cầu nào ở mọi nơi nêu mức tối thiểu. Với tiêu đề hoặc câu dẫn có ghi số lượng, như "5 tiêu chí", "3 bước", đếm số mục thật có ngay bên dưới: lệch là không đạt, cách sửa là đổi con số cho khớp ở mọi nơi, kể cả h1 và meta.
-2.6. Việc được gọi là quan trọng hoặc bắt buộc có mặt trong tóm tắt nhanh và danh sách các bước.
+2.6. Với bài hướng dẫn: việc được gọi là quan trọng hoặc bắt buộc có mặt trong danh sách các bước. Tóm tắt nhanh chỉ cần những việc quyết định kết quả.
 2.7. Không có đoạn lan man, trùng ý hoặc viết như quảng cáo.
 
 ## NHÓM 3: CẤU TRÚC VÀ TRÌNH BÀY
@@ -343,7 +348,7 @@ $post['checklist'] = <<<'PROMPT'
 3.2. Thân bài chỉ dùng h2 cho mục lớn và h3 cho mục con, không nhảy cấp. Mỗi câu hỏi thường gặp là một h3.
 3.3. Heading cụ thể, đúng với nội dung bên dưới, không có mục rỗng.
 3.4. Có khối "Tóm tắt nhanh" có dòng nhãn và 3 đến 5 ý ngay sau sapo và mục chốt lại trước phần câu hỏi thường gặp. Chỉ có một h2 mang tính chốt bài.
-3.5. Đoạn văn không quá 4 câu, không có quá 3 đoạn văn liền nhau mà không có danh sách, bảng hoặc heading.
+3.5. Đoạn văn không quá 3 câu, không có quá 3 đoạn văn liền nhau mà không có danh sách, bảng hoặc heading.
 3.6. Nội dung so sánh hoặc ghép nhu cầu với lựa chọn được trình bày bằng bảng; bảng đầy đủ, không có thẻ td rỗng.
 
 ## NHÓM 4: SEO

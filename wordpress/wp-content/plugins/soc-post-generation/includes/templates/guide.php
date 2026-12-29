@@ -171,18 +171,18 @@ $panel = static function (string $id) use ($current): void {
             </dl>
             <p>Key bị nhà cung cấp từ chối được chuyển sang trạng thái Riêng tư và không dùng nữa. Cột trạng thái cho biết lần gọi gần nhất của từng key.</p>
             <h3>Nên chọn AI nào để viết?</h3>
-            <p>Chọn ở ô <strong>"AI viết nội dung"</strong> của từng cấu hình.</p>
+            <p>Chọn ở ô <strong>"AI viết nội dung"</strong> của từng cấu hình. Lựa chọn nào cũng chạy đủ các bước tra nguồn, viết, soát và sửa, chỉ khác AI thực hiện.</p>
             <dl class="pg-guide-rows">
-                <div><dt>Cả hai</dt><dd>Gemini viết trước, lỗi hoặc hết lượt thì chuyển sang Agnes. Cần key của cả hai.</dd></div>
+                <div><dt>Cả hai</dt><dd>Gemini làm trước ở mọi bước, lỗi hoặc hết lượt thì chuyển sang Agnes. Cần key của cả hai.</dd></div>
                 <div><dt>Gemini viết, Agnes soát lỗi</dt><dd>Tiết kiệm lượt Gemini. Cần key của cả hai.</dd></div>
                 <div><dt>Chỉ Gemini</dt><dd>Gemini viết và sửa bài, bản Lite phân tích và soát lỗi. Chỉ cần key Gemini.</dd></div>
-                <div><dt>Chỉ Agnes</dt><dd>Khi không có key Gemini.</dd></div>
+                <div><dt>Chỉ Agnes</dt><dd>Agnes viết, sửa, lọc nguồn và soát lỗi, không gọi Gemini. Chỉ cần key Agnes, nên có từ 2 key trở lên để chạy nhanh.</dd></div>
             </dl>
             <h3>Viết bài có nguồn tham khảo</h3>
-            <p>Thêm key <strong>Tavily</strong> vào Danh sách API, rồi bật <strong>"Tra nguồn bằng Tavily trước khi viết"</strong> trong cấu hình. Dùng được với "Chỉ Gemini" và "Gemini viết, Agnes soát lỗi", tốn khoảng 4–5 credit mỗi bài.</p>
+            <p>Thêm key <strong>Tavily</strong> vào Danh sách API, rồi bật <strong>"Tra nguồn bằng Tavily trước khi viết"</strong> trong cấu hình. Dùng được với mọi lựa chọn AI, tốn khoảng 4–5 credit mỗi bài.</p>
             <dl class="pg-guide-rows">
                 <div><dt>Hiện mục Nguồn tham khảo cuối bài</dt><dd>Tắt thì bài vẫn viết theo nguồn, chỉ không liệt kê nguồn ở cuối.</dd></div>
-                <div><dt>Nguồn được phép dùng</dt><dd>Chỉ tra trong các trang ghi ở đây. Để trống thì plugin tự tìm trang phù hợp.</dd></div>
+                <div><dt>Nguồn được phép dùng</dt><dd>Chỉ tra trong các trang ghi ở đây. Để trống cả ô này và ô "Trang không lấy" thì plugin chỉ dùng trang của cơ quan nhà nước, tổ chức chuyên môn, hãng và báo chí uy tín.</dd></div>
                 <div><dt>Trang dùng nhưng không ghi nguồn</dt><dd>Vẫn lấy thông tin, nhưng không đưa vào mục Nguồn tham khảo.</dd></div>
                 <div><dt>Trang không lấy</dt><dd>Bỏ hẳn các trang này khi tra nguồn.</dd></div>
             </dl>

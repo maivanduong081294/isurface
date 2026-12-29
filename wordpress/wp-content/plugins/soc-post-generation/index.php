@@ -35,6 +35,7 @@ require_once __DIR__ . '/includes/image-test-trait.php';
 require_once __DIR__ . '/includes/product-source-trait.php';
 require_once __DIR__ . '/includes/product-specs-trait.php';
 require_once __DIR__ . '/includes/text-length-trait.php';
+require_once __DIR__ . '/includes/edit-guard-trait.php';
 require_once __DIR__ . '/includes/source-post-trait.php';
 require_once __DIR__ . '/includes/guide-trait.php';
 require_once __DIR__ . '/includes/image-look-trait.php';
@@ -117,6 +118,7 @@ class SOCPostGeneration
     use SOCPostGenerationProductSourceTrait;
     use SOCPostGenerationProductSpecsTrait;
     use SOCPostGenerationTextLengthTrait;
+    use SOCPostGenerationEditGuardTrait;
     use SOCPostGenerationSourcePostTrait;
     use SOCPostGenerationGuideTrait;
     use SOCPostGenerationImageLookTrait;

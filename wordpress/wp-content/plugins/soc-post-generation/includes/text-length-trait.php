@@ -143,6 +143,7 @@ trait SOCPostGenerationTextLengthTrait
         $limit = $this->merge_length_rules($rules);
         foreach ($rules as $rule) {
             if ($rule['min'] && !$rule['max'] && $rule['min'] < $limit['min']) {
+                $limit['from'] ??= $limit['min']; // Mức nhắm vẫn là mức đầu tiên.
                 $limit['min'] = $rule['min'];
             }
         }
@@ -166,14 +167,310 @@ trait SOCPostGenerationTextLengthTrait
     private function get_length_limits(int $post_id): array
     {
         $prompts = $this->get_article_prompt_config_for_post($post_id);
+        // Prompt outline cho chọn cỡ bài: từ lúc có dàn ý, giới hạn là đúng cỡ đã chọn.
+        $size = get_post_meta($post_id, 'pg_article_size', true);
+        $size = is_array($size) && count($size) === 2 ? ['min' => (int) $size[0], 'max' => (int) $size[1], 'unit' => 'word'] : [];
 
         return array_filter($this->parse_meta_lengths((string) ($prompts['meta_prompt'] ?? '')) + [
             'short_description' => $this->merge_length_rules($this->find_length_rules($this->get_excerpt_prompt($post_id))),
             // Bài sản phẩm: độ dài do code đặt theo lượng dữ liệu, xem product_length_limit().
             'article' => $this->is_product_article($post_id)
                 ? $this->product_length_limit($post_id)
-                : $this->parse_article_length((string) ($prompts['article_prompt'] ?? '')),
+                : ($size ?: $this->parse_article_length((string) ($prompts['article_prompt'] ?? ''))),
         ]);
+    }
+
+    // ─── Độ dài bài: dàn ý và bài viết dùng chung một mức, không gọi thêm AI ───
+
+    /** Khoảng số từ cần nhắm: mức nêu đầu tiên trong prompt, không tính mức thấp nhất đã nới. @return int[] [từ, đến] hoặc rỗng. */
+    private function article_word_range(array $limit): array
+    {
+        if (($limit['unit'] ?? '') !== 'word') {
+            return [];
+        }
+        $min = (int) ($limit['from'] ?? $limit['min']);
+        $max = (int) $limit['max'];
+
+        return [$min ?: (int) round($max * 0.7), $max ?: (int) round($min * 1.3)];
+    }
+
+    /**
+     * Các cỡ bài mà prompt outline cho AI chọn ("bài ngắn 600 đến 900 từ, bài thường 1.200 đến 1.700 từ").
+     * Chỉ tính cỡ nằm trong giới hạn của prompt viết bài; ít hơn hai cỡ thì không có gì để chọn.
+     *
+     * @return array<int, int[]>
+     */
+    private function article_sizes(string $outline_prompt, array $limit): array
+    {
+        $sizes = [];
+        foreach (($limit['unit'] ?? '') === 'word' ? $this->find_length_rules($outline_prompt) : [] as $rule) {
+            if ($rule['unit'] === 'word' && $rule['min'] >= 300 && $rule['max'] && $rule['min'] >= $limit['min'] && (!$limit['max'] || $rule['max'] <= ($limit['cap'] ?? $limit['max']))) {
+                $sizes["{$rule['min']}-{$rule['max']}"] = [$rule['min'], $rule['max']];
+            }
+        }
+
+        return count($sizes) > 1 ? array_values($sizes) : [];
+    }
+
+    /** Số từ dự kiến của từng mục lớn trong dàn ý; mục con được cộng vào mục lớn chứa nó. @return array<int, array{name: string, words: int}> */
+    private function outline_word_plan(string $outline): array
+    {
+        $plan = [];
+        $name = '';
+        [$own, $sub, $in_sub] = [0, 0, false];
+        $close = static function () use (&$plan, &$name, &$own, &$sub, &$in_sub): void {
+            // Mục lớn ghi tổng rồi mục con ghi lại từng phần thì không cộng hai lần.
+            if ($name !== '' && max($own, $sub) > 0) {
+                $plan[] = ['name' => $name, 'words' => max($own, $sub)];
+            }
+            [$own, $sub, $in_sub] = [0, 0, false];
+        };
+        foreach (preg_split('/\R/u', $outline) ?: [] as $line) {
+            $text = trim((string) preg_replace('/^[\s#*>\-–•]+|[*`]+/u', '', wp_strip_all_tags($line)));
+            if (preg_match('/số từ dự kiến(.*)$/iu', $text, $rest)) {
+                if (!preg_match('/(?:tổng|cộng)[^:]*số từ dự kiến|số từ dự kiến[^:]*(?:tổng|cộng)/iu', $text) && preg_match('/' . self::LENGTH_NUMBER . '(?:\s*(?:-|–|—|đến|tới)\s*' . self::LENGTH_NUMBER . ')?/u', $rest[1], $found)) {
+                    $low = (int) preg_replace('/\D/', '', $found[1]);
+                    $high = (int) preg_replace('/\D/', '', $found[2] ?? '') ?: $low;
+                    $words = intdiv($low + $high, 2);
+                    if ($in_sub) {
+                        $sub += $words;
+                    } else {
+                        $own += $words;
+                    }
+                }
+                continue;
+            }
+            if (!preg_match('/^\s*(#{1,6})\s|<h([1-6])\b|^[\s*\-]*\**\s*h([1-6])\b[^\p{L}]*[:.\-–#\d(]/iu', $line, $heading)) {
+                continue;
+            }
+            // "### H2: ..." là mục lớn: tên thẻ ghi trong dòng đáng tin hơn số dấu thăng.
+            $level = preg_match('/^h([1-6])\b/iu', $text, $tag) ? (int) $tag[1] : (int) (($heading[3] ?? '') ?: (($heading[2] ?? '') ?: strlen($heading[1])));
+            if ($level >= 3) {
+                $in_sub = true;
+                continue;
+            }
+            $close();
+            $name = trim((string) preg_replace('/^h[1-6]\b[\s#\d:.()\-–]*/iu', '', $text));
+        }
+        $close();
+
+        // Dàn ý đặt các mục dưới một tiêu đề chung ("## CẤU TRÚC") hoặc không dùng dấu thăng thì cách đọc trên gộp cả bài thành một mục.
+        $words = array_column($plan, 'words');
+        if (count($plan) < 4 || max($words) > array_sum($words) * 0.6) {
+            $loose = $this->outline_loose_plan($outline);
+            if (count($loose) >= 4 && count($loose) > count($plan)) {
+                return $loose;
+            }
+        }
+
+        return $plan;
+    }
+
+    /** Tên mục nếu dòng này là tiêu đề của một mục trong dàn ý viết không theo mẫu, không phải thì rỗng. */
+    private static function outline_title(string $line): string
+    {
+        $line = trim(wp_strip_all_tags($line));
+        $text = trim((string) preg_replace('/^[\s#*>\-–•]+|[*`]+/u', '', $line));
+        $title = trim((string) preg_replace(['/\(\s*(?:số từ dự kiến|h[12]\b)[^)]*\)/iu', '/^(?:\d+[.)]\s*(?=h[1-6]\b))?(?:h[1-6]\b[\s:.\-–]*)?\d*[\s.):\-–]*(?=\p{L}|\d)/iu'], '', $text));
+
+        return preg_match('/^#{1,6}\s|^\*\*.+\*\*(?:\s*\([^)]*\))?$|^[^(]+\(\s*h2\b[^)]*\)$|^[\s\-–•]*(?:\d+[.)]\s*)?h2\s*:/iu', $line)
+            && !preg_match('/^(?:số từ dự kiến|cỡ bài|h3\b)/iu', $text) && mb_strlen($title) <= 150 ? $title : '';
+    }
+
+    /** AI viết xong dàn ý, tự chê thiếu số từ rồi chép lại cả dàn ý lần nữa: chỉ giữ bản cuối, bỏ bản nháp và phần tự tính ở giữa. */
+    private function last_outline_draft(string $outline): string
+    {
+        $lines = preg_split('/\R/u', $outline) ?: [];
+        $seen = [];
+        foreach ($lines as $number => $line) {
+            $name = mb_strtolower(self::outline_title($line));
+            if ($name !== '') {
+                $seen[$name][] = $number;
+            }
+        }
+        // Tiêu đề khung như "CẤU TRÚC" có thể lặp lại, nên phải trùng từ ba mục trở lên mới là hai bản.
+        $twice = array_filter($seen, static fn(array $at): bool => count($at) > 1);
+        if (count($twice) < 3) {
+            return $this->marked_final_outline($outline, $lines);
+        }
+        $first = min(array_map('min', $twice));
+        $last = min(array_map('max', $twice));
+
+        return $last > max(array_map(static fn(array $at): int => $at[count($at) - 2], $twice)) ? implode("\n", [...array_slice($lines, 0, $first), ...array_slice($lines, $last)]) : $outline;
+    }
+
+    /** Đọc dàn ý không theo mẫu: tên mục là dòng tiêu đề, dòng in đậm hoặc dòng ghi "(H2)" đứng gần nhất phía trên dòng số từ. @return array<int, array{name: string, words: int}> */
+    /** AI viết dàn ý, tự kiểm tra rồi ghi lại "cấu trúc cuối cùng" với tên mục khác: chỉ giữ phần thông tin chung và bản cuối. */
+    private function marked_final_outline(string $outline, array $lines): string
+    {
+        $plain = static fn(string $line): string => trim((string) preg_replace('/[\s#*`:>_\-]+/u', ' ', wp_strip_all_tags($line)));
+        $marks = array_keys(array_filter($lines, static fn(string $line): bool => preg_match('/^(?:\d+[.)]\s*)?(?:cấu trúc|dàn ý|outline|bản)(?:\s+\p{L}+){0,3}\s+(?:cuối cùng|cuối|hoàn chỉnh|chính thức|đã (?:điều )?chỉnh|sau (?:khi )?(?:điều )?chỉnh)(?:\s*\([^)]*\))?$/iu', $plain($line)) === 1));
+        $mark = $marks ? end($marks) : 0;
+        if (!$mark || count($this->outline_word_plan(implode("\n", array_slice($lines, $mark)))) < 4) {
+            return $outline;
+        }
+        $old = $this->outline_word_plan(implode("\n", array_slice($lines, 0, $mark)));
+        if (count($old) < 4) {
+            return $outline;
+        }
+        foreach (array_slice($lines, 0, $mark, true) as $number => $line) {
+            if (mb_stripos($plain($line), $plain($old[0]['name'])) !== false && self::outline_title($line) !== '') {
+                return implode("\n", [...array_slice($lines, 0, $number), ...array_slice($lines, $mark)]);
+            }
+        }
+
+        return $outline;
+    }
+
+    private function outline_loose_plan(string $outline): array
+    {
+        $plan = [];
+        $name = '';
+        foreach (preg_split('/\R/u', $outline) ?: [] as $line) {
+            $line = trim(wp_strip_all_tags($line));
+            $text = trim((string) preg_replace('/^[\s#*>\-–•]+|[*`]+/u', '', $line));
+            // Dòng cộng tổng ở cuối dàn ý không phải số từ của mục nào.
+            if ($text === '' || preg_match('/(?:tổng|cộng)[^:]*số từ dự kiến|số từ dự kiến[^:]*(?:tổng|cộng)/iu', $text)) {
+                continue;
+            }
+            $name = self::outline_title($line) ?: $name;
+            // Mỗi mục chỉ lấy dòng số từ đầu tiên.
+            if ($name !== '' && preg_match('/số từ dự kiến\D*' . self::LENGTH_NUMBER . '(?:\s*(?:-|–|—|đến|tới)\s*' . self::LENGTH_NUMBER . ')?/iu', $text, $found)) {
+                $low = (int) preg_replace('/\D/', '', $found[1]);
+                $high = (int) preg_replace('/\D/', '', $found[2] ?? '') ?: $low;
+                $plan[] = ['name' => $name, 'words' => intdiv($low + $high, 2)];
+                $name = '';
+            }
+        }
+
+        return $plan;
+    }
+
+    /** Mức độ dài ghi vào cuối prompt outline, lấy từ prompt viết bài để hai bước không lệch nhau. */
+    private function outline_length_rules(int $post_id): string
+    {
+        $limit = $this->get_length_limits($post_id)['article'] ?? [];
+        $range = $this->article_word_range($limit);
+        if (!$range) {
+            return '';
+        }
+        $sizes = $this->is_product_article($post_id) ? [] : $this->article_sizes((string) ($this->get_article_prompt_config_for_post($post_id)['outline_prompt'] ?? ''), $limit);
+        $text = static fn(array $size): string => number_format($size[0], 0, ',', '.') . ' đến ' . number_format($size[1], 0, ',', '.') . ' từ';
+
+        return "## ĐỘ DÀI BẮT BUỘC CỦA BÀI (ưu tiên hơn mức khác ở trên)\n"
+            . ($sizes
+                ? '- Chọn đúng một cỡ: ' . implode(' hoặc ', array_map($text, $sizes)) . ". Ở đầu outline ghi riêng một dòng đúng mẫu \"Cỡ bài: {$text($sizes[0])}\", thay bằng cỡ đã chọn.\n"
+                : "- Cả bài {$text($range)}.\n")
+            . "- Ghi ngay dưới tiêu đề của mở bài, tóm tắt, từng h2 và phần câu hỏi thường gặp một dòng đúng mẫu \"Số từ dự kiến: 150 từ\". Mục có h3 thì ghi tổng của cả mục ở h2.\n"
+            . '- Tổng các dòng đó: ' . implode('; ', array_map(static fn(array $size): string => ($sizes ? "cỡ {$text($size)} thì " : '') . 'từ ' . $text([$size[0], (int) (round(($size[0] + ($size[1] - $size[0]) * 0.4) / 10) * 10)]), $sizes ?: [$range]))
+            . ". Thấp hơn mức của cả bài vì bài viết ra luôn dài hơn dàn ý.\n"
+            . '- Số ý cần viết của mỗi mục không quá số từ của mục chia cho 40, một dòng bảng tính nửa ý. Nhiều ý hơn thì bỏ ý phụ, không ghi vào dàn ý.';
+    }
+
+    /** Lưu cỡ bài AI đã chọn trong dàn ý, để bước viết, bước sửa và bảng kiểm tra cùng dùng một mức. */
+    private function save_article_size(int $post_id, string $outline): void
+    {
+        delete_post_meta($post_id, 'pg_article_size');
+        if ($this->is_product_article($post_id)) {
+            return;
+        }
+        $sizes = $this->article_sizes((string) ($this->get_article_prompt_config_for_post($post_id)['outline_prompt'] ?? ''), $this->get_length_limits($post_id)['article'] ?? []);
+        if (!$sizes) {
+            return;
+        }
+        $chosen = [];
+        if (preg_match('/cỡ bài[^\r\n]*/iu', str_replace(['*', '`'], '', wp_strip_all_tags($outline)), $line)) {
+            $chosen = array_values(array_filter($this->find_length_rules($line[0]), static fn(array $rule): bool => in_array([$rule['min'], $rule['max']], $sizes, true)));
+        }
+        $total = array_sum(array_column($this->outline_word_plan($outline), 'words'));
+        foreach ($chosen ? [] : $sizes as $size) {
+            if ($total >= $size[0] && $total <= $size[1]) {
+                $chosen[] = ['min' => $size[0], 'max' => $size[1]];
+            }
+        }
+        // Dòng chép lại cả hai cỡ thì không biết AI chọn cỡ nào: dùng giới hạn chung của prompt viết bài.
+        if (count($chosen) === 1) {
+            update_post_meta($post_id, 'pg_article_size', [$chosen[0]['min'], $chosen[0]['max']]);
+        }
+    }
+
+    /**
+     * Số từ của từng mục, ghi vào cuối prompt viết bài. AI không đếm được cả bài nhưng giữ được từng mục ngắn,
+     * nên code chia sẵn theo tỉ lệ trong dàn ý. Tổng được giao là mức thấp nhất của khoảng: đo trên bài thật, AI viết dài hơn
+     * mức được giao tới 1,6 lần. Độ dài chỉ tính ở bước này, các bước sửa sau không bớt hoặc thêm chữ cho đủ số từ.
+     */
+    private function article_length_rules(int $post_id, string $outline): string
+    {
+        $range = $this->article_word_range($this->get_length_limits($post_id)['article'] ?? []);
+        if (!$range) {
+            return '';
+        }
+        $number = static fn(int $value): string => number_format($value, 0, ',', '.');
+        // Gemini viết dài hơn mức được giao nên giao mức thấp nhất; Agnes viết hụt, thường chỉ ra 85–95% mức được giao, nên giao dư.
+        $agnes = get_post_meta((int) get_post_meta($post_id, 'pg_partner', true), 'pg_ai_content', true) === 'agnes';
+        $target = $agnes ? (int) (round(min($range[0] * 1.25, $range[1] * 0.9) / 10) * 10) : $range[0];
+        $rules = "## ĐỘ DÀI BẮT BUỘC (ưu tiên hơn mọi mức khác ở trên)\n"
+            . "Cả bài khoảng {$number($target)} từ, không được quá {$number($range[1])} từ, tính cả bảng, danh sách và câu hỏi thường gặp. Viết một lần là đạt, không có lượt viết lại. Câu nào cũng viết trọn ý, không bỏ lửng bằng dấu ba chấm.";
+        $plan = $this->outline_word_plan($outline);
+        $planned = array_sum(array_column($plan, 'words'));
+        if (count($plan) < 3 || !$planned) {
+            return $rules;
+        }
+
+        $rules .= "\nSố từ của từng mục, thay cho \"số từ dự kiến\" trong outline:";
+        foreach ($plan as $part) {
+            $words = max(20, (int) (round($part['words'] * $target / $planned / 5) * 5));
+            $rules .= "\n- {$part['name']}: {$words} từ, tối đa " . max(1, (int) round($words / 20)) . ' câu';
+        }
+
+        return $rules . "\nMỗi câu khoảng 20 từ. Mỗi ý trong danh sách, mỗi dòng của bảng, mỗi câu trả lời trong phần hỏi đáp đều tính vào số câu này; ý dài hai câu thì tính là hai. Đủ số câu của mục thì dừng, sang mục sau. "
+            . 'Outline có nhiều ý hơn số câu cho phép thì giữ ý trả lời thẳng câu hỏi của mục, bỏ ý phụ. Còn thiếu câu thì giải thích lý do hoặc nêu ví dụ cho ý đã có, không lặp ý, không thêm số liệu. Không thêm mục ngoài outline. Không ghi số từ ra bài.';
+    }
+
+    /**
+     * Chia các mục của dàn ý thành hai nửa gần bằng nhau về số từ, giữ thứ tự. Rỗng khi dàn ý không ghi đủ số từ từng mục hoặc quá ít mục.
+     *
+     * @return array<int, array<int, array{name: string, words: int}>>
+     */
+    private function outline_halves(int $post_id, string $outline): array
+    {
+        $range = $this->article_word_range($this->get_length_limits($post_id)['article'] ?? []);
+        $plan = $this->outline_word_plan($outline);
+        $planned = array_sum(array_column($plan, 'words'));
+        if (!$range || $range[0] < 1000 || count($plan) < 5 || !$planned) {
+            return [];
+        }
+        // Nhắm một phần ba dưới của khoảng: các bước sửa sau còn cắt bớt câu trùng, câu sai.
+        $target = $range[0] + ($range[1] - $range[0]) * 0.4;
+        foreach ($plan as &$part) {
+            $part['words'] = max(20, (int) (round($part['words'] * $target / $planned / 5) * 5));
+        }
+        unset($part);
+        $total = array_sum(array_column($plan, 'words'));
+        $cut = 2;
+        $best = $total;
+        $sum = $plan[0]['words'];
+        for ($index = 1; $index < count($plan) - 2; $index++) {
+            $sum += $plan[$index]['words'];
+            if (abs($total / 2 - $sum) < $best) {
+                [$cut, $best] = [$index + 1, abs($total / 2 - $sum)];
+            }
+        }
+
+        return [array_slice($plan, 0, $cut), array_slice($plan, $cut)];
+    }
+
+    /** Số từ của từng mục trong nửa bài được giao. @param array<int, array{name: string, words: int}> $part */
+    private function half_length_rules(array $part): string
+    {
+        $total = number_format(array_sum(array_column($part, 'words')), 0, ',', '.');
+        $limit = number_format((int) (round(array_sum(array_column($part, 'words')) * 1.15 / 10) * 10), 0, ',', '.');
+        $rules = "## ĐỘ DÀI BẮT BUỘC (ưu tiên hơn mọi mức khác ở trên)\nPhần của bạn dài khoảng {$total} từ, viết đủ, không dừng sớm, không quá {$limit} từ. Số từ của từng mục, thay cho \"số từ dự kiến\" trong outline:";
+        foreach ($part as $item) {
+            $rules .= "\n- {$item['name']}: {$item['words']} từ, khoảng " . max(1, (int) round($item['words'] / 20)) . ' câu';
+        }
+
+        return $rules . "\nMỗi câu khoảng 20 từ. Mỗi ý trong danh sách, mỗi dòng của bảng, mỗi câu trả lời hỏi đáp đều tính vào số câu này. Thiếu câu thì giải thích lý do, nêu điều kiện hoặc tình huống cho ý đã có, không lặp ý, không thêm số liệu. Không thêm mục ngoài phần được giao. Không ghi số từ ra bài.";
     }
 
     // ─── Đếm ───────────────────────────────────────────────────────────────────
@@ -536,7 +833,7 @@ trait SOCPostGenerationTextLengthTrait
      */
     private function request_keyword_rewrites(int $post_id, string $content, string $keyword, int $need, array $awkward = [], bool $strong = false): ?array
     {
-        $grow = max(3, min($this->count_length($keyword, 'word') + 3, intdiv(max(0, $this->keyword_room($post_id, $content)), max(1, $need))));
+        $grow = $this->count_length($keyword, 'word') + 3;
         $list = '';
         foreach ($this->keyword_blocks($content, $keyword) as $index => $block) {
             $list .= (in_array($index, $awkward, true) ? "[{$index}, ĐANG GƯỢNG] " : ($block['has'] ? "[{$index}, đã có, không sửa] " : "[{$index}] ")) . $block['html'] . "\n";
@@ -630,14 +927,6 @@ trait SOCPostGenerationTextLengthTrait
         return $rewrites;
     }
 
-    /** Số từ bài còn được dài thêm. */
-    private function keyword_room(int $post_id, string $content): int
-    {
-        $limit = $this->get_length_limits($post_id)['article'] ?? [];
-
-        return !empty($limit['max']) && $limit['unit'] === 'word' ? $this->length_cap($limit) - $this->count_length($content, 'word') : 9999;
-    }
-
     /**
      * Nhận các thẻ viết lại đạt yêu cầu, ưu tiên chỗ xa những chỗ đã có từ khóa. $spread: bỏ qua thẻ đứng ngay cạnh một thẻ đã có.
      * $awkward: thẻ đã có từ khóa nhưng gượng, được thay bằng bản xuôi hơn. $most: mức gượng còn nhận; lượt chót nới ra để đạt mật độ.
@@ -646,7 +935,6 @@ trait SOCPostGenerationTextLengthTrait
     {
         $blocks = $this->keyword_blocks($content, $keyword);
         $size = $this->count_length($keyword, 'word');
-        $room = $this->keyword_room($post_id, $content);
         $usable = [];
         $versions = [];
         $plainer = [];
@@ -679,11 +967,7 @@ trait SOCPostGenerationTextLengthTrait
         $need += count($plainer);
         $chosen = [];
         foreach (array_intersect_key($usable, array_flip($awkward)) + $plainer as $index => $after) {
-            $grow = $this->count_length($after, 'word') - $this->count_length($blocks[$index]['html'], 'word');
-            if ($grow <= max(0, $room)) {
-                $chosen[$index] = $after;
-                $room -= $grow;
-            }
+            $chosen[$index] = $after;
         }
         $usable = array_diff_key($usable, array_flip($awkward));
         $need += count($chosen);
@@ -707,14 +991,12 @@ trait SOCPostGenerationTextLengthTrait
             }
             $after = $usable[$best];
             unset($usable[$best]);
-            $grow = $this->count_length($after, 'word') - $this->count_length($blocks[$best]['html'], 'word');
             $heading = $blocks[$best]['tag'][0] === 'h';
             $opens = !$heading && $starts($after);
             $filler = !$heading && $this->is_filler($after, $keyword);
-            if (($filler && $fillers >= self::FILLERS) || $grow > max(0, $room) || ($heading && $headings >= 6) || ($opens && $opened >= 4) || ($spread && $far < 2)) {
+            if (($filler && $fillers >= self::FILLERS) || ($heading && $headings >= 6) || ($opens && $opened >= 4) || ($spread && $far < 2)) {
                 continue;
             }
-            $room -= $grow;
             $headings += $heading ? 1 : 0;
             $opened += $opens ? 1 : 0;
             $fillers += $filler ? 1 : 0;

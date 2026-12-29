@@ -14,7 +14,7 @@ trait SOCPostGenerationConfigLayoutTrait
             'post_generation-admin-config' => [
                 [
                     'title' => __('Model AI', 'spg'),
-                    'fields' => ['pg_ai_content', 'pg_ai_image', 'pg_article_limit_gen'],
+                    'fields' => ['pg_ai_content', 'pg_ai_image', 'pg_article_limit_gen', 'pg_gemini_hedge_allow'],
                 ],
                 [
                     'title' => __('Nội dung tạo kèm bài viết', 'spg'),

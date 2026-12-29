@@ -550,6 +550,12 @@ trait SOCPostGenerationAdminUiTrait
             $max_percent = ceil(100 * ($step + 1) / count($step_map));
             $min_percent = ceil(100 * $step / count($step_map));
             $message = "{$title}";
+            // Bước này tra nguồn trước rồi mới lập dàn ý; tra nguồn thường lâu hơn nên báo riêng.
+            if ($method === 'handle_article_outline') {
+                $message = $this->research_finished((int) $post_id, (int) get_post_meta($post_id, 'pg_partner', true))
+                    ? __('Đang tạo dàn ý', 'spg')
+                    : __('Đang tra nguồn', 'spg');
+            }
         } elseif ((int) get_post_meta($post_id, 'pg_handle_push_cms_auto', true) > 0) {
             $step = (int) get_post_meta($post_id, 'pg_handle_push_cms_auto', true);
             if ($step == 1) {
@@ -635,9 +641,11 @@ trait SOCPostGenerationAdminUiTrait
                             </span>
                             <span class="pg-gen-processing-percent">%2$d%%</span>
                         </span>
+                        <span class="pg-gen-processing-label">%3$s</span>
                     </span>',
                     $post_id,
-                    $percent
+                    $percent,
+                    esc_html($message)
                 );
             } else {
                 $html = sprintf(
@@ -1291,6 +1299,16 @@ trait SOCPostGenerationAdminUiTrait
     private function run_article_steps(int $post_id): void
     {
         $limit = (int) apply_filters('spg_article_chain_seconds', 90, $post_id);
+        $resumed = $this->resumedPost === $post_id;
+        $this->resumedPost = 0;
+        // Bước vừa hỏng nhiều lượt gọi vì Gemini nghẽn: chờ hết giờ nghỉ. Chỉ lời gọi viết tiếp mới hẹn lần sau, để cron không tạo thêm lời gọi.
+        $rest = (int) get_transient('spg_ai_rest_' . $post_id) - time();
+        if ($rest > 0) {
+            if ($resumed && $limit > 0) {
+                $this->request_next_run($post_id, min(30, $rest));
+            }
+            return;
+        }
         $started_at = (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
 
         do {
@@ -1313,7 +1331,26 @@ trait SOCPostGenerationAdminUiTrait
                 @set_time_limit(660); // Mỗi bước có hạn riêng; một lượt gọi AI chờ tối đa 600 giây.
             }
             $step = (int) get_post_meta($post_id, 'pg_crawl_step', true);
-            $this->process_article_step($post_id);
+            $this->researchedPost = 0;
+            // Bước hỏng được chạy lại sau vài giây: cộng dồn số lượt hỏng của các lần đó.
+            $fails_key = 'spg_step_fails_' . $post_id;
+            $saved = get_transient($fails_key);
+            SOCGemini::begin_step(is_array($saved) && $saved[0] === $step ? (int) $saved[1] : 0);
+            delete_transient($fails_key);
+            try {
+                $this->process_article_step($post_id);
+            } finally {
+                [$rest, $fails] = SOCGemini::end_step();
+            }
+
+            // Tra nguồn xong: không phải lỗi nên gọi ngay lượt mới để lập dàn ý, không chờ và không tính là một lần thử lại.
+            if ($this->researchedPost === $post_id) {
+                delete_transient('spg_retry_' . $post_id);
+                if ($limit > 0) {
+                    $this->request_next_run($post_id);
+                }
+                return;
+            }
 
             $advanced = (int) get_post_meta($post_id, 'pg_crawl_status', true) === 1
                 && (int) get_post_meta($post_id, 'pg_crawl_progress', true) <= 0
@@ -1330,6 +1367,17 @@ trait SOCPostGenerationAdminUiTrait
 
         // Bước chưa xong, thường do AI quá tải: tự thử lại sau 10 đến 30 giây, tối đa 8 lần liền. Sau đó để cron 10 giây một lần lo tiếp.
         $waiting = (int) get_post_meta($post_id, 'pg_crawl_status', true) === 1 && (int) get_post_meta($post_id, 'pg_crawl_progress', true) <= 0;
+        if ($waiting && $rest > 0) {
+            set_transient('spg_ai_rest_' . $post_id, time() + $rest, $rest);
+            error_log("Bài {$post_id} nghỉ {$rest} giây vì Gemini đang nghẽn, sau đó chạy lại bước này.");
+            if ($limit > 0) {
+                $this->request_next_run($post_id, 30);
+            }
+            return;
+        }
+        if ($waiting && $fails > 0) {
+            set_transient($fails_key, [$step, $fails], 10 * MINUTE_IN_SECONDS);
+        }
         $tries = (int) get_transient('spg_retry_' . $post_id);
         if ($limit > 0 && $waiting && $tries < 8 && ($this->generator_step_map()[$step][0] ?? '') !== 'handle_article_images') {
             set_transient('spg_retry_' . $post_id, $tries + 1, 30 * MINUTE_IN_SECONDS);
@@ -1406,6 +1454,7 @@ trait SOCPostGenerationAdminUiTrait
             clean_post_cache($post_id);
         }
         if ((int) get_post_meta($post_id, 'pg_crawl_status', true) === 1) {
+            $this->resumedPost = $post_id;
             $this->handle_article_by_post_id($post_id);
         }
         wp_die('', '', ['response' => 200]);

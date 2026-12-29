@@ -91,6 +91,8 @@ trait SOCPostGenerationArticleQueueTrait
             }
         }
         $this->clear_rewrite_state($post_id);
+        delete_transient('spg_ai_rest_' . $post_id);
+        delete_transient('spg_step_fails_' . $post_id);
         if ($rewrite) {
             $this->prepare_rewrite($post_id, $parts);
         }

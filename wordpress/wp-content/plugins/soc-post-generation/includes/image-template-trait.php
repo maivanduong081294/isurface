@@ -17,7 +17,7 @@ trait SOCPostGenerationImageTemplateTrait
     private const TPL_WIDTH = 1600;
 
     /** Máy chủ render mặc định khi cấu hình có key mà để trống địa chỉ. */
-    private const TPL_RENDER_URL = 'https://img.seooneclick.vn/render';
+    private const TPL_RENDER_URL = 'https://img.contentdigi.com/render';
 
     /** Vị trí chữ so với ảnh: trái, phải, dưới dải ảnh, trên dải ảnh, hai bên ảnh. */
     private const TPL_POSITIONS = ['left', 'right', 'bottom', 'top', 'split'];
@@ -180,8 +180,8 @@ trait SOCPostGenerationImageTemplateTrait
 
         $url = trim((string) ($api['url'] ?? ''));
         $key = trim((string) ($api['key'] ?? ''));
-        // Có key mà chưa nhập địa chỉ: dùng máy chủ render mặc định.
-        if ($url === '' && $key !== '') {
+        // Có key mà chưa nhập địa chỉ, hoặc còn lưu tên miền cũ đã ngừng: dùng máy chủ render mặc định.
+        if (($url === '' && $key !== '') || wp_parse_url($url, PHP_URL_HOST) === 'img.seooneclick.vn') {
             $url = self::TPL_RENDER_URL;
         }
 
@@ -684,7 +684,7 @@ trait SOCPostGenerationImageTemplateTrait
         $scale = min(1, $max / max($width, $height));
         $req_w = (int) round($width * $scale);
         $req_h = (int) round($height * $scale);
-        // Máy chủ render đôi khi mở Chrome lỗi (5xx): thử lại một lần.
+        // Máy chủ render đôi khi mở Chrome lỗi (5xx): thử lại, tối đa 3 lượt gửi.
         for ($try = 0; $try < 3; $try++) {
             $response = wp_remote_post($api['url'], [
                 'timeout' => $api['timeout'],
@@ -696,6 +696,10 @@ trait SOCPostGenerationImageTemplateTrait
             $has_image = $code === 200 && str_contains((string) wp_remote_retrieve_body($response), "\"base64\"");
             // 429: máy chủ đang bận (nhiều ảnh dựng cùng lúc), chờ lâu dần rồi thử lại; lỗi 4xx khác thì dừng.
             if ($has_image || ($code >= 400 && $code < 500 && $code !== 429)) {
+                break;
+            }
+            // 504: HTML chạy quá 30 giây, gửi lại nhiều lần cũng vậy nên chỉ thử thêm một lượt.
+            if ($try === 2 || ($code === 504 && $try >= 1)) {
                 break;
             }
             sleep($code === 429 ? 4 * ($try + 1) : 2);

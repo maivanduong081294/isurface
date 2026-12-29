@@ -767,10 +767,10 @@ trait SOCPostGenerationMetaBoxesTrait
                 'title'   => __('AI viết nội dung', 'spg'),
                 'default' => 'auto',
                 'options' => [
-                    'auto'   => __('Cả hai: Gemini trước, lỗi hoặc hết lượt thì Agnes', 'spg'),
+                    'auto'   => __('Cả hai: Gemini làm trước ở mọi bước, lỗi hoặc hết lượt thì Agnes', 'spg'),
                     'split'  => __('Gemini viết và sửa bài, Agnes phân tích và soát lỗi (tiết kiệm lượt Gemini)', 'spg'),
                     'gemini' => __('Chỉ Gemini: bản thường viết và sửa bài, bản Lite phân tích và soát lỗi', 'spg'),
-                    'agnes'  => __('Chỉ Agnes', 'spg'),
+                    'agnes'  => __('Chỉ Agnes: viết, sửa, lọc nguồn và soát lỗi đều bằng Agnes, không gọi Gemini', 'spg'),
                 ],
             ],
             'pg_ai_image' => [
@@ -810,7 +810,7 @@ trait SOCPostGenerationMetaBoxesTrait
             ],
             'pg_render_api_url' => [
                 'type'     => 'text',
-                'title'    => __('Địa chỉ API render HTML thành ảnh (để trống: dùng https://img.seooneclick.vn/render khi đã nhập key; không có key thì vẽ chữ bằng Imagick)', 'spg'),
+                'title'    => __('Địa chỉ API render HTML thành ảnh (để trống: dùng https://img.contentdigi.com/render khi đã nhập key; không có key thì vẽ chữ bằng Imagick)', 'spg'),
                 'sanitize' => 'esc_url_raw',
             ],
             'pg_render_api_key' => [
@@ -832,9 +832,19 @@ trait SOCPostGenerationMetaBoxesTrait
                     return max(1, min(20, intval($v)));
                 },
             ],
+            'pg_gemini_hedge_allow' => [
+                'type'    => 'true/false',
+                'title'   => __('Mở luồng thứ hai khi Gemini trả lời chậm: quá 130 giây thì hỏi thêm bằng key khác, bên nào trả lời trước thì lấy. Tắt để tiết kiệm lượt gọi và token, nhưng có thể viết lâu hơn', 'spg'),
+                'default' => 1,
+                'condition' => [
+                    'field'    => 'pg_ai_content',
+                    'value'    => 'agnes',
+                    'operator' => '!=',
+                ],
+            ],
             'pg_article_research_allow' => [
                 'type'    => 'true/false',
-                'title'   => __('Tra nguồn bằng Tavily trước khi viết: tốn khoảng 4–5 credit mỗi bài (cần key Tavily, và AI viết nội dung là "Gemini viết và sửa bài, Agnes phân tích và soát lỗi" hoặc "Chỉ Gemini"). Tắt thì cấu hình này không dùng key Tavily', 'spg'),
+                'title'   => __('Tra nguồn bằng Tavily trước khi viết: tốn khoảng 4–5 credit mỗi bài (cần key Tavily). Tắt thì cấu hình này không dùng key Tavily', 'spg'),
                 'default' => 1,
             ],
             'pg_article_source_allow' => [
@@ -1108,7 +1118,7 @@ trait SOCPostGenerationMetaBoxesTrait
                 'type'  => 'group',
                 'title' => __('Mặc định - Truy nguồn', 'spg'),
                 'fields' => [
-                    'sources' => ['type' => 'textarea', 'title' => __('Nguồn được phép dùng: tên miền cách nhau bằng dấu phẩy, mỗi dòng một nhóm, nhóm tin cậy nhất ở trên (để trống: tìm trên mọi trang, ưu tiên trang của hãng và cơ quan chuyên môn)', 'spg')],
+                    'sources' => ['type' => 'textarea', 'title' => __('Nguồn được phép dùng: tên miền cách nhau bằng dấu phẩy, mỗi dòng một nhóm, nhóm tin cậy nhất ở trên (để trống cả ô này và ô Trang không lấy: chỉ dùng trang của cơ quan nhà nước, tổ chức chuyên môn, hãng và báo chí uy tín)', 'spg')],
                     'hidden' => ['type' => 'textarea', 'title' => __('Trang dùng nhưng không ghi nguồn: vẫn lấy dữ kiện, không liệt kê ở mục Nguồn tham khảo', 'spg')],
                     'exclude' => ['type' => 'textarea', 'title' => __('Trang không lấy: tên miền cách nhau bằng dấu phẩy hoặc xuống dòng, không tìm và không dùng dữ kiện của các trang này', 'spg')],
                 ],
@@ -1187,7 +1197,7 @@ trait SOCPostGenerationMetaBoxesTrait
                         'type'  => 'group',
                         'title' => __('Truy nguồn', 'spg'),
                         'fields' => [
-                            'sources' => ['type' => 'textarea', 'title' => __('Nguồn được phép dùng: tên miền cách nhau bằng dấu phẩy, mỗi dòng một nhóm, nhóm tin cậy nhất ở trên (để trống: tìm trên mọi trang, ưu tiên trang của hãng và cơ quan chuyên môn)', 'spg')],
+                            'sources' => ['type' => 'textarea', 'title' => __('Nguồn được phép dùng: tên miền cách nhau bằng dấu phẩy, mỗi dòng một nhóm, nhóm tin cậy nhất ở trên (để trống cả ô này và ô Trang không lấy: chỉ dùng trang của cơ quan nhà nước, tổ chức chuyên môn, hãng và báo chí uy tín)', 'spg')],
                             'hidden' => ['type' => 'textarea', 'title' => __('Trang dùng nhưng không ghi nguồn: vẫn lấy dữ kiện, không liệt kê ở mục Nguồn tham khảo', 'spg')],
                             'exclude' => ['type' => 'textarea', 'title' => __('Trang không lấy: tên miền cách nhau bằng dấu phẩy hoặc xuống dòng, không tìm và không dùng dữ kiện của các trang này', 'spg')],
                         ],

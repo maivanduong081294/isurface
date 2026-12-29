@@ -244,7 +244,7 @@ trait SOCPostGenerationPublishingTrait
     }
 
     /**
-     * Hỏi Gemini bản Lite, chỉ với cấu hình chọn Gemini hoặc chia việc cho hai AI.
+     * Hỏi bản Lite, hoặc Agnes khi cấu hình chọn "Chỉ Agnes" hay khi Lite không trả lời.
      *
      * @param string[] $required_keys Các khoá phải có chữ.
      * @return array<string, mixed> Rỗng khi không được dùng Lite hoặc trả lời không dùng được.

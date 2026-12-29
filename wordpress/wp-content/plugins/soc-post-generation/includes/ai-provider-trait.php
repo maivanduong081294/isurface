@@ -83,10 +83,72 @@ trait SOCAiProviderTrait
         return array_values(array_unique([$first, ...$models]));
     }
 
-    /** Cấu hình viết bằng Gemini chạy đủ các bước tra nguồn, soát, phản biện, chốt câu. Việc phụ do Agnes ("split") hoặc Gemini Lite ("gemini") làm. */
+    /**
+     * Mọi cấu hình đều chạy đủ các bước tra nguồn, soát, phản biện, chốt câu; lựa chọn "AI viết nội dung" chỉ quyết định AI nào làm:
+     * - auto: Gemini viết, bản Lite làm việc phụ, model chấm của Gemini lọc; việc nào Gemini lỗi hoặc hết lượt thì Agnes làm.
+     * - split: Gemini viết và lọc, Agnes làm việc phụ. Agnes chấm thay khi model chấm lỗi, nhưng không viết bài.
+     * - gemini: mọi việc bằng Gemini.
+     * - agnes: mọi việc bằng Agnes.
+     */
     public static function usesFullFlow(int $partner_id): bool
     {
-        return in_array(get_post_meta($partner_id, 'pg_ai_content', true), ['split', 'gemini'], true);
+        return $partner_id > 0;
+    }
+
+    /** @return string auto, split, gemini hoặc agnes. Rỗng khi không có cấu hình. */
+    public static function contentMode(int $partner_id): string
+    {
+        if ($partner_id <= 0) {
+            return '';
+        }
+        $mode = trim((string) get_post_meta($partner_id, 'pg_ai_content', true));
+
+        return in_array($mode, ['split', 'gemini', 'agnes'], true) ? $mode : 'auto';
+    }
+
+    /** Cấu hình "Chỉ Agnes": không việc nào của bài được gọi Gemini, kể cả chấm lọc và việc phụ. */
+    private static function agnesOnly(int $partner_id): bool
+    {
+        return self::contentMode($partner_id) === 'agnes';
+    }
+
+    /** Cấu hình của việc đang làm, tìm theo bài hoặc cấu hình trong chuỗi hàm đang gọi. 0 nếu không rõ. */
+    private function requestPartner(): int
+    {
+        foreach (debug_backtrace(0, 40) as $frame) {
+            if (empty($frame['class']) || empty($frame['args']) || !method_exists($frame['class'], $frame['function'])) {
+                continue;
+            }
+            $post_id = 0;
+            foreach ((new ReflectionMethod($frame['class'], $frame['function']))->getParameters() as $index => $parameter) {
+                $value = $frame['args'][$index] ?? null;
+                if (!is_numeric($value) || (int) $value <= 0) {
+                    continue;
+                }
+                if ($parameter->getName() === 'partner_id') {
+                    return (int) $value;
+                }
+                if ($parameter->getName() === 'post_id') {
+                    $post_id = (int) $value;
+                }
+            }
+            if ($post_id > 0) {
+                return (int) get_post_meta($post_id, 'pg_partner', true);
+            }
+        }
+
+        return 0;
+    }
+
+    /** Nơi gọi quên đặt key: cấu hình "Chỉ Agnes" vẫn đi qua Agnes chứ không lấy key Gemini trong danh sách. */
+    private function keepAgnesOnly(): void
+    {
+        if ($this->aiPartnerId === 0 && (string) $this->apiKey === '') {
+            $partner_id = $this->requestPartner();
+            if (self::agnesOnly($partner_id)) {
+                $this->setProviderToken(self::$aiTokenPrefix . $partner_id . ':content');
+            }
+        }
     }
 
     /** Token của cấu hình, hoặc chuỗi rỗng nếu cấu hình chỉ dùng key Gemini như trước. */
@@ -109,8 +171,8 @@ trait SOCAiProviderTrait
     private static function providerChain(int $partner_id, string $role): array
     {
         $meta = static fn(string $key): string => trim((string) get_post_meta($partner_id, $key, true));
-        $mode = $meta($role === 'image' ? 'pg_ai_image' : 'pg_ai_content') ?: 'auto';
-        // "assist" là việc phụ: phân tích, chấm, meta. "content" là việc viết và sửa bài, hết lượt Gemini thì chờ chứ không giao cho Agnes.
+        $mode = $role === 'image' ? ($meta('pg_ai_image') ?: 'auto') : (self::contentMode($partner_id) ?: 'auto');
+        // "assist" là việc phụ: phân tích, chấm, meta. Lượt sửa bài đầu tiên cũng là việc phụ. "content" là việc viết và lượt sửa cuối, chia việc thì hết lượt Gemini sẽ chờ chứ không giao cho Agnes.
         $split = $mode === 'split';
         if ($split) {
             $mode = $role === 'assist' ? 'agnes' : 'gemini';
@@ -126,10 +188,11 @@ trait SOCAiProviderTrait
 
         // Gemini không tạo ảnh miễn phí: đã có key trả phí thì không gọi thử key free trong danh sách chung.
         $use_gemini = $role !== 'image' || $gemini['key'] !== '' || $gemini_paid['key'] === '';
-        $free = $role === 'image' ? [...$agnes, $gemini] : [$gemini, ...$agnes];
+        // Việc phụ: bản Lite lỗi thì tới Agnes, để dành lượt Gemini bản thường cho việc viết.
+        $free = $role === 'content' ? [$gemini, ...$agnes] : [...$agnes, $gemini];
 
-        // Chỉ dùng Gemini: việc phụ do bản Lite làm, mọi bản Lite hết lượt mới tới bản thường.
-        $lite = $mode === 'gemini' && $role === 'assist' ? [['type' => 'lite', 'key' => $gemini['key'], 'paid' => false]] : [];
+        // Việc phụ do bản Lite làm, mọi bản Lite hết lượt mới tới AI kế tiếp.
+        $lite = in_array($mode, ['gemini', 'auto'], true) && $role === 'assist' ? [['type' => 'lite', 'key' => $gemini['key'], 'paid' => false]] : [];
 
         $chain = array_values(array_filter(
             [...$free, $gemini_paid, $agnes_paid],
@@ -137,9 +200,8 @@ trait SOCAiProviderTrait
                 && ($item['key'] !== '' || ($item === $gemini && $use_gemini))
         ));
 
-        // Chọn Agnes nhưng chưa nhập key Agnes: vẫn chạy bằng Gemini như trước.
-        // Riêng khi chia việc, Agnes tạm hết lượt thì chờ, không dồn việc soát sang Gemini.
-        return [...$lite, ...($chain ?: ($split && $role === 'assist' ? [] : [$gemini]))];
+        // Chỉ Agnes, hoặc việc soát khi chia việc: Agnes tạm hết lượt thì chờ, không chuyển sang Gemini.
+        return [...$lite, ...($chain ?: ($role !== 'image' && $mode === 'agnes' ? [] : [$gemini]))];
     }
 
     private function setProviderToken(string $key): bool
@@ -171,7 +233,14 @@ trait SOCAiProviderTrait
         $chain = self::providerChain($partner_id, $role);
         $is_image = in_array($method, ['generator_image_AI_raw', 'generator_image_AI_raw_v3'], true);
 
-        // Google Search và đọc URL chỉ Gemini có.
+        // Google Search và đọc URL chỉ Gemini có; cấu hình "Chỉ Agnes" thì hỏi không kèm hai công cụ này.
+        if ($role !== 'image' && self::agnesOnly($partner_id)) {
+            if ($method === 'generate_content_AI') {
+                unset($args[4]);
+            } elseif ($method === 'generate_content_AI_v3') {
+                $args[3] = false;
+            }
+        }
         $needs_gemini = ($method === 'generate_content_AI' && (!empty($args[4]['search']) || !empty($args[4]['url'])))
             || ($method === 'generate_content_AI_v3' && !empty($args[3]));
         if ($needs_gemini) {
@@ -430,18 +499,15 @@ trait SOCAiProviderTrait
      */
     public function webSearch(string $query, array $exclude = [], array $include = [], bool $recent = false): ?array
     {
+        $job = md5(self::searchBody($query, $exclude, $include, $recent));
+        if (isset(self::$readySearches[$job])) {
+            return self::$readySearches[$job];
+        }
         foreach (self::tavilyKeys(true) as $item) {
             $response = wp_remote_post('https://api.tavily.com/search', [
                 'timeout' => 45,
                 'headers' => ['Authorization' => 'Bearer ' . $item['key'], 'Content-Type' => 'application/json'],
-                'body' => wp_json_encode(($include ? ['include_domains' => array_slice(array_values($include), 0, 300)] : []) + ($recent ? ['time_range' => 'year'] : []) + [
-                    'query' => mb_substr($query, 0, 380),
-                    'search_depth' => 'basic',
-                    'max_results' => 10,
-                    'include_raw_content' => 'text',
-                    'country' => 'vietnam',
-                    'exclude_domains' => array_values(array_filter($exclude)),
-                ]),
+                'body' => self::searchBody($query, $exclude, $include, $recent),
             ]);
             $failed = is_wp_error($response);
             $status = $failed ? 0 : (int) wp_remote_retrieve_response_code($response);
@@ -450,8 +516,7 @@ trait SOCAiProviderTrait
             $message = $failed ? $response->get_error_message() : (string) (is_array($data) && is_string($data['detail']['error'] ?? null) ? $data['detail']['error'] : '');
             $this->recordApiCall($item['id'], 'tavily-search', $status, (string) wp_json_encode(['message' => $message]), $item['key']);
 
-            // 432, 433: hết credit của gói; key sai và hết credit thì nghỉ một ngày, gọi quá nhanh thì nghỉ một phút.
-            $wait = [401 => DAY_IN_SECONDS, 403 => DAY_IN_SECONDS, 429 => MINUTE_IN_SECONDS, 432 => DAY_IN_SECONDS, 433 => DAY_IN_SECONDS][$status] ?? 0;
+            $wait = self::tavilyWait($status, $failed ? 0 : (int) wp_remote_retrieve_header($response, 'retry-after'));
             $this->agnesKeyId = $item['id'];
             $this->markAgnesKey($status, $wait, $message);
             $this->agnesKeyId = 0;
@@ -462,6 +527,26 @@ trait SOCAiProviderTrait
         }
 
         return null;
+    }
+
+    /**
+     * Số giây key Tavily nghỉ. Gọi quá nhanh (429) thì theo Retry-After, không có thì một phút.
+     * Hết credit (432, 433): Tavily cấp lại vào 0 giờ UTC ngày 1 hằng tháng. Vẫn thử lại mỗi ngày vì chủ key có thể nâng gói giữa tháng; lượt bị từ chối không mất credit.
+     */
+    private static function tavilyWait(int $status, int $retry_after): int
+    {
+        if ($status === 432 || $status === 433) {
+            $reset = (new DateTime('first day of next month midnight', new DateTimeZone('UTC')))->getTimestamp() + 2 * MINUTE_IN_SECONDS;
+
+            return min(DAY_IN_SECONDS, $reset - time());
+        }
+
+        return match (true) {
+            $status === 429 => $retry_after > 0 ? min($retry_after, HOUR_IN_SECONDS) : MINUTE_IN_SECONDS,
+            in_array($status, [401, 403], true) => DAY_IN_SECONDS,
+            $status === 0 || $status >= 500 => 10,
+            default => 0,
+        };
     }
 
     /** Ghi trạng thái của key trong Danh sách API: thành công, tạm nghỉ, hoặc lỗi xác thực (đủ 6 lần thì tự tắt). */
@@ -507,7 +592,7 @@ trait SOCAiProviderTrait
     private function callLite(string $method, array $args, string $key)
     {
         [$texts, $system] = self::textArguments($method, $args);
-        $text = $this->askLite($texts, $system, $key);
+        $text = $this->askLite($texts, $system, $key, false); // Lite lỗi thì chuỗi AI tự thử AI kế tiếp.
         if ($text === '') {
             return $this->providerError($method, 'full_quota_limit', 'No Gemini Lite model available');
         }
@@ -677,7 +762,7 @@ trait SOCAiProviderTrait
 
         $base = untrailingslashit((string) apply_filters('spg_agnes_api_url', 'https://apihub.agnes-ai.com/v1'));
         $response = wp_remote_post("{$base}/{$path}", [
-            'timeout' => 240,
+            'timeout' => max(1, self::allowed_seconds(240)),
             'headers' => ['Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $key],
             'body' => $payload,
         ]);
@@ -713,8 +798,11 @@ trait SOCAiProviderTrait
         $message = str_replace($key, '***', (string) (is_array($error) ? ($error['message'] ?? '') : $error)) ?: "HTTP {$status}";
         error_log("API Agnes error - model={$model} status={$status} message=" . mb_substr($message, 0, 300));
 
-        // 429 = quá nhanh; 402 = hết credit; 401/403 = key sai hoặc bị khoá. Gọi lại ngay cũng vô ích.
-        $wait = [429 => max(60, min($retry_after, HOUR_IN_SECONDS)), 401 => 600, 402 => HOUR_IN_SECONDS, 403 => 600][$status] ?? 0;
+        // 429 = quá số lượt mỗi phút; 402 = hết credit, Agnes không công bố giờ cấp lại nên mỗi giờ thử một lần; 401/403 = key sai hoặc bị khoá. Gọi lại ngay cũng vô ích.
+        // 408 và 5xx là lỗi tạm của máy chủ: nghỉ ngắn rồi thử lại.
+        // Hết lượt miễn phí trong ngày thì key chỉ còn nhận một câu mỗi năm phút: cho nghỉ lâu để dồn việc sang key khác.
+        $wait = $status === 408 || $status >= 500 ? 10 : ($status === 429 && self::agnesDayIsOver($message) ? max(20 * MINUTE_IN_SECONDS, min($retry_after, HOUR_IN_SECONDS)) : 0);
+        $wait = $wait ?: ([429 => max(60, min($retry_after, HOUR_IN_SECONDS)), 401 => 600, 402 => HOUR_IN_SECONDS, 403 => 600][$status] ?? 0);
         if ($wait) {
             set_transient($cooldown, 1, $wait);
         }
@@ -724,19 +812,148 @@ trait SOCAiProviderTrait
         return ['error' => ['code' => "agnes_{$status}", 'message' => $message]];
     }
 
+    /** Agnes báo key đã dùng hết lượt của ngày, khác với gửi quá nhanh. */
+    private static function agnesDayIsOver(string $message): bool
+    {
+        return preg_match('/used up today|daily (?:quota|limit)|quota[^.]*(?:today|per day)/i', $message) === 1;
+    }
+
     /**
-     * Gửi nhiều câu hỏi độc lập cùng lúc tới AI làm việc phụ của cấu hình: Gemini Lite khi chỉ dùng Gemini, còn lại là Agnes.
+     * Gửi nhiều câu hỏi độc lập cùng lúc tới AI làm việc phụ của cấu hình: Gemini Lite khi chọn "Chỉ Gemini" hoặc "Cả hai", còn lại là Agnes.
+     * Chọn "Cả hai" thì câu Lite không trả lời được chuyển sang Agnes.
      *
      * @param array<string, string[]> $jobs Mỗi việc là các đoạn prompt.
      * @return array<string, string> Câu lỗi thì không có.
      */
     public function askAssistTogether(int $partner_id, array $jobs, string $system, callable $before_batch): array
     {
-        if (get_post_meta($partner_id, 'pg_ai_content', true) !== 'gemini') {
-            return $this->askAgnesTogether($partner_id, $jobs, $system, $before_batch);
+        $mode = self::contentMode($partner_id) ?: 'auto';
+        if (in_array($mode, ['split', 'agnes'], true)) {
+            return $this->askAgnesEach($partner_id, $jobs, $this->askAgnesTogether($partner_id, $jobs, $system, $before_batch), $system, $before_batch);
         }
 
-        return $this->askLiteTogether($jobs, $system, $before_batch, (int) apply_filters('spg_lite_parallel', 10, $partner_id), trim((string) get_post_meta($partner_id, 'pg_api_key_content', true)));
+        $answers = $this->askLiteTogether($jobs, $system, $before_batch, (int) apply_filters('spg_lite_parallel', 10, $partner_id), trim((string) get_post_meta($partner_id, 'pg_api_key_content', true)));
+        $missing = $mode === 'auto' ? array_diff_key($jobs, $answers) : [];
+
+        return $missing ? $answers + $this->askAgnesEach($partner_id, $missing, $this->askAgnesTogether($partner_id, $missing, $system, $before_batch), $system, $before_batch) : $answers;
+    }
+
+    /**
+     * Việc nào chưa có câu trả lời sau lượt hỏi cùng lúc thì hỏi lần lượt. Hỏi cùng lúc có thể không chạy (đang tạm tắt, chỉ còn một key),
+     * lúc đó trả về rỗng sẽ khiến trang vừa tìm được bị bỏ trắng. Hai câu liền không ai trả lời thì hết key, dừng.
+     *
+     * @param array<string, string[]> $jobs
+     * @param array<string, string> $answers
+     * @return array<string, string>
+     */
+    private function askAgnesEach(int $partner_id, array $jobs, array $answers, string $system, callable $before_batch): array
+    {
+        $fails = 0;
+        foreach (array_diff_key($jobs, $answers) as $id => $texts) {
+            $before_batch();
+            $text = $this->askAgnes($partner_id, $texts, $system);
+            if ($text !== '') {
+                $answers[$id] = $text;
+                $fails = 0;
+            } elseif (++$fails >= 2) {
+                break;
+            }
+        }
+
+        return $answers;
+    }
+
+    /** Hỏi Agnes một câu, lần lượt từng key còn lượt rồi tới key trả phí. Chuỗi rỗng khi không key nào trả lời. */
+    private function askAgnes(int $partner_id, array $texts, string $system): string
+    {
+        foreach (self::providerChain($partner_id, 'assist') as $provider) {
+            if ($provider['type'] !== 'agnes' || ($provider['paid'] && !$this->reservePaidCall($partner_id))) {
+                continue;
+            }
+            $this->agnesKeyId = (int) ($provider['id'] ?? 0);
+            $result = $this->agnesText($provider['key'], $texts, $system);
+            $this->agnesKeyId = 0;
+            if (isset($result['text'])) {
+                return $result['text'];
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Agnes chấm thay model chấm của Gemini, trả đúng dạng của decide(): 'noul' là xác suất Có, 'probabilities' là xác suất từng lựa chọn.
+     *
+     * @return array<string, array<string, mixed>> Câu nào không chấm được thì không có.
+     */
+    private function agnesDecide(int $partner_id, string $input, array $questions): array
+    {
+        $system = 'Bạn là người chấm khách quan, đọc kỹ từng câu hỏi rồi chọn theo đúng mô tả của từng lựa chọn. Chỉ trả về JSON.';
+        $jobs = [];
+        $asked = [];
+        foreach (array_chunk($questions, (int) apply_filters('spg_agnes_decide_size', 10, $partner_id), true) as $group) {
+            $lines = [];
+            $ids = [];
+            foreach ($group as $id => $question) {
+                $number = 'c' . (count($ids) + 1);
+                $ids[$number] = (string) $id;
+                $criteria = (array) ($question['criteria'] ?? []);
+                $options = ($question['type'] ?? '') === 'noul'
+                    ? ['co' => $criteria['true_description'] ?? 'Có.', 'khong' => $criteria['false_description'] ?? 'Không.']
+                    : $criteria;
+                $text = "### {$number}\n" . ($question['instructions'] ?? '') . "\nLựa chọn:";
+                foreach ($options as $key => $description) {
+                    $text .= "\n- {$key}: " . (is_scalar($description) ? $description : wp_json_encode($description, JSON_UNESCAPED_UNICODE));
+                }
+                $lines[] = $text;
+            }
+            $jobs[] = [
+                "Tài liệu:\n{$input}",
+                "Các câu cần chấm, mỗi câu độc lập với câu khác:\n\n" . implode("\n\n", $lines),
+                'Với mỗi câu, cho điểm từ 0 đến 1 cho TẤT CẢ lựa chọn của câu đó, tổng bằng 1, theo mức chắc chắn của bạn. Phân vân thì chia điểm, không dồn hết cho một lựa chọn. '
+                    . 'Trả về một đối tượng JSON, khoá là mã câu, giá trị là {"mã lựa chọn": điểm}. Ví dụ dạng: {"c1":{"a":0.8,"b":0.2}}. Phải đủ ' . count($ids) . ' câu, không giải thích.',
+            ];
+            $asked[] = $ids;
+        }
+
+        $texts = $this->askAgnesTogether($partner_id, $jobs, $system, static function (): void {});
+        $answers = [];
+        foreach ($jobs as $index => $job) {
+            $scored = self::readAgnesScores($texts[$index] ?? '', $asked[$index], $questions);
+            if (!$scored) {
+                $scored = self::readAgnesScores($this->askAgnes($partner_id, $job, $system), $asked[$index], $questions);
+            }
+            $answers += $scored;
+        }
+
+        return $answers;
+    }
+
+    /** @param array<string, string> $ids Mã câu gửi cho Agnes => mã câu của nơi gọi. */
+    private static function readAgnesScores(string $text, array $ids, array $questions): array
+    {
+        $data = preg_match('/\{.*\}/s', $text, $found) ? json_decode($found[0], true) : null;
+        $answers = [];
+        foreach (is_array($data) ? $ids : [] as $number => $id) {
+            $yes_no = ($questions[$id]['type'] ?? '') === 'noul';
+            $options = $yes_no ? ['co', 'khong'] : array_map('strval', array_keys((array) ($questions[$id]['criteria'] ?? [])));
+            $scores = [];
+            foreach ($options as $key) {
+                $score = is_array($data[$number] ?? null) ? ($data[$number][$key] ?? 0) : 0;
+                $scores[$key] = is_numeric($score) ? max(0.0, (float) $score) : 0.0;
+            }
+            $total = array_sum($scores);
+            if ($total <= 0) {
+                continue;
+            }
+            $scores = array_map(static fn(float $score): float => $score / $total, $scores);
+            arsort($scores);
+            $answers[$id] = $yes_no
+                ? ['type' => 'noul', 'noul' => $scores['co']]
+                : ['type' => 'choice', 'choice' => (string) array_key_first($scores), 'probabilities' => $scores];
+        }
+
+        return $answers;
     }
 
     /**
@@ -809,7 +1026,14 @@ trait SOCAiProviderTrait
                 if (isset($result['text'])) {
                     $answers[$id] = $result['text'];
                 }
-                $rejected = $rejected || ($result['error']['code'] ?? '') === 'agnes_429';
+                if (($result['error']['code'] ?? '') === 'agnes_429') {
+                    // Một key hết lượt trong ngày thì chuyển câu đó sang key khác, các key còn lại vẫn hỏi cùng lúc được.
+                    if (self::agnesDayIsOver((string) ($result['error']['message'] ?? ''))) {
+                        $jobs[$id] = $batch[$id];
+                    } else {
+                        $rejected = true;
+                    }
+                }
             }
             if ($rejected) {
                 // Agnes chê gửi quá nhanh: quay về hỏi lần lượt trong 10 phút.
@@ -819,5 +1043,55 @@ trait SOCAiProviderTrait
         }
 
         return $answers;
+    }
+
+    /** Kết quả tìm đã lấy trước bằng lượt chạy cùng lúc. @var array<string, array> */
+    private static array $readySearches = [];
+
+    private static function searchBody(string $query, array $exclude, array $include, bool $recent): string
+    {
+        return (string) wp_json_encode(($include ? ['include_domains' => array_slice(array_values($include), 0, 300)] : []) + ($recent ? ['time_range' => 'year'] : []) + [
+            'query' => mb_substr($query, 0, 380),
+            'search_depth' => 'basic',
+            'max_results' => 10,
+            'include_raw_content' => 'text',
+            'country' => 'vietnam',
+            'exclude_domains' => array_values(array_filter($exclude)),
+        ]);
+    }
+
+    /**
+     * Gửi nhiều câu tìm cùng lúc. webSearch() gọi sau với đúng tham số đó thì lấy kết quả sẵn; câu lỗi thì webSearch() tự tìm lại như thường.
+     *
+     * @param array<int, array{0: string, 1: array, 2: array, 3: bool}> $jobs
+     */
+    public function prepareSearches(array $jobs): void
+    {
+        $item = self::tavilyKeys(true)[0] ?? null;
+        $requests = [];
+        foreach ($jobs as $job) {
+            $body = self::searchBody(...$job);
+            if (!isset(self::$readySearches[md5($body)])) {
+                $requests[md5($body)] = ['url' => 'https://api.tavily.com/search', 'type' => 'POST', 'headers' => ['Authorization' => 'Bearer ' . ($item['key'] ?? ''), 'Content-Type' => 'application/json'], 'data' => $body];
+            }
+        }
+        if (!$item || count($requests) < 2) {
+            return;
+        }
+        try {
+            // Mỗi lượt tối đa sáu câu để không chạm giới hạn của dịch vụ.
+            foreach (array_chunk($requests, 6, true) as $group) {
+                foreach (\WpOrg\Requests\Requests::request_multiple($group, ['timeout' => 45, 'verify' => ABSPATH . WPINC . '/certificates/ca-bundle.crt']) as $id => $response) {
+                    $status = $response instanceof \WpOrg\Requests\Response ? (int) $response->status_code : 0;
+                    $data = $status === 200 ? json_decode((string) $response->body, true) : null;
+                    if (is_array($data)) {
+                        $this->recordApiCall($item['id'], 'tavily-search', $status, (string) wp_json_encode(['message' => '']), $item['key']);
+                        self::$readySearches[$id] = array_values(array_filter((array) ($data['results'] ?? []), 'is_array'));
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Tavily - tìm cùng lúc: ' . $e->getMessage());
+        }
     }
 }

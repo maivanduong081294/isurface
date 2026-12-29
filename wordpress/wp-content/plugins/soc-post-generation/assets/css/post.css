@@ -504,17 +504,15 @@ button.output-copy:hover {
   color: red;
 }
 .pg-gen-processing {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 140px;
+  width: 100%;
+  max-width: 200px;
 }
 .pg-gen-processing-label {
   color: red;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 200px;
+  overflow-wrap: anywhere;
 }
 .pg-gen-processing-bar-row {
   display: flex;
@@ -524,6 +522,7 @@ button.output-copy:hover {
 .pg-gen-processing-track {
   position: relative;
   flex: 1;
+  min-width: 0;
   height: 10px;
   background-color: #f1f1f1;
   background-image: repeating-linear-gradient(
