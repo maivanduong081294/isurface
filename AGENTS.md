@@ -64,3 +64,16 @@ Không commit file cấu hình, mật khẩu, private key hoặc secrets.
 - Không xóa hoặc sửa file có sẵn khác của Laragon, không đổi phiên bản PHP.
 - Chỉ áp dụng cho máy local, không áp dụng cho hosting/production.
 - Sau khi cài, báo người dùng khởi động lại Laragon (Apache) và kiểm tra bằng `php -m`.
+
+## Ngoại lệ: tối ưu prompt trong cấu hình local
+
+Được phép tạo và sửa cấu hình viết bài (post type `post_generation`) của plugin `soc-post-generation` trong database local, gồm mọi ô prompt và thiết lập của cấu hình. Mục này được ưu tiên khi khác với các mục ở trên.
+
+Điều kiện:
+
+- Chỉ trên site local `https://isurface.test`. Không áp dụng cho hosting/production.
+- Được sửa trực tiếp cấu hình thử có tên bắt đầu bằng "THỬ". Cấu hình khác chỉ sửa khi người dùng nêu rõ tên hoặc ID.
+- Trước khi sửa phải sao lưu giá trị cũ để khôi phục được.
+- Sửa qua hàm của WordPress hoặc script trong thư mục `tools/` của plugin, không chạy SQL ghi trực tiếp.
+- Không xóa cấu hình, không in hoặc sửa API key.
+- Sửa xong phải kiểm tra lại, báo ID và những ô đã thay đổi.
