@@ -81,8 +81,9 @@ ChatGPT chấm #1866 được 76 và 74 điểm. Các bài bằng lái đều qu
 
 ## Chuẩn bị trên máy mới
 
-- Database không nằm trong git: cấu hình THỬ, bài thử và key API phải tạo hoặc nhập lại. Cấu hình thử mẫu tạo bằng `php tao-cau-hinh-thu.php --ghi` (cần có cấu hình gốc `bai-viet-toi-uu-noi-dung-khong-anh`).
-- `viet-bai-thu.php --agnes` cần cấu hình có slug `thu-bai-viet-da-linh-vuc-agnes`, chọn "chỉ Agnes", tắt tự đẩy bài.
+- Database không nằm trong git. Cấu hình THỬ (chỉ Agnes) nhập bằng `php tools/cau-hinh-thu.php --nhap`, đủ prompt và thiết lập, không kèm API key. Chạy không có `--nhap` để xem trước.
+- Key Agnes và key render phải nhập tay trong trang quản trị. Bài thử cũ không mang theo.
+- Chỉnh prompt trong database xong thì chạy `php tools/cau-hinh-thu.php --xuat` rồi commit `cau-hinh-thu.json`, nếu không máy khác vẫn dùng bản cũ.
 - Nhập "Key API render HTML" trong cấu hình nếu muốn ảnh có chữ. Trên máy cũ key có ở cấu hình #1578, cấu hình THỬ #1674 còn trống.
 - Bật Imagick cho PHP (kiểm tra bằng `php -m`), nếu chưa sửa sang GD. Máy cũ đã cài bản 3.8.1 từ windows.php.net.
 - Viết đợt bài mới: đổi `BATCH` và `KEYWORDS` trong `viet-bai-thu.php`, chạy `--agnes --tao` rồi `--agnes --chay ID`.
